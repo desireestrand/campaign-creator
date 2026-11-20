@@ -1,0 +1,163 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  TENANT_USER
+}
+
+enum MemberRole {
+  OWNER
+  MEMBER
+}
+
+enum Platform {
+  INSTAGRAM
+  FACEBOOK
+  LINKEDIN
+  GOOGLE_ADS
+  TIKTOK
+  X
+  EMAIL
+  SMS
+}
+
+model Tenant {
+  id                String       @id @default(cuid())
+  name              String
+  slug              String       @unique
+  avatarUrl         String?
+  website           String?
+  senderEmail       String?
+  handles           Json?
+  brandColors       String[]     @default([])
+  brandDescription  String?      @db.Text
+  targetAudience    String?      @db.Text
+  toneOfVoice       String?
+  forbiddenWords    String[]     @default([])
+  preferredCtaStyle String?
+  memberships       Membership[]
+  campaigns         Campaign[]
+  invites           Invite[]
+  createdAt         DateTime     @default(now())
+}
+
+model Membership {
+  id        String     @id @default(cuid())
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenantId  String
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  role      MemberRole @default(MEMBER)
+  createdAt DateTime   @default(now())
+
+  @@unique([userId, tenantId])
+  @@index([tenantId])
+}
+
+model Invite {
+  id         String    @id @default(cuid())
+  email      String
+  token      String    @unique
+  tenantId   String
+  tenant     Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  acceptedAt DateTime?
+  expiresAt  DateTime
+  createdAt  DateTime  @default(now())
+
+  @@index([tenantId])
+  @@index([email])
+}
+
+model User {
+  id              String         @id @default(cuid())
+  email           String         @unique
+  passwordHash    String
+  role            Role           @default(TENANT_USER)
+  emailVerifiedAt DateTime?
+  sessionVersion  Int            @default(0)
+  memberships     Membership[]
+  campaigns       Campaign[]
+  loginHandoffs   LoginHandoff[]
+  authSessions    AuthSession[]
+  createdAt       DateTime       @default(now())
+}
+
+model AuthSession {
+  id            String         @id @default(cuid())
+  userId        String
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  loginHandoffs LoginHandoff[]
+  expiresAt     DateTime
+  createdAt     DateTime       @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model LoginHandoff {
+  id        String      @id @default(cuid())
+  tokenHash String      @unique
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionId String
+  session   AuthSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime    @default(now())
+
+  @@index([userId])
+  @@index([sessionId])
+  @@index([expiresAt])
+}
+
+model AdminVerification {
+  email      String   @id
+  tokenHash  String   @unique
+  expiresAt  DateTime
+  lastSentAt DateTime @default(now())
+
+  @@index([expiresAt])
+}
+
+model Campaign {
+  id          String   @id @default(cuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  createdById String?
+  createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  orgName     String
+  tonality    String
+  targetGroup String
+  description String   @db.Text
+  imageUrl    String?
+  posts       Post[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([tenantId, createdAt])
+}
+
+model Post {
+  id             String   @id @default(cuid())
+  campaignId     String
+  campaign       Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  platform       Platform
+  headline       String?
+  preheader      String?
+  bodyText       String   @db.Text
+  hashtags       String?
+  cta            String?
+  link           String?
+  editedImageUrl String?
+  editorState    Json?
+  updatedAt      DateTime @updatedAt
+
+  @@unique([campaignId, platform])
+  @@index([campaignId])
+}
