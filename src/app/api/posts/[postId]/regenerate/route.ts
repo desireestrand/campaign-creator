@@ -1,22 +1,30 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import type { z } from "zod";
 import { requireTenantUser } from "@/middleware/auth";
 import { validateJsonBody } from "@/validators/validate";
 import { postRewriteSchema } from "@/validators/campaignValidator";
 import { getPostForRewrite } from "@/database/campaigns";
-import { isRetryableAiError, rewritePost } from "@/lib/gemini";
+import { getAppSettings } from "@/database/settings";
+import { isRetryableAiError, rewritePost } from "@/lib/ai/campaignAi";
+import { resolveAiConfig } from "@/lib/ai/config";
 import { AppError, notFound } from "@/utils/error";
 import { handleRouteError } from "@/utils/handleRouteError";
 
-export async function POST(req, { params }) {
+export async function POST(
+  req: NextRequest,
+  { params }: { params: Promise<{ postId: string }> },
+) {
   try {
     const { tenantId } = await requireTenantUser();
     const { postId } = await params;
-    const { mode, instruction, current } = await validateJsonBody(
-      req,
-      postRewriteSchema,
-    );
+    const { mode, instruction, current }: z.output<typeof postRewriteSchema> =
+      await validateJsonBody(req, postRewriteSchema);
 
-    const post = await getPostForRewrite(tenantId, postId);
+    const [post, { promptKeywords }, aiConfig] = await Promise.all([
+      getPostForRewrite(tenantId, postId),
+      getAppSettings(),
+      resolveAiConfig(tenantId),
+    ]);
     if (!post) throw notFound("Inlägget hittades inte");
 
     const { tenant, ...campaign } = post.campaign;
@@ -26,8 +34,8 @@ export async function POST(req, { params }) {
         current: { ...post, ...current },
         mode,
         instruction,
-        ctx: { ...campaign, ...tenant },
-      });
+        ctx: { ...campaign, ...tenant, brandName: tenant.name, promptKeywords },
+      }, aiConfig);
       return NextResponse.json({ fields });
     } catch (aiError) {
       if (isRetryableAiError(aiError)) {

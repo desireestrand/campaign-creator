@@ -7,7 +7,6 @@ import { authOptions } from "@/lib/auth";
 import { slugFromHost } from "@/lib/domain";
 import { prisma } from "@/database/prisma";
 import { getTenantIdBySlug } from "@/database/tenants";
-import { isAuthSessionActive } from "@/database/authSessions";
 import { unauthorized, forbidden, notFound } from "@/utils/error";
 
 export const getCurrentUser = cache(async () => {
@@ -16,32 +15,28 @@ export const getCurrentUser = cache(async () => {
   const sessionUser = session?.user;
   if (!sessionUser?.id) return null;
 
-  const [user, sessionActive] = await Promise.all([
-    prisma.user.findUnique({
-      where: { id: sessionUser.id },
-      select: {
-        id: true,
-        email: true,
-        role: true,
-        emailVerifiedAt: true,
-        sessionVersion: true,
-        memberships: {
-          orderBy: { createdAt: "asc" },
-          select: {
-            role: true,
-            tenant: { select: { id: true, slug: true, name: true } },
-          },
+  const user = await prisma.user.findUnique({
+    where: { id: sessionUser.id },
+    select: {
+      id: true,
+      email: true,
+      role: true,
+      status: true,
+      sessionVersion: true,
+      memberships: {
+        orderBy: { createdAt: "asc" },
+        select: {
+          role: true,
+          tenant: { select: { id: true, slug: true, name: true } },
         },
       },
-    }),
-    isAuthSessionActive(sessionUser.sid, sessionUser.id),
-  ]);
+    },
+  });
 
   if (
     !user ||
-    !sessionActive ||
-    sessionUser.sessionVersion !== user.sessionVersion ||
-    (user.role === "SUPER_ADMIN" && !user.emailVerifiedAt)
+    user.status !== "ACTIVE" ||
+    sessionUser.sessionVersion !== user.sessionVersion
   ) {
     return null;
   }
@@ -51,7 +46,6 @@ export const getCurrentUser = cache(async () => {
     email: user.email,
     role: user.role,
     sessionVersion: user.sessionVersion,
-    sid: sessionUser.sid,
     memberships: user.memberships.map((m) => ({
       tenantId: m.tenant.id,
       slug: m.tenant.slug,
@@ -61,23 +55,31 @@ export const getCurrentUser = cache(async () => {
   };
 });
 
-export function isSuperAdmin(user) {
+/** The signed-in, active user with their workspace memberships. */
+export type CurrentUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
+type MaybeUser = CurrentUser | null | undefined;
+
+export function isSuperAdmin(user: MaybeUser) {
   return user?.role === "SUPER_ADMIN";
 }
 
-function findMembership(user, { slug, tenantId }) {
+function findMembership(
+  user: MaybeUser,
+  by: { slug: string } | { tenantId: string },
+) {
   return (
-    user?.memberships?.find((m) =>
-      slug ? m.slug === slug : m.tenantId === tenantId,
+    user?.memberships.find((m) =>
+      "slug" in by ? m.slug === by.slug : m.tenantId === by.tenantId,
     ) ?? null
   );
 }
 
-export function canAccessWorkspace(user, slug) {
+export function canAccessWorkspace(user: MaybeUser, slug: string) {
   return isSuperAdmin(user) || !!findMembership(user, { slug });
 }
 
-export function canManageMembers(user, tenantId) {
+/** Owner of the workspace, or a super admin. */
+export function canManageMembers(user: MaybeUser, tenantId: string) {
   return (
     isSuperAdmin(user) || findMembership(user, { tenantId })?.role === "OWNER"
   );

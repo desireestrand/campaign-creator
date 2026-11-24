@@ -1,14 +1,30 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import WorkspacePicker from "@/components/WorkspacePicker";
+import WorkspacePicker from "@/components/workspace/WorkspacePicker";
 import { getCurrentUser, isSuperAdmin } from "@/middleware/auth";
 import { getTenantBranding } from "@/database/tenants";
+import { tenantUrl } from "@/lib/domain";
+import { CAMPAIGNS_PATH } from "@/lib/navigation";
 
-export const metadata = { title: "Välj arbetsyta · Flöda" };
+export const metadata: Metadata = { title: "Välj arbetsyta · Flöda" };
 
-export default async function WorkspacesPage() {
+// Session data is read inside Suspense so the page shell can render instantly.
+export default function WorkspacesPage() {
+  return (
+    <Suspense fallback={null}>
+      <Workspaces />
+    </Suspense>
+  );
+}
+
+async function Workspaces() {
   const user = await getCurrentUser();
   if (!user) redirect("/auth/login");
   if (isSuperAdmin(user)) redirect("/admin");
+  if (user.memberships.length === 1) {
+    redirect(tenantUrl(user.memberships[0].slug, CAMPAIGNS_PATH));
+  }
 
   const branding = await getTenantBranding(
     user.memberships.map((m) => m.tenantId),

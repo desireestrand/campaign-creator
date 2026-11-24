@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import type { z } from "zod";
 import { requireTenantUser } from "@/middleware/auth";
 import { validateJsonBody } from "@/validators/validate";
 import { campaignCreateSchema } from "@/validators/campaignValidator";
@@ -6,16 +7,20 @@ import {
   generateCampaignCopy,
   generateCampaignImage,
   isRetryableAiError,
-} from "@/lib/gemini";
+  type CampaignBrief,
+  type GeneratedCampaign,
+} from "@/lib/ai/campaignAi";
+import { resolveAiConfig } from "@/lib/ai/config";
 import { saveTenantImage } from "@/lib/storage";
-import { AWARENESS, FRAMEWORKS, pick } from "@/lib/campaignOptions";
+import { AWARENESS } from "@/lib/campaignOptions";
 import { createCampaign, getCampaignsByTenant } from "@/database/campaigns";
 import { getTenantCampaignDefaults } from "@/database/tenants";
+import { getAppSettings } from "@/database/settings";
 import { withBrandColors } from "@/lib/brandProfile";
 import { AppError } from "@/utils/error";
 import { handleRouteError } from "@/utils/handleRouteError";
 
-export async function GET(req) {
+export async function GET(req: NextRequest) {
   try {
     const { tenantId } = await requireTenantUser();
     const campaigns = await getCampaignsByTenant(tenantId);
@@ -25,41 +30,45 @@ export async function GET(req) {
   }
 }
 
-export async function POST(req) {
+export async function POST(req: NextRequest) {
   try {
     const { user, tenantId } = await requireTenantUser();
-    const data = await validateJsonBody(req, campaignCreateSchema);
-    const defaults = await getTenantCampaignDefaults(tenantId);
-    const { brandColors, targetAudience, toneOfVoice, website } = defaults;
-    const override = (key) =>
-      data[key] !== undefined ? data[key] : defaults[key];
-    const brandDescription = override("brandDescription");
-    const forbiddenWords = override("forbiddenWords");
-    const preferredCtaStyle = override("preferredCtaStyle");
-    const smsLink = website?.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+    const data: z.output<typeof campaignCreateSchema> = await validateJsonBody(
+      req,
+      campaignCreateSchema,
+    );
+    const { awareness } = data;
+    const [brand, { promptKeywords }, aiConfig] = await Promise.all([
+      getTenantCampaignDefaults(tenantId),
+      getAppSettings(),
+      resolveAiConfig(tenantId),
+    ]);
+    const { brandColors, website } = brand;
+    const smsLink = (data.ctaLink || website)
+      ?.replace(/^https?:\/\//i, "")
+      .replace(/\/$/, "");
 
-    const brief = {
-      orgName: data.orgName,
-      description: data.description,
-      targetGroup: data.targetGroup,
-      goal: data.goal ?? "",
-      tone: data.tonality ?? "",
-      framework: pick(FRAMEWORKS, data.framework),
-      awareness: pick(AWARENESS, data.awareness),
+    const brief: CampaignBrief = {
+      brandName: brand.name,
+      prompt: data.prompt,
+      awareness: AWARENESS[awareness],
       imageStyle: data.imageStyle ?? "",
+      ctaLink: data.ctaLink,
       brandColors,
+      platforms: brand.platforms,
       smsLink,
       website,
-      brandDescription,
-      brandAudience: targetAudience,
-      brandTone: toneOfVoice,
-      forbiddenWords,
-      preferredCtaStyle,
+      brandDescription: brand.brandDescription,
+      brandAudience: brand.targetAudience,
+      brandTone: brand.toneOfVoice,
+      forbiddenWords: brand.forbiddenWords,
+      preferredCtaStyle: brand.preferredCtaStyle,
+      promptKeywords,
     };
 
-    let generated;
+    let generated: GeneratedCampaign;
     try {
-      generated = await generateCampaignCopy(brief);
+      generated = await generateCampaignCopy(brief, aiConfig);
     } catch (aiError) {
       if (isRetryableAiError(aiError)) {
         throw new AppError(
@@ -71,14 +80,15 @@ export async function POST(req) {
       throw aiError;
     }
 
-    let imageUrl = null;
+    let imageUrl: string | null = null;
     try {
       const imageBuffer = await generateCampaignImage(
         withBrandColors(
           generated.imagePrompt ||
-            `${data.orgName} ${data.description} marketing photo`,
+            `${brand.name} ${data.prompt.slice(0, 300)} marketing photo`,
           brandColors,
         ),
+        aiConfig,
       );
       if (imageBuffer) {
         imageUrl = await saveTenantImage(tenantId, imageBuffer, "png");
@@ -90,10 +100,13 @@ export async function POST(req) {
     const campaign = await createCampaign({
       tenantId,
       createdById: user.id,
-      orgName: data.orgName,
-      tonality: brief.tone,
-      targetGroup: data.targetGroup,
-      description: data.description,
+      title:
+        generated.title?.trim().slice(0, 120) ||
+        data.prompt.split("\n")[0].slice(0, 60),
+      prompt: data.prompt,
+      awareness,
+      imageStyle: data.imageStyle,
+      ctaLink: data.ctaLink,
       imageUrl,
       posts: generated.posts.map((p) =>
         p.platform === "SMS" ? { ...p, link: smsLink } : p,

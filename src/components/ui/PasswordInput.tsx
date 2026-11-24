@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type InputHTMLAttributes } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { inputClass } from "@/utils/styles";
 
-export default function PasswordInput(props) {
+export default function PasswordInput(
+  props: Omit<InputHTMLAttributes<HTMLInputElement>, "type">,
+) {
   const [visible, setVisible] = useState(false);
 
   return (

@@ -1,6 +1,7 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import type { Platform } from "@prisma/client";
 import {
   Bookmark,
   ChartNoAxesColumn,
@@ -19,6 +20,7 @@ import {
   Share,
   ThumbsUp,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import {
   avatarColor,
@@ -26,10 +28,32 @@ import {
   emailFor,
   handleFor,
   textOn,
+  type BrandProfileLike,
 } from "@/lib/brandProfile";
-import BrandAvatar from "./BrandAvatar";
+import BrandAvatar from "@/components/ui/BrandAvatar";
 
-export default function PostPreview(props) {
+/** The post fields the previews show (saved or still being edited). */
+export interface PreviewPost {
+  platform: Platform;
+  headline?: string | null;
+  preheader?: string | null;
+  bodyText: string;
+  hashtags?: string | null;
+  cta?: string | null;
+  link?: string | null;
+}
+
+export interface PreviewProps {
+  post: PreviewPost;
+  /** Brand name shown as the sender/account. */
+  orgName: string;
+  profile: BrandProfileLike | null;
+  imageUrl?: string | null;
+  updatingImage?: boolean;
+}
+
+/** Mock-up of how the post looks on its platform. */
+export default function PostPreview(props: PreviewProps) {
   switch (props.post.platform) {
     case "INSTAGRAM":
       return <InstagramPost {...props} />;
@@ -52,7 +76,20 @@ export default function PostPreview(props) {
   }
 }
 
-function PostImage({ imageUrl, orgName, updatingImage, aspect, dark = false }) {
+function PostImage({
+  imageUrl,
+  orgName,
+  updatingImage,
+  aspect,
+  dark = false,
+}: {
+  imageUrl?: string | null;
+  orgName: string;
+  updatingImage?: boolean;
+  /** Tailwind aspect class, e.g. "aspect-square". */
+  aspect: string;
+  dark?: boolean;
+}) {
   return (
     <div
       className={`relative w-full overflow-hidden ${aspect} ${
@@ -61,7 +98,7 @@ function PostImage({ imageUrl, orgName, updatingImage, aspect, dark = false }) {
     >
       {imageUrl ? (
         <img
-          src={imageUrl}
+          src={imageUrl ?? undefined}
           alt={orgName}
           className={`h-full w-full object-cover transition ${
             updatingImage ? "opacity-40 blur-sm" : ""
@@ -92,8 +129,14 @@ function Caption({
   lines = 3,
   moreLabel = "mer",
   moreClass = "text-gray-500",
+}: {
+  children: ReactNode;
+  /** Lines shown before "… mer". */
+  lines?: 2 | 3;
+  moreLabel?: string;
+  moreClass?: string;
 }) {
-  const ref = useRef(null);
+  const ref = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [overflows, setOverflows] = useState(false);
 
@@ -133,7 +176,13 @@ function Caption({
 const frame =
   "w-full overflow-hidden bg-white text-left font-[system-ui,-apple-system,BlinkMacSystemFont,'Segoe_UI',Roboto,Helvetica,Arial,sans-serif] antialiased";
 
-function InstagramPost({ post, orgName, profile, imageUrl, updatingImage }) {
+function InstagramPost({
+  post,
+  orgName,
+  profile,
+  imageUrl,
+  updatingImage,
+}: PreviewProps) {
   const handle = handleFor(profile, "instagram", orgName);
   return (
     <article
@@ -193,7 +242,13 @@ function InstagramPost({ post, orgName, profile, imageUrl, updatingImage }) {
   );
 }
 
-function FacebookPost({ post, orgName, profile, imageUrl, updatingImage }) {
+function FacebookPost({
+  post,
+  orgName,
+  profile,
+  imageUrl,
+  updatingImage,
+}: PreviewProps) {
   return (
     <article
       className={`${frame} max-w-125 rounded-lg border border-gray-200 text-[15px] leading-5 text-[#050505]`}
@@ -246,11 +301,13 @@ function FacebookPost({ post, orgName, profile, imageUrl, updatingImage }) {
       </div>
 
       <div className="mx-4 grid grid-cols-3 border-t py-1 text-[15px] font-semibold text-[#65676b]">
-        {[
+        {(
+          [
           [ThumbsUp, "Gilla"],
           [MessageCircle, "Kommentera"],
           [Share2, "Dela"],
-        ].map(([Icon, label]) => (
+        ] as [LucideIcon, string][]
+        ).map(([Icon, label]) => (
           <span
             key={label}
             className="flex items-center justify-center gap-2 py-1.5"
@@ -264,7 +321,13 @@ function FacebookPost({ post, orgName, profile, imageUrl, updatingImage }) {
   );
 }
 
-function LinkedInPost({ post, orgName, profile, imageUrl, updatingImage }) {
+function LinkedInPost({
+  post,
+  orgName,
+  profile,
+  imageUrl,
+  updatingImage,
+}: PreviewProps) {
   return (
     <article
       className={`${frame} max-w-138.75 rounded-lg border border-gray-200 text-[14px] leading-5 text-[rgba(0,0,0,0.9)]`}
@@ -321,12 +384,14 @@ function LinkedInPost({ post, orgName, profile, imageUrl, updatingImage }) {
       </div>
 
       <div className="mx-3 grid grid-cols-4 border-t py-1 text-[14px] font-semibold text-[rgba(0,0,0,0.6)]">
-        {[
+        {(
+          [
           [ThumbsUp, "Gilla"],
           [MessageCircle, "Kommentera"],
           [Repeat2, "Reposta"],
           [Send, "Skicka"],
-        ].map(([Icon, label]) => (
+        ] as [LucideIcon, string][]
+        ).map(([Icon, label]) => (
           <span
             key={label}
             className="flex flex-col items-center justify-center gap-0.5 py-1.5 text-[12px] sm:flex-row sm:gap-1.5 sm:text-[14px]"
@@ -340,7 +405,13 @@ function LinkedInPost({ post, orgName, profile, imageUrl, updatingImage }) {
   );
 }
 
-function TikTokPost({ post, orgName, profile, imageUrl, updatingImage }) {
+function TikTokPost({
+  post,
+  orgName,
+  profile,
+  imageUrl,
+  updatingImage,
+}: PreviewProps) {
   const handle = handleFor(profile, "tiktok", orgName);
   const actions = [Heart, MessageCircle, Bookmark, Share2];
   return (
@@ -393,7 +464,7 @@ function TikTokPost({ post, orgName, profile, imageUrl, updatingImage }) {
   );
 }
 
-function GoogleAd({ post, orgName, profile }) {
+function GoogleAd({ post, orgName, profile }: PreviewProps) {
   const domain = domainFor(profile, orgName);
   const title = [post.headline || orgName, post.cta]
     .filter(Boolean)
@@ -437,7 +508,13 @@ function GoogleAd({ post, orgName, profile }) {
   );
 }
 
-function XPost({ post, orgName, profile, imageUrl, updatingImage }) {
+function XPost({
+  post,
+  orgName,
+  profile,
+  imageUrl,
+  updatingImage,
+}: PreviewProps) {
   const handle = handleFor(profile, "x", orgName);
   const actions = [MessageCircle, Repeat2, Heart, ChartNoAxesColumn];
   return (
@@ -495,7 +572,13 @@ function XPost({ post, orgName, profile, imageUrl, updatingImage }) {
   );
 }
 
-function EmailPreview({ post, orgName, profile, imageUrl, updatingImage }) {
+function EmailPreview({
+  post,
+  orgName,
+  profile,
+  imageUrl,
+  updatingImage,
+}: PreviewProps) {
   const sender = emailFor(profile, orgName);
   const brand = avatarColor(profile);
   const subject = post.headline || "(Inget ämne)";
@@ -569,7 +652,7 @@ function EmailPreview({ post, orgName, profile, imageUrl, updatingImage }) {
   );
 }
 
-function SmsPreview({ post, orgName, profile }) {
+function SmsPreview({ post, orgName, profile }: PreviewProps) {
   return (
     <article
       className={`${frame} max-w-95 rounded-4xl border border-gray-200 px-4 pb-6 pt-4 text-[15px] leading-5 text-black`}

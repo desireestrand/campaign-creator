@@ -28,10 +28,35 @@ enum Platform {
   SMS
 }
 
+enum UserStatus {
+  PENDING
+  INVITED
+  ACTIVE
+  DELETED
+}
+
+enum TokenType {
+  INVITE
+  ADMIN_VERIFICATION
+}
+
+enum SlugStatus {
+  PENDING
+  APPROVED
+  DECLINED
+}
+
+enum Awareness {
+  COLD
+  WARM
+}
+
 model Tenant {
   id                String       @id @default(cuid())
   name              String
   slug              String       @unique
+  requestedSlug     String?
+  slugStatus        SlugStatus   @default(PENDING)
   avatarUrl         String?
   website           String?
   senderEmail       String?
@@ -42,9 +67,12 @@ model Tenant {
   toneOfVoice       String?
   forbiddenWords    String[]     @default([])
   preferredCtaStyle String?
+  platforms         Platform[]   @default([INSTAGRAM, FACEBOOK, LINKEDIN, GOOGLE_ADS, TIKTOK, X, EMAIL, SMS])
+  onboardedAt       DateTime?
+  aiModel           String?
+  aiApiKeyEncrypted String?
   memberships       Membership[]
   campaigns         Campaign[]
-  invites           Invite[]
   createdAt         DateTime     @default(now())
 }
 
@@ -61,84 +89,39 @@ model Membership {
   @@index([tenantId])
 }
 
-model Invite {
-  id         String    @id @default(cuid())
-  email      String
-  token      String    @unique
-  tenantId   String
-  tenant     Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  acceptedAt DateTime?
-  expiresAt  DateTime
-  createdAt  DateTime  @default(now())
-
-  @@index([tenantId])
-  @@index([email])
-}
-
 model User {
-  id              String         @id @default(cuid())
-  email           String         @unique
-  passwordHash    String
-  role            Role           @default(TENANT_USER)
-  emailVerifiedAt DateTime?
-  sessionVersion  Int            @default(0)
-  memberships     Membership[]
-  campaigns       Campaign[]
-  loginHandoffs   LoginHandoff[]
-  authSessions    AuthSession[]
-  createdAt       DateTime       @default(now())
-}
+  id             String       @id @default(cuid())
+  email          String       @unique
+  passwordHash   String?
+  role           Role         @default(TENANT_USER)
+  status         UserStatus   @default(ACTIVE)
+  tokenHash      String?      @unique
+  tokenType      TokenType?
+  tokenExpiresAt DateTime?
+  tokenSentAt    DateTime?
+  sessionVersion Int          @default(0)
+  memberships    Membership[]
+  campaigns      Campaign[]
+  createdAt      DateTime     @default(now())
 
-model AuthSession {
-  id            String         @id @default(cuid())
-  userId        String
-  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  loginHandoffs LoginHandoff[]
-  expiresAt     DateTime
-  createdAt     DateTime       @default(now())
-
-  @@index([userId])
-  @@index([expiresAt])
-}
-
-model LoginHandoff {
-  id        String      @id @default(cuid())
-  tokenHash String      @unique
-  userId    String
-  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  sessionId String
-  session   AuthSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  expiresAt DateTime
-  createdAt DateTime    @default(now())
-
-  @@index([userId])
-  @@index([sessionId])
-  @@index([expiresAt])
-}
-
-model AdminVerification {
-  email      String   @id
-  tokenHash  String   @unique
-  expiresAt  DateTime
-  lastSentAt DateTime @default(now())
-
-  @@index([expiresAt])
+  @@index([status])
 }
 
 model Campaign {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   tenantId    String
-  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   createdById String?
-  createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
-  orgName     String
-  tonality    String
-  targetGroup String
-  description String   @db.Text
+  createdBy   User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  title       String
+  prompt      String    @db.Text
+  awareness   Awareness @default(COLD)
+  imageStyle  String?
+  ctaLink     String?
   imageUrl    String?
   posts       Post[]
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   @@index([tenantId, createdAt])
 }
@@ -160,4 +143,18 @@ model Post {
 
   @@unique([campaignId, platform])
   @@index([campaignId])
+}
+
+model AppSettings {
+  id                         String   @id @default("global")
+  promptKeywords             String[] @default([])
+  aiModel                    String?
+  aiApiKeyEncrypted          String?
+  s3Bucket                   String?
+  s3Region                   String?
+  s3Endpoint                 String?
+  s3PublicUrl                String?
+  s3AccessKeyId              String?
+  s3SecretAccessKeyEncrypted String?
+  updatedAt                  DateTime @updatedAt
 }

@@ -1,13 +1,13 @@
 ﻿import Link from "next/link";
 import { Sparkles, Globe, Layers, ArrowRight, LogIn, Plus } from "lucide-react";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
-import { getCurrentUser, isSuperAdmin } from "@/middleware/auth";
+import Header from "@/components/layout/Header";
+import Footer from "@/components/layout/Footer";
+import { canDeleteOwnAccount } from "@/database/users";
+import { getCurrentUser } from "@/middleware/auth";
 import { buttonPrimary, buttonSecondary, cardClass } from "@/utils/styles";
 
 export default async function LandingPage() {
   const user = await getCurrentUser();
-  const isAdmin = isSuperAdmin(user);
   const destination = "/workspaces";
 
   return (
@@ -16,7 +16,7 @@ export default async function LandingPage() {
         homeHref="/"
         email={user?.email}
         canSwitchWorkspace={!!user?.memberships.length}
-        canDeleteAccount={!!user && !isAdmin}
+        canDeleteAccount={await canDeleteOwnAccount(user)}
         rightSlot={
           user ? undefined : (
             <>

@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Loader2, Mail } from "lucide-react";
-import ErrorMessage from "./ErrorMessage";
-import AuthLayout from "./AuthLayout";
+import ErrorMessage from "@/components/ui/ErrorMessage";
+import AuthLayout from "@/components/auth/AuthLayout";
 import { requestAdminSetup } from "@/utils/campaignService";
 import {
   buttonPrimary,
@@ -18,9 +18,11 @@ export default function AdminSetupForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
-  const [mockVerificationUrl, setMockVerificationUrl] = useState(null);
+  const [mockVerificationUrl, setMockVerificationUrl] = useState<
+    string | null
+  >(null);
 
-  async function handleSubmit(e) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setLoading(true);
     setError("");

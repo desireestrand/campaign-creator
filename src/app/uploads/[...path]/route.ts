@@ -1,6 +1,9 @@
+import type { NextRequest } from "next/server";
 import { readUpload } from "@/lib/storage";
 
-export async function GET(_req, { params }) {
+type Context = { params: Promise<{ path: string[] }> };
+
+export async function GET(_req: NextRequest, { params }: Context) {
   const { path } = await params;
   const file = await readUpload(path);
   if (!file) return new Response("Hittades inte", { status: 404 });

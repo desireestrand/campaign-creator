@@ -1,18 +1,41 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import { useRouter } from "next/navigation";
-import { Check, ImageUp, Loader2, Plus, Save, Trash2, X } from "lucide-react";
-import BrandAvatar from "./BrandAvatar";
-import SectionTitle from "./SectionTitle";
-import ErrorMessage from "./ErrorMessage";
+import type { Platform } from "@prisma/client";
+import {
+  ArrowRight,
+  Check,
+  ImageUp,
+  Loader2,
+  Plus,
+  Save,
+  Trash2,
+  X,
+} from "lucide-react";
+import BrandAvatar from "@/components/ui/BrandAvatar";
+import SectionTitle from "@/components/ui/SectionTitle";
+import ErrorMessage from "@/components/ui/ErrorMessage";
 import {
   removeWorkspaceAvatar,
   saveWorkspaceProfile,
   uploadWorkspaceAvatar,
 } from "@/utils/campaignService";
 import { domainFor, emailFor, handleFor } from "@/lib/brandProfile";
-import { MAX_BRAND_COLORS } from "@/validators/profileValidator";
+import { PLATFORMS, PLATFORM_LABELS } from "@/lib/campaignOptions";
+import { CAMPAIGNS_PATH } from "@/lib/navigation";
+import {
+  BRAND_DESCRIPTION_MAX,
+  MAX_BRAND_COLORS,
+  type HandlePlatform,
+  type WorkspaceProfile,
+} from "@/validators/profileValidator";
 import {
   buttonDangerSoft,
   buttonPrimary,
@@ -26,7 +49,53 @@ import {
   subtleText,
 } from "@/utils/styles";
 
-const HANDLE_FIELDS = [
+type Handles = Partial<Record<HandlePlatform, string | null>>;
+
+export interface ProfileFormValues {
+  website: string;
+  senderEmail: string;
+  handles: Handles;
+  brandColors: string[];
+  brandDescription: string;
+  targetAudience: string;
+  toneOfVoice: string;
+  forbiddenWords: string[];
+  preferredCtaStyle: string;
+  platforms: Platform[];
+}
+
+interface Props {
+  name: string;
+  initialProfile: ProfileFormValues & { avatarUrl: string | null };
+  onboarding?: boolean;
+}
+
+const ALL_PLATFORMS = PLATFORMS as Platform[];
+
+const HANDLE_PLATFORM: Record<HandlePlatform, Platform> = {
+  instagram: "INSTAGRAM",
+  facebook: "FACEBOOK",
+  linkedin: "LINKEDIN",
+  tiktok: "TIKTOK",
+  x: "X",
+};
+
+interface PreviewProfile {
+  avatarUrl?: string | null;
+  website?: string | null;
+  senderEmail?: string | null;
+  handles?: Handles;
+  brandColors?: string[];
+}
+
+type SnapshotInput = Partial<
+  Omit<WorkspaceProfile, "forbiddenWords" | "handles">
+> & {
+  handles?: Handles | null;
+  forbiddenWords?: string[] | string | null;
+};
+
+const HANDLE_FIELDS: { key: HandlePlatform; label: string }[] = [
   { key: "instagram", label: "Instagram" },
   { key: "facebook", label: "Facebook" },
   { key: "linkedin", label: "LinkedIn" },
@@ -34,7 +103,10 @@ const HANDLE_FIELDS = [
   { key: "x", label: "X" },
 ];
 
-const PREVIEW_ROWS = [
+const PREVIEW_ROWS: {
+  label: string;
+  line: (p: PreviewProfile, n: string) => string;
+}[] = [
   { label: "Instagram", line: (p, n) => `@${handleFor(p, "instagram", n)}` },
   { label: "TikTok", line: (p, n) => `@${handleFor(p, "tiktok", n)}` },
   { label: "X", line: (p, n) => `@${handleFor(p, "x", n)}` },
@@ -42,7 +114,7 @@ const PREVIEW_ROWS = [
   { label: "E-post", line: (p, n) => emailFor(p, n) },
 ];
 
-const isHex = (v) => /^#[0-9a-fA-F]{6}$/.test(v);
+const isHex = (v: string) => /^#[0-9a-fA-F]{6}$/.test(v);
 
 function snapshot({
   website,
@@ -54,7 +126,8 @@ function snapshot({
   toneOfVoice,
   forbiddenWords,
   preferredCtaStyle,
-}) {
+  platforms,
+}: SnapshotInput): string {
   return JSON.stringify({
     website: website ?? "",
     senderEmail: senderEmail ?? "",
@@ -69,17 +142,24 @@ function snapshot({
       ? forbiddenWords.join("\n")
       : (forbiddenWords ?? ""),
     preferredCtaStyle: preferredCtaStyle ?? "",
+    platforms: ALL_PLATFORMS.filter((p) => platforms?.includes(p)),
   });
 }
 
-export default function WorkspaceProfileForm({ name, initialProfile }) {
+export default function WorkspaceProfileForm({
+  name,
+  initialProfile,
+  onboarding = false,
+}: Props) {
   const router = useRouter();
-  const fileInput = useRef(null);
-  const [avatarUrl, setAvatarUrl] = useState(initialProfile.avatarUrl);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(
+    initialProfile.avatarUrl,
+  );
   const [website, setWebsite] = useState(initialProfile.website);
   const [senderEmail, setSenderEmail] = useState(initialProfile.senderEmail);
-  const [handles, setHandles] = useState(initialProfile.handles);
-  const [colors, setColors] = useState(initialProfile.brandColors);
+  const [handles, setHandles] = useState<Handles>(initialProfile.handles);
+  const [colors, setColors] = useState<string[]>(initialProfile.brandColors);
   const [brandDescription, setBrandDescription] = useState(
     initialProfile.brandDescription ?? "",
   );
@@ -94,6 +174,9 @@ export default function WorkspaceProfileForm({ name, initialProfile }) {
   );
   const [preferredCtaStyle, setPreferredCtaStyle] = useState(
     initialProfile.preferredCtaStyle ?? "",
+  );
+  const [platforms, setPlatforms] = useState<Platform[]>(
+    initialProfile.platforms,
   );
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -113,10 +196,21 @@ export default function WorkspaceProfileForm({ name, initialProfile }) {
     toneOfVoice,
     forbiddenWords,
     preferredCtaStyle,
+    platforms,
   };
   const dirty = snapshot(current) !== savedSnapshot;
 
-  const preview = {
+  function togglePlatform(platform: Platform) {
+    edited(() =>
+      setPlatforms((ps) =>
+        ps.includes(platform)
+          ? ps.filter((p) => p !== platform)
+          : ALL_PLATFORMS.filter((p) => p === platform || ps.includes(p)),
+      ),
+    );
+  }
+
+  const preview: PreviewProfile = {
     avatarUrl,
     website,
     senderEmail,
@@ -126,7 +220,7 @@ export default function WorkspaceProfileForm({ name, initialProfile }) {
 
   useEffect(() => {
     if (!dirty) return;
-    const warn = (e) => e.preventDefault();
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
@@ -137,13 +231,17 @@ export default function WorkspaceProfileForm({ name, initialProfile }) {
     return () => clearTimeout(t);
   }, [justSaved]);
 
-  function edited(update) {
+  function edited(update: () => void) {
     setJustSaved(false);
     update();
   }
 
   function handleDiscard() {
-    const saved = JSON.parse(savedSnapshot);
+    const saved = JSON.parse(savedSnapshot) as Omit<
+      ProfileFormValues,
+      "forbiddenWords"
+    > & { forbiddenWords: string };
+    setPlatforms(saved.platforms);
     setWebsite(saved.website);
     setSenderEmail(saved.senderEmail);
     setHandles(saved.handles);
@@ -156,7 +254,7 @@ export default function WorkspaceProfileForm({ name, initialProfile }) {
     setError("");
   }
 
-  async function handleAvatarChange(e) {
+  async function handleAvatarChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
@@ -191,12 +289,13 @@ export default function WorkspaceProfileForm({ name, initialProfile }) {
     }
   }
 
-  async function handleSave(e) {
+  async function handleSave(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSaving(true);
     setError("");
     try {
-      const { profile } = await saveWorkspaceProfile({
+      const { profile }: { profile: WorkspaceProfile } =
+        await saveWorkspaceProfile({
         website,
         senderEmail,
         handles: Object.fromEntries(
@@ -211,8 +310,12 @@ export default function WorkspaceProfileForm({ name, initialProfile }) {
           .map((word) => word.trim())
           .filter(Boolean),
         preferredCtaStyle,
+        platforms,
       });
-      // Show the values the way the server normalised them.
+      if (onboarding) {
+        router.push(CAMPAIGNS_PATH);
+        return;
+      }
       setWebsite(profile.website ?? "");
       setSenderEmail(profile.senderEmail ?? "");
       setHandles(profile.handles ?? {});
@@ -222,6 +325,7 @@ export default function WorkspaceProfileForm({ name, initialProfile }) {
       setToneOfVoice(profile.toneOfVoice ?? "");
       setForbiddenWords((profile.forbiddenWords ?? []).join("\n"));
       setPreferredCtaStyle(profile.preferredCtaStyle ?? "");
+      setPlatforms(profile.platforms);
       setSavedSnapshot(snapshot(profile));
       setJustSaved(true);
       router.refresh();
@@ -322,7 +426,7 @@ export default function WorkspaceProfileForm({ name, initialProfile }) {
           <textarea
             id="brandDescription"
             rows={3}
-            maxLength={2000}
+            maxLength={BRAND_DESCRIPTION_MAX}
             placeholder="Beskriv produkter, styrkor och vad som särskiljer er."
             value={brandDescription}
             onChange={(e) => edited(() => setBrandDescription(e.target.value))}
@@ -395,6 +499,55 @@ export default function WorkspaceProfileForm({ name, initialProfile }) {
       </section>
 
       <section className={`${cardClass} ${cardPad} space-y-4`}>
+        <div className="space-y-1">
+          <SectionTitle>Kanaler</SectionTitle>
+          <p className={`text-sm ${subtleText}`}>
+            Välj de kanaler ni använder. Nya kampanjer skapar bara inlägg för
+            dessa.
+          </p>
+        </div>
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {ALL_PLATFORMS.map((platform) => {
+            const on = platforms.includes(platform);
+            return (
+              <li key={platform}>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={on}
+                  onClick={() => togglePlatform(platform)}
+                  className={`flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2.5 text-sm font-medium transition ${
+                    on
+                      ? "border-pink-200 bg-pink-50 text-pink-800"
+                      : "border-gray-200 bg-white text-gray-500 hover:border-gray-300"
+                  }`}
+                >
+                  {PLATFORM_LABELS[platform]}
+                  <span
+                    aria-hidden
+                    className={`relative h-5 w-9 shrink-0 rounded-full transition ${
+                      on ? "bg-pink-600" : "bg-gray-300"
+                    }`}
+                  >
+                    <span
+                      className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${
+                        on ? "left-4.5" : "left-0.5"
+                      }`}
+                    />
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        {platforms.length === 0 && (
+          <p role="alert" className="text-sm text-red-600">
+            Välj minst en kanal.
+          </p>
+        )}
+      </section>
+
+      <section className={`${cardClass} ${cardPad} space-y-4`}>
         <SectionTitle>Webbplats, e-post och handtag</SectionTitle>
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -429,7 +582,9 @@ export default function WorkspaceProfileForm({ name, initialProfile }) {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          {HANDLE_FIELDS.map(({ key, label }) => (
+          {HANDLE_FIELDS.filter(({ key }) =>
+            platforms.includes(HANDLE_PLATFORM[key]),
+          ).map(({ key, label }) => (
             <div key={key}>
               <label htmlFor={`handle-${key}`} className={labelClass}>
                 {label}
@@ -537,7 +692,32 @@ export default function WorkspaceProfileForm({ name, initialProfile }) {
         )}
       </section>
 
+      {onboarding && (
+        <div className="sticky bottom-4 z-10">
+          <div
+            className={`${cardClass} flex flex-wrap items-center justify-between gap-3 px-4 py-3 shadow-lg`}
+          >
+            <span className="text-sm text-gray-700">
+              Du kan ändra allt senare under Varumärkesprofil.
+            </span>
+            <button
+              type="submit"
+              disabled={saving || platforms.length === 0}
+              className={buttonPrimary}
+            >
+              {saving ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <ArrowRight className="h-4 w-4" />
+              )}
+              {saving ? "Sparar…" : "Spara och fortsätt"}
+            </button>
+          </div>
+        </div>
+      )}
+
       <div
+        hidden={onboarding}
         aria-live="polite"
         className={`sticky bottom-4 z-10 transition ${
           dirty || justSaved

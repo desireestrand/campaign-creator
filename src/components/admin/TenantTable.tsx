@@ -1,30 +1,73 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useState, type MouseEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, Trash2, UserMinus } from "lucide-react";
-import ConfirmModal from "./ConfirmModal";
-import SearchInput from "./SearchInput";
-import { SortableTableHead, useSortedRows } from "./SortableTable";
+import {
+  Check,
+  ChevronDown,
+  Pencil,
+  Trash2,
+  UserMinus,
+  X,
+} from "lucide-react";
+import type { MemberRole, SlugStatus } from "@prisma/client";
+import ConfirmModal from "@/components/ui/ConfirmModal";
+import SearchInput from "@/components/ui/SearchInput";
+import {
+  SortableTableHead,
+  useSortedRows,
+  type Column,
+} from "@/components/ui/SortableTable";
 import {
   deleteTenant,
   deleteUserAccount,
   removeTenantUser,
 } from "@/utils/campaignService";
 import { goToWorkspace } from "@/utils/workspaceNav";
+import { updateTenantSlug } from "@/utils/adminService";
+import type { TenantSlugAction } from "@/validators/adminValidator";
 import { ROOT_DOMAIN, tenantUrl } from "@/lib/domain";
-import UserRow, { formatDate, userListClass } from "./UserRow";
+import { CAMPAIGNS_PATH } from "@/lib/navigation";
+import UserRow, { formatDate, userListClass } from "@/components/ui/UserRow";
 import {
   badgeOwner,
+  badgeNeutral,
+  badgeWarn,
   buttonDangerSoft,
+  buttonPrimary,
   buttonSecondary,
   buttonSm,
   cardClass,
+  inputClass,
+  labelClass,
   linkClass,
   mutedText,
 } from "@/utils/styles";
 
-const COLUMNS = [
+interface TenantMember {
+  id: string;
+  email: string;
+  role: MemberRole;
+  createdAt: string | Date;
+}
+
+export interface AdminTenant {
+  id: string;
+  name: string;
+  slug: string;
+  requestedSlug: string | null;
+  slugStatus: SlugStatus;
+  createdAt: string | Date;
+  users: TenantMember[];
+  _count: { campaigns: number };
+}
+
+type UserTarget = TenantMember & {
+  action: "remove" | "delete";
+  tenantId?: string;
+};
+
+const COLUMNS: Column<AdminTenant>[] = [
   { label: "Organisation", sort: (t) => t.name.toLowerCase(), firstDir: "asc" },
   { label: "Subdomän" },
   { label: "Användare", sort: (t) => t.users.length, firstDir: "desc" },
@@ -42,15 +85,41 @@ const COLUMNS = [
   { label: "Åtgärder", alignRight: true, srOnly: true },
 ];
 
-export default function TenantTable({ tenants }) {
+export default function TenantTable({ tenants }: { tenants: AdminTenant[] }) {
   const router = useRouter();
-  const [targetTenant, setTargetTenant] = useState(null);
+  const [targetTenant, setTargetTenant] = useState<AdminTenant | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [workspaceError, setWorkspaceError] = useState("");
-  const [expandedId, setExpandedId] = useState(null);
-  const [targetUser, setTargetUser] = useState(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [targetUser, setTargetUser] = useState<UserTarget | null>(null);
   const [removingUser, setRemovingUser] = useState(false);
   const [query, setQuery] = useState("");
+  const [slugBusy, setSlugBusy] = useState<string | null>(null);
+  const [slugError, setSlugError] = useState("");
+  const [assignTarget, setAssignTarget] = useState<AdminTenant | null>(null);
+  const [assignSlug, setAssignSlug] = useState("");
+
+  async function changeSlug(tenant: AdminTenant, action: TenantSlugAction) {
+    setSlugBusy(tenant.id);
+    setSlugError("");
+    try {
+      await updateTenantSlug(tenant.id, action);
+      setAssignTarget(null);
+      router.refresh();
+    } catch (err) {
+      setSlugError(
+        err instanceof Error ? err.message : "Kunde inte ändra adressen",
+      );
+    } finally {
+      setSlugBusy(null);
+    }
+  }
+
+  function openAssign(tenant: AdminTenant) {
+    setSlugError("");
+    setAssignSlug(tenant.requestedSlug ?? tenant.slug);
+    setAssignTarget(tenant);
+  }
 
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -70,7 +139,10 @@ export default function TenantTable({ tenants }) {
     toggleSort,
   } = useSortedRows(matches, COLUMNS, { label: "Skapad", dir: "desc" });
 
-  async function handleOpenWorkspace(e, slug) {
+  async function handleOpenWorkspace(
+    e: MouseEvent<HTMLAnchorElement>,
+    slug: string,
+  ) {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
       return;
     }
@@ -103,7 +175,7 @@ export default function TenantTable({ tenants }) {
     try {
       if (targetUser.action === "delete") {
         await deleteUserAccount(targetUser.id);
-      } else {
+      } else if (targetUser.tenantId) {
         await removeTenantUser(targetUser.tenantId, targetUser.id);
       }
       setTargetUser(null);
@@ -125,6 +197,12 @@ export default function TenantTable({ tenants }) {
         onChange={setQuery}
         className="sm:w-96"
       />
+
+      {slugError && !assignTarget && (
+        <p role="alert" className="text-sm text-red-600">
+          {slugError}
+        </p>
+      )}
 
       {workspaceError && (
         <p role="alert" className="text-sm text-red-600">
@@ -166,16 +244,57 @@ export default function TenantTable({ tenants }) {
                       }
                     >
                       <td className="px-5 py-4 font-medium">{t.name}</td>
-                      <td className="px-5 py-4 font-mono text-xs">
-                        <a
-                          href={tenantUrl(t.slug, "/dashboard")}
-                          target="_blank"
-                          rel="noreferrer"
-                          onClick={(e) => handleOpenWorkspace(e, t.slug)}
-                          className={linkClass}
-                        >
-                          {t.slug}.{ROOT_DOMAIN} ↗
-                        </a>
+                      <td className="space-y-2 px-5 py-4 text-xs">
+                        <div className="flex items-center gap-2">
+                          <a
+                            href={tenantUrl(t.slug, CAMPAIGNS_PATH)}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={(e) => handleOpenWorkspace(e, t.slug)}
+                            className={`font-mono ${linkClass}`}
+                          >
+                            {t.slug}.{ROOT_DOMAIN} ↗
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => openAssign(t)}
+                            title="Ändra adress"
+                            aria-label={`Ändra adress för ${t.name}`}
+                            className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                        {t.slugStatus === "PENDING" && t.requestedSlug && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className={badgeWarn}>
+                              Begärt: <span className="font-mono">{t.requestedSlug}</span>
+                            </span>
+                            <button
+                              type="button"
+                              disabled={slugBusy === t.id}
+                              onClick={() => changeSlug(t, { action: "approve" })}
+                              className={`${buttonPrimary} ${buttonSm}`}
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                              Godkänn
+                            </button>
+                            <button
+                              type="button"
+                              disabled={slugBusy === t.id}
+                              onClick={() => changeSlug(t, { action: "decline" })}
+                              className={`${buttonSecondary} ${buttonSm}`}
+                            >
+                              <X className="h-3.5 w-3.5" />
+                              Avslå
+                            </button>
+                          </div>
+                        )}
+                        {t.slugStatus === "DECLINED" && t.requestedSlug && (
+                          <span className={badgeNeutral}>
+                            Avslaget: <span className="font-mono">{t.requestedSlug}</span>
+                          </span>
+                        )}
                       </td>
                       <td className="max-w-[16rem] px-5 py-4">
                         <button
@@ -286,6 +405,46 @@ export default function TenantTable({ tenants }) {
           </table>
         </div>
       </div>
+
+      <ConfirmModal
+        isOpen={!!assignTarget}
+        variant="primary"
+        title={assignTarget ? `Adress för ${assignTarget.name}` : ""}
+        description="Arbetsytan flyttas direkt till den nya adressen. Gamla länkar slutar fungera."
+        confirmText="Spara adress"
+        pending={!!assignTarget && slugBusy === assignTarget.id}
+        confirmDisabled={!assignSlug.trim()}
+        onConfirm={() =>
+          assignTarget &&
+          changeSlug(assignTarget, { action: "assign", slug: assignSlug })
+        }
+        onClose={() => setAssignTarget(null)}
+      >
+        <div className="space-y-2">
+          <label htmlFor="assign-slug" className={labelClass}>
+            Subdomän
+          </label>
+          <div className="flex items-center gap-2">
+            <input
+              id="assign-slug"
+              type="text"
+              autoFocus
+              spellCheck={false}
+              value={assignSlug}
+              onChange={(e) => setAssignSlug(e.target.value.toLowerCase())}
+              className={`${inputClass} font-mono`}
+            />
+            <span className={`shrink-0 font-mono text-sm ${mutedText}`}>
+              .{ROOT_DOMAIN}
+            </span>
+          </div>
+          {slugError && (
+            <p role="alert" className="text-sm text-red-600">
+              {slugError}
+            </p>
+          )}
+        </div>
+      </ConfirmModal>
 
       <ConfirmModal
         isOpen={!!targetTenant}

@@ -1,7 +1,18 @@
 import { Prisma } from "@prisma/client";
 
+export type FieldErrors = [string, string][];
+
 export class AppError extends Error {
-  constructor(statusCode, code, message, errors = null) {
+  readonly statusCode: number;
+  readonly code: string;
+  readonly errors: FieldErrors | null;
+
+  constructor(
+    statusCode: number,
+    code: string,
+    message: string,
+    errors: FieldErrors | null = null,
+  ) {
     super(message);
     this.name = "AppError";
     this.statusCode = statusCode;
@@ -10,7 +21,11 @@ export class AppError extends Error {
   }
 }
 
-export function badRequest(message, code = "BAD_REQUEST", errors = null) {
+export function badRequest(
+  message: string,
+  code = "BAD_REQUEST",
+  errors: FieldErrors | null = null,
+) {
   return new AppError(400, code, message, errors);
 }
 
@@ -29,11 +44,11 @@ export function notFound(message = "Hittades inte", code = "NOT_FOUND") {
   return new AppError(404, code, message);
 }
 
-export function conflict(message, code = "CONFLICT") {
+export function conflict(message: string, code = "CONFLICT") {
   return new AppError(409, code, message);
 }
 
-export function isUniqueConstraintOn(error, field) {
+export function isUniqueConstraintOn(error: unknown, field: string) {
   if (
     !(error instanceof Prisma.PrismaClientKnownRequestError) ||
     error.code !== "P2002"
@@ -49,14 +64,17 @@ export function isUniqueConstraintOn(error, field) {
   );
 }
 
-export async function parseErrorResponse(response, defaultMessage) {
+export async function parseErrorResponse(
+  response: Response,
+  defaultMessage: string,
+): Promise<string> {
   try {
     const data = await response.json();
     if (!data) return defaultMessage;
 
     if (Array.isArray(data.errors) && data.errors.length > 0) {
       const formattedErrors = data.errors
-        .map((error) => {
+        .map((error: unknown) => {
           if (Array.isArray(error) && error.length >= 2) {
             return typeof error[1] === "string" ? error[1] : null;
           }

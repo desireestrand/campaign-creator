@@ -1,6 +1,14 @@
+import type { ComponentType, ReactNode } from "react";
 import { cardClass, mutedText } from "@/utils/styles";
 
-export default function StatusCard({ icon: Icon, title, children, action }) {
+interface Props {
+  icon?: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+  title: string;
+  children?: ReactNode;
+  action?: ReactNode;
+}
+
+export default function StatusCard({ icon: Icon, title, children, action }: Props) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4 py-10">
       <div

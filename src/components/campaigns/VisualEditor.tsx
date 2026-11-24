@@ -1,6 +1,15 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ReactNode,
+} from "react";
+import type { Platform } from "@prisma/client";
+import type { getCampaignForEditor } from "@/database/campaigns";
 import {
   Check,
   Copy,
@@ -18,10 +27,12 @@ import {
   PackageOpen,
 } from "lucide-react";
 import Link from "next/link";
-import Header from "./Header";
-import PostPreview from "./PostPreview";
-import ErrorMessage from "./ErrorMessage";
-import StatusCard from "./StatusCard";
+import Header from "@/components/layout/Header";
+import PostPreview from "@/components/campaigns/PostPreview";
+import type { BrandProfileLike } from "@/lib/brandProfile";
+import ErrorMessage from "@/components/ui/ErrorMessage";
+import StatusCard from "@/components/ui/StatusCard";
+import EmailHtmlActions from "@/components/campaigns/EmailHtmlActions";
 import {
   regenerateCampaignImage,
   rewritePostText,
@@ -49,8 +60,29 @@ import {
   pageClass,
   sectionTitle,
 } from "@/utils/styles";
+import { CAMPAIGNS_PATH } from "@/lib/navigation";
 
-const EDITABLE = [
+export type EditorCampaign = NonNullable<
+  Awaited<ReturnType<typeof getCampaignForEditor>>
+>;
+type Post = EditorCampaign["posts"][number];
+type EditableField =
+  | "headline"
+  | "preheader"
+  | "bodyText"
+  | "hashtags"
+  | "cta"
+  | "link";
+type RewriteMode = "shorter" | "salesy" | "hook" | "custom";
+type SaveState = "idle" | "saving" | "saved" | "error";
+type CharLimits = {
+  headline?: number;
+  preheader?: number;
+  body?: number;
+  cta?: number;
+};
+
+const EDITABLE: EditableField[] = [
   "headline",
   "preheader",
   "bodyText",
@@ -58,6 +90,10 @@ const EDITABLE = [
   "cta",
   "link",
 ];
+
+const ORDERED_PLATFORMS = PLATFORMS as Platform[];
+const fieldsFor = (platform: Platform) =>
+  (POST_FIELDS[platform] ?? []) as EditableField[];
 
 const fieldLabelClass = "text-sm font-medium";
 const imageActionClass =
@@ -68,8 +104,20 @@ const editorCard = `${cardClass} ${cardPad} space-y-6`;
 
 const labelRow = "mb-2 flex h-5 items-center justify-between gap-2 text-xs";
 
-function isDirty(a, b) {
+function isDirty(a: Post, b: Post | undefined) {
   return !b || EDITABLE.some((f) => (a[f] ?? "") !== (b[f] ?? ""));
+}
+
+interface FieldProps {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  platformLabel: string;
+  limit?: number;
+  rows?: number;
+  placeholder?: string;
+  className?: string;
 }
 
 function Field({
@@ -82,14 +130,15 @@ function Field({
   rows,
   placeholder,
   className = "",
-}) {
+}: FieldProps) {
   const len = value.length;
   const over = limit === undefined ? 0 : len - limit;
   const inputProps = {
     id,
     value,
     placeholder,
-    onChange: (e) => onChange(e.target.value),
+    onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      onChange(e.target.value),
     "aria-invalid": limit === undefined ? undefined : over > 0,
   };
 
@@ -132,17 +181,23 @@ function Field({
   );
 }
 
-function PostFields({ post, onChange }) {
-  const limits = CHAR_LIMITS[post.platform];
-  const field = (name) => ({
+function PostFields({
+  post,
+  onChange,
+}: {
+  post: Post;
+  onChange: (field: EditableField, value: string) => void;
+}) {
+  const limits: CharLimits = CHAR_LIMITS[post.platform];
+  const field = (name: EditableField) => ({
     id: `${post.id}-${name}`,
     value: post[name] ?? "",
-    onChange: (value) => onChange(name, value),
+    onChange: (value: string) => onChange(name, value),
     platformLabel: PLATFORM_LABELS[post.platform],
   });
 
-  const fields = POST_FIELDS[post.platform] ?? [];
-  const has = (name) => fields.includes(name);
+  const fields = fieldsFor(post.platform);
+  const has = (name: EditableField) => fields.includes(name);
   const isEmail = post.platform === "EMAIL";
 
   const isSms = post.platform === "SMS";
@@ -208,7 +263,13 @@ function TabDivider() {
   return <span aria-hidden className="mx-1 my-1.5 w-px bg-gray-300" />;
 }
 
-function RevertButton({ onClick, children }) {
+function RevertButton({
+  onClick,
+  children,
+}: {
+  onClick: () => void;
+  children: ReactNode;
+}) {
   return (
     <button
       type="button"
@@ -221,10 +282,23 @@ function RevertButton({ onClick, children }) {
   );
 }
 
-// Two fixed rows: title + main action on top, editing tools below. Things
-// that come and go (the "Osparad" badge, "Ångra") sit at the end of their
-// row, so they never push other controls around or wrap the header.
-function CardHeader({ title, dirty, action, tools, revertLabel, onRevert }) {
+interface CardHeaderProps {
+  title: string;
+  dirty: boolean;
+  action: ReactNode;
+  tools: ReactNode;
+  revertLabel: string;
+  onRevert: () => void;
+}
+
+function CardHeader({
+  title,
+  dirty,
+  action,
+  tools,
+  revertLabel,
+  onRevert,
+}: CardHeaderProps) {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-3">
@@ -246,23 +320,29 @@ function CardHeader({ title, dirty, action, tools, revertLabel, onRevert }) {
   );
 }
 
-const REWRITE_OPTIONS = [
+const REWRITE_OPTIONS: { mode: RewriteMode; label: string }[] = [
   { mode: "shorter", label: "Gör kortare" },
   { mode: "salesy", label: "Mer säljande" },
   { mode: "hook", label: "Byt hook" },
 ];
 
-function RewriteMenu({ busy, onRewrite }) {
+function RewriteMenu({
+  busy,
+  onRewrite,
+}: {
+  busy: boolean;
+  onRewrite: (mode: RewriteMode, instruction?: string) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [instruction, setInstruction] = useState("");
-  const ref = useRef(null);
+  const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
-    const onPointer = (e) => {
-      if (!ref.current?.contains(e.target)) setOpen(false);
+    const onPointer = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
-    const onKey = (e) => e.key === "Escape" && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     document.addEventListener("pointerdown", onPointer);
     document.addEventListener("keydown", onKey);
     return () => {
@@ -271,7 +351,7 @@ function RewriteMenu({ busy, onRewrite }) {
     };
   }, [open]);
 
-  function run(mode, text) {
+  function run(mode: RewriteMode, text?: string) {
     setOpen(false);
     onRewrite(mode, text);
   }
@@ -341,7 +421,7 @@ function RewriteMenu({ busy, onRewrite }) {
   );
 }
 
-function tabClass(active) {
+function tabClass(active: boolean) {
   return `relative whitespace-nowrap rounded-md px-3.5 py-2 text-sm font-medium transition ${
     active
       ? "bg-white text-pink-700 ring-1 ring-pink-200"
@@ -349,24 +429,38 @@ function tabClass(active) {
   }`;
 }
 
-export default function VisualEditor({ campaign }) {
-  const [posts, setPosts] = useState(campaign.posts);
-  const [saved, setSaved] = useState(() =>
+export default function VisualEditor({
+  campaign,
+}: {
+  campaign: EditorCampaign;
+}) {
+  const [posts, setPosts] = useState<Post[]>(campaign.posts);
+  const [saved, setSaved] = useState<Record<string, Post>>(() =>
     Object.fromEntries(campaign.posts.map((p) => [p.id, p])),
   );
-  const [activePlatform, setActivePlatform] = useState("ALL");
-  const [saveState, setSaveState] = useState("idle");
+  const [activePlatform, setActivePlatform] = useState<Platform | "ALL">(
+    "ALL",
+  );
+  const [saveState, setSaveState] = useState<SaveState>("idle");
   const [saveError, setSaveError] = useState("");
-  const [copyState, setCopyState] = useState("idle");
-  const [imageUrl, setImageUrl] = useState(campaign.imageUrl);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "error">(
+    "idle",
+  );
+  const [imageUrl, setImageUrl] = useState<string | null>(campaign.imageUrl);
   const [imagePrompt, setImagePrompt] = useState("");
   const [updatingImage, setUpdatingImage] = useState(false);
   const [imageError, setImageError] = useState("");
-  const [rewriting, setRewriting] = useState({});
-  const [rewriteErrors, setRewriteErrors] = useState({});
-  const fileInputRef = useRef(null);
+  const [rewriting, setRewriting] = useState<Record<string, boolean>>({});
+  const [rewriteErrors, setRewriteErrors] = useState<Record<string, string>>(
+    {},
+  );
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  async function handleRewrite(post, mode, instruction) {
+  async function handleRewrite(
+    post: Post,
+    mode: RewriteMode,
+    instruction?: string,
+  ) {
     setRewriting((r) => ({ ...r, [post.id]: true }));
     setRewriteErrors((e) => ({ ...e, [post.id]: "" }));
     try {
@@ -407,7 +501,7 @@ export default function VisualEditor({ campaign }) {
     }
   }
 
-  async function handleFileUpload(e) {
+  async function handleFileUpload(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
     setUpdatingImage(true);
@@ -427,7 +521,7 @@ export default function VisualEditor({ campaign }) {
     }
   }
 
-  const platformPosts = PLATFORMS.flatMap((platform) => {
+  const platformPosts = ORDERED_PLATFORMS.flatMap((platform) => {
     const post = posts.find((p) => p.platform === platform);
     return post
       ? [{ platform, post, dirty: isDirty(post, saved[post.id]) }]
@@ -443,20 +537,20 @@ export default function VisualEditor({ campaign }) {
     ? isDirty(currentPost, saved[currentPost.id])
     : false;
 
-  function selectPlatform(platform) {
+  function selectPlatform(platform: Platform | "ALL") {
     if (platform === activePlatform) return;
     setActivePlatform(platform);
     window.scrollTo({ top: 0 });
   }
 
-  function updateField(postId, field, value) {
+  function updateField(postId: string, field: EditableField, value: string) {
     if (saveState !== "saving") setSaveState("idle");
     setPosts((prev) =>
       prev.map((p) => (p.id === postId ? { ...p, [field]: value } : p)),
     );
   }
 
-  function revertPost(postId) {
+  function revertPost(postId: string) {
     const original = saved[postId];
     if (!original) return;
     setPosts((prev) => prev.map((p) => (p.id === postId ? original : p)));
@@ -504,11 +598,11 @@ export default function VisualEditor({ campaign }) {
   async function handleCopy() {
     if (!currentPost) return;
     const isEmail = currentPost.platform === "EMAIL";
-    const prefix = {
+    const prefix: Partial<Record<EditableField, string>> = {
       headline: isEmail ? "Ämnesrad: " : "",
       preheader: "Förhandstext: ",
     };
-    const fullText = (POST_FIELDS[currentPost.platform] ?? [])
+    const fullText = fieldsFor(currentPost.platform)
       .filter((f) => currentPost[f])
       .map((f) => `${prefix[f] ?? ""}${currentPost[f]}`)
       .join(currentPost.platform === "SMS" ? " " : "\n\n");
@@ -523,7 +617,7 @@ export default function VisualEditor({ campaign }) {
   }
 
   useEffect(() => {
-    const listener = (e) => {
+    const listener = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
         handleSave();
@@ -535,7 +629,7 @@ export default function VisualEditor({ campaign }) {
 
   useEffect(() => {
     if (!hasUnsaved) return;
-    const handler = (e) => e.preventDefault();
+    const handler = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
   }, [hasUnsaved]);
@@ -545,7 +639,7 @@ export default function VisualEditor({ campaign }) {
       <StatusCard
         title="Kampanjen har inga inlägg"
         action={
-          <Link href="/dashboard" className={buttonPrimary}>
+          <Link href={CAMPAIGNS_PATH} className={buttonPrimary}>
             <ArrowLeft className="h-4 w-4" />
             Till kampanjer
           </Link>
@@ -565,7 +659,7 @@ export default function VisualEditor({ campaign }) {
             <ol className="flex min-w-0 items-center gap-1 text-sm sm:gap-2">
               <li className="shrink-0">
                 <Link
-                  href="/dashboard"
+                  href={CAMPAIGNS_PATH}
                   onClick={(e) => {
                     if (
                       hasUnsaved &&
@@ -589,7 +683,7 @@ export default function VisualEditor({ campaign }) {
                 aria-current="page"
                 className="min-w-0 truncate font-semibold text-gray-900"
               >
-                {campaign.orgName}
+                {campaign.title}
               </li>
             </ol>
           </nav>
@@ -782,6 +876,27 @@ export default function VisualEditor({ campaign }) {
                   updateField(currentPost.id, field, value)
                 }
               />
+
+              {currentPost.platform === "EMAIL" && (
+                <EmailHtmlActions
+                  campaignTitle={campaign.title}
+                  email={{
+                    subject: currentPost.headline,
+                    preheader: currentPost.preheader,
+                    bodyText: currentPost.bodyText,
+                    cta: currentPost.cta,
+                    ctaUrl:
+                      currentPost.link ||
+                      campaign.ctaLink ||
+                      campaign.tenant.website,
+                    brandName: campaign.tenant.name,
+                    brandColors: campaign.tenant.brandColors,
+                    imageSrc: imageUrl,
+                    logoSrc: campaign.tenant.avatarUrl,
+                    website: campaign.tenant.website,
+                  }}
+                />
+              )}
             </div>
 
             {currentPost.platform !== "SMS" &&
@@ -838,7 +953,7 @@ export default function VisualEditor({ campaign }) {
                     {imageUrl && (
                       <a
                         href={imageUrl}
-                        download={`${campaign.orgName
+                        download={`${campaign.title
                           .toLowerCase()
                           .replace(/[^a-z0-9]+/g, "-")}-kampanj.png`}
                         className={`${buttonSecondary} ${imageActionClass}`}
@@ -857,8 +972,12 @@ export default function VisualEditor({ campaign }) {
           <div className="flex flex-col items-center lg:sticky lg:top-36">
             <PostPreview
               post={currentPost}
-              orgName={campaign.orgName}
-              profile={campaign.tenant}
+              orgName={campaign.tenant.name}
+              profile={{
+                ...campaign.tenant,
+                // JSON column, validated by workspaceProfileSchema on save.
+                handles: campaign.tenant.handles as BrandProfileLike["handles"],
+              }}
               imageUrl={imageUrl}
               updatingImage={updatingImage}
             />

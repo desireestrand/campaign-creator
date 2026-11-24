@@ -8,6 +8,11 @@ export default function SearchInput({
   value,
   onChange,
   className = "",
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  className?: string;
 }) {
   return (
     <div className={`relative ${className}`}>

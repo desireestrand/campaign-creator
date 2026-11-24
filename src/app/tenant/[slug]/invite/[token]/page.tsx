@@ -1,15 +1,20 @@
 import { LinkIcon } from "lucide-react";
-import AcceptInviteForm from "@/components/AcceptInviteForm";
-import StatusCard from "@/components/StatusCard";
+import AcceptInviteForm from "@/components/auth/AcceptInviteForm";
+import StatusCard from "@/components/ui/StatusCard";
 import { rootUrl } from "@/lib/domain";
 import { getOpenInvite } from "@/database/invites";
 import { buttonPrimary } from "@/utils/styles";
 
-export default async function AcceptInvitePage({ params }) {
+type PageProps = {
+  params: Promise<{ slug: string; token: string }>;
+};
+
+export default async function AcceptInvitePage({ params }: PageProps) {
   const { slug, token } = await params;
   const invite = await getOpenInvite(token);
+  const tenant = invite?.tenants.find((t) => t.slug === slug);
 
-  if (!invite || invite.tenant.slug !== slug) {
+  if (!invite || !tenant) {
     return (
       <StatusCard
         icon={LinkIcon}
@@ -27,10 +32,9 @@ export default async function AcceptInvitePage({ params }) {
 
   return (
     <AcceptInviteForm
-      token={invite.token}
+      token={token}
       email={invite.email}
-      tenantName={invite.tenant.name}
-      hasAccount={invite.hasAccount}
+      tenantName={tenant.name}
     />
   );
 }

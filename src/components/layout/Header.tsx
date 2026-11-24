@@ -1,8 +1,30 @@
 import Link from "next/link";
 import Image from "next/image";
-import NavBar from "./NavBar";
-import UserMenu from "./UserMenu";
+import NavBar from "@/components/layout/NavBar";
+import UserMenu from "@/components/layout/UserMenu";
+import type { ReactNode } from "react";
 import { accentText, containerClass, mutedText } from "@/utils/styles";
+
+export interface NavItem {
+  href: string;
+  label: string;
+  icon: string;
+  align?: string;
+}
+
+interface Props {
+  title?: string;
+  subtitle?: string;
+  homeHref?: string;
+  navItems?: NavItem[];
+  email?: string | null;
+  canSwitchWorkspace?: boolean;
+  canDeleteAccount?: boolean;
+  breadcrumb?: ReactNode;
+  rightSlot?: ReactNode;
+  below?: ReactNode;
+  adminHref?: string;
+}
 
 export default function Header({
   title = "Flöda",
@@ -16,7 +38,7 @@ export default function Header({
   rightSlot,
   below,
   adminHref,
-}) {
+}: Props) {
   const leftItems = navItems.filter((item) => item.align !== "right");
   const rightItems = navItems.filter((item) => item.align === "right");
 

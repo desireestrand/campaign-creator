@@ -1,8 +1,15 @@
 import "server-only";
 import { prisma } from "./prisma";
+import type {
+  Awareness,
+  Campaign,
+  Platform,
+  Post,
+  Prisma,
+} from "@prisma/client";
 import { deleteUpload } from "@/lib/storage";
 
-export function getCampaignsByTenant(tenantId) {
+export function getCampaignsByTenant(tenantId: string) {
   return prisma.campaign.findMany({
     where: { tenantId },
     include: { posts: { orderBy: { platform: "asc" } } },
@@ -10,24 +17,24 @@ export function getCampaignsByTenant(tenantId) {
   });
 }
 
-export function getCampaignById(tenantId, id) {
+export function getCampaignById(tenantId: string, id: string) {
   return prisma.campaign.findFirst({
     where: { id, tenantId },
     include: { posts: { orderBy: { platform: "asc" } } },
   });
 }
 
-export function getCampaignForEditor(slug, id) {
+export function getCampaignForEditor(slug: string, id: string) {
   return prisma.campaign.findFirst({
     where: { id, tenant: { slug } },
     select: {
       id: true,
-      orgName: true,
-      tonality: true,
-      targetGroup: true,
+      title: true,
       imageUrl: true,
+      ctaLink: true,
       tenant: {
         select: {
+          name: true,
           avatarUrl: true,
           website: true,
           senderEmail: true,
@@ -54,24 +61,48 @@ export function getCampaignForEditor(slug, id) {
   });
 }
 
+export interface NewPost {
+  platform: Platform;
+  headline?: string | null;
+  preheader?: string | null;
+  bodyText: string;
+  hashtags?: string | null;
+  cta?: string | null;
+  link?: string | null;
+}
+
+export interface NewCampaign {
+  tenantId: string;
+  createdById: string;
+  title: string;
+  prompt: string;
+  awareness: Awareness;
+  imageStyle: string | null;
+  ctaLink: string | null;
+  imageUrl: string | null;
+  posts: NewPost[];
+}
+
 export function createCampaign({
   tenantId,
   createdById,
-  orgName,
-  tonality,
-  targetGroup,
-  description,
+  title,
+  prompt,
+  awareness,
+  imageStyle,
+  ctaLink,
   imageUrl,
   posts,
-}) {
+}: NewCampaign) {
   return prisma.campaign.create({
     data: {
       tenantId,
       createdById,
-      orgName,
-      tonality,
-      targetGroup,
-      description,
+      title,
+      prompt,
+      awareness,
+      imageStyle,
+      ctaLink,
       imageUrl,
       posts: {
         create: posts.map(
@@ -99,7 +130,10 @@ export function createCampaign({
   });
 }
 
-export async function replaceCampaignImage(campaign, imageUrl) {
+export async function replaceCampaignImage(
+  campaign: Pick<Campaign, "id" | "imageUrl">,
+  imageUrl: string,
+) {
   const updated = await prisma.campaign
     .update({
       where: { id: campaign.id },
@@ -114,7 +148,11 @@ export async function replaceCampaignImage(campaign, imageUrl) {
   return updated;
 }
 
-export async function deleteCampaignById(campaign) {
+export async function deleteCampaignById(
+  campaign: Pick<Campaign, "id" | "imageUrl"> & {
+    posts?: Pick<Post, "editedImageUrl">[];
+  },
+) {
   await deleteUpload(campaign.imageUrl);
   for (const post of campaign.posts || []) {
     await deleteUpload(post.editedImageUrl);
@@ -122,7 +160,7 @@ export async function deleteCampaignById(campaign) {
   await prisma.campaign.delete({ where: { id: campaign.id } });
 }
 
-export function getPostForRewrite(tenantId, postId) {
+export function getPostForRewrite(tenantId: string, postId: string) {
   return prisma.post.findFirst({
     where: { id: postId, campaign: { tenantId } },
     select: {
@@ -136,12 +174,10 @@ export function getPostForRewrite(tenantId, postId) {
       link: true,
       campaign: {
         select: {
-          orgName: true,
-          tonality: true,
-          targetGroup: true,
-          description: true,
+          prompt: true,
           tenant: {
             select: {
+              name: true,
               brandDescription: true,
               toneOfVoice: true,
               forbiddenWords: true,
@@ -154,14 +190,15 @@ export function getPostForRewrite(tenantId, postId) {
   });
 }
 
-export function getCampaignForExport(tenantId, id) {
+export function getCampaignForExport(tenantId: string, id: string) {
   return prisma.campaign.findFirst({
     where: { id, tenantId },
     select: {
       id: true,
-      orgName: true,
+      title: true,
       imageUrl: true,
-      tenant: { select: { website: true } },
+      ctaLink: true,
+      tenant: { select: { name: true, website: true, brandColors: true } },
       posts: {
         orderBy: { platform: "asc" },
         select: {
@@ -179,7 +216,13 @@ export function getCampaignForExport(tenantId, id) {
   });
 }
 
-export async function updatePostById(tenantId, postId, fields) {
+export async function updatePostById(
+  tenantId: string,
+  postId: string,
+  fields: Omit<Prisma.PostUpdateInput, "editedImageUrl"> & {
+    editedImageUrl?: string | null;
+  },
+) {
   const post = await prisma.post.findFirst({
     where: { id: postId, campaign: { tenantId } },
     select: { id: true, editedImageUrl: true },

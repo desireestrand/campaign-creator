@@ -1,12 +1,27 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
-import { slugFromHost } from "@/lib/domain";
+import { ROOT_DOMAIN, rootUrl, slugFromHost } from "@/lib/domain";
 
-const PUBLIC_TENANT_PATHS = ["/welcome", "/invite", "/login"];
+const PUBLIC_TENANT_PATHS = ["/invite", "/login"];
 
-export async function proxy(req) {
+const LOOPBACK_HOST = /^(localhost|127\.0\.0\.1)(:\d+)?$/;
+
+export async function proxy(req: NextRequest) {
   const url = req.nextUrl;
-  const slug = slugFromHost(req.headers.get("host"));
+  const host = req.headers.get("host");
+
+  // Dev: the session cookie is scoped to ROOT_DOMAIN (e.g. lvh.me), so a login
+  // on localhost would silently lose it. Move the visitor to the right host.
+  if (
+    process.env.NODE_ENV === "development" &&
+    host &&
+    LOOPBACK_HOST.test(host) &&
+    !LOOPBACK_HOST.test(ROOT_DOMAIN)
+  ) {
+    return NextResponse.redirect(rootUrl(`${url.pathname}${url.search}`));
+  }
+
+  const slug = slugFromHost(host);
   const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
 
   if (slug) {

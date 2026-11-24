@@ -1,15 +1,33 @@
-import { Sparkles } from "lucide-react";
+import Image from "next/image";
 import { rootUrl } from "@/lib/domain";
-import { accentText, cardClass, pageTitle } from "@/utils/styles";
+import type { ReactNode } from "react";
+import { cardClass, pageTitle } from "@/utils/styles";
 
-export default function AuthLayout({ title, subtitle, children, footer }) {
+export default function AuthLayout({
+  title,
+  subtitle,
+  children,
+  footer,
+}: {
+  title: string;
+  subtitle?: string;
+  children: ReactNode;
+  footer?: ReactNode;
+}) {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-gray-50 px-4 py-10 sm:gap-8 sm:py-16">
       <a
         href={rootUrl("/")}
-        className="flex items-center gap-2 rounded-md text-lg font-bold"
+        className="flex items-center gap-2.5 rounded-md text-lg font-bold"
       >
-        <Sparkles className={`h-5 w-5 ${accentText}`} aria-hidden />
+        <Image
+          src="/floda-logo.png"
+          alt=""
+          width={32}
+          height={32}
+          className="h-8 w-8 shrink-0"
+          preload
+        />
         Flöda
       </a>
 

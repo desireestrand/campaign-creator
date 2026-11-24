@@ -6,3 +6,5 @@ export const emailSchema = z
   .trim()
   .max(254)
   .transform(normalizeEmail);
+
+export type EmailInput = z.infer<typeof emailSchema>;

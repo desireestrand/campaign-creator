@@ -1,10 +1,15 @@
 "use client";
 
 import { RotateCcw, TriangleAlert } from "lucide-react";
-import StatusCard from "@/components/StatusCard";
+import StatusCard from "@/components/ui/StatusCard";
 import { buttonPrimary } from "@/utils/styles";
 
-export default function ErrorPage({ error, reset }) {
+type ErrorPageProps = {
+  error: Error & { digest?: string };
+  reset: () => void;
+};
+
+export default function ErrorPage({ error, reset }: ErrorPageProps) {
   return (
     <StatusCard
       icon={TriangleAlert}

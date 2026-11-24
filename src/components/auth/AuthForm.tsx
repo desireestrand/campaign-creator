@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ChangeEvent, type FormEvent } from "react";
 import Link from "next/link";
 import { Loader2, LogIn, Plus } from "lucide-react";
 import { signIn } from "next-auth/react";
-import ErrorMessage from "./ErrorMessage";
-import PasswordInput from "./PasswordInput";
-import AuthLayout from "./AuthLayout";
+import ErrorMessage from "@/components/ui/ErrorMessage";
+import PasswordInput from "@/components/ui/PasswordInput";
+import AuthLayout from "@/components/auth/AuthLayout";
 import {
   buttonPrimary,
   hintClass,
@@ -18,7 +18,13 @@ import { ROOT_DOMAIN, slugify, workspaceHost } from "@/lib/domain";
 import { registerWorkspace } from "@/utils/campaignService";
 import { goToWorkspace } from "@/utils/workspaceNav";
 
-export default function AuthForm({ mode = "login", workspace = null }) {
+export default function AuthForm({
+  mode = "login",
+  workspace = null,
+}: {
+  mode?: "login" | "signup";
+  workspace?: string | null;
+}) {
   const isLogin = mode === "login";
   const [orgName, setOrgName] = useState("");
   const [email, setEmail] = useState("");
@@ -26,21 +32,35 @@ export default function AuthForm({ mode = "login", workspace = null }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const slugPreview = slugify(orgName);
+  const [customSubdomain, setCustomSubdomain] = useState<string | null>(null);
+  const subdomain = customSubdomain ?? slugify(orgName);
 
-  function fail(message) {
+  function handleSubdomainChange(value: string) {
+    const cleaned = value
+      .toLowerCase()
+      .replace(/\s+/g, "-")
+      .replace(/[^a-z0-9-]/g, "");
+    setCustomSubdomain(cleaned || null);
+  }
+
+  function fail(message: string) {
     setError(message);
     setLoading(false);
   }
 
-  async function handleSubmit(e) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setLoading(true);
     setError("");
 
     try {
       if (!isLogin) {
-        await registerWorkspace({ orgName, email, password });
+        await registerWorkspace({
+          orgName,
+          subdomain: subdomain.replace(/^-+|-+$/g, ""),
+          email,
+          password,
+        });
       }
 
       const res = await signIn("credentials", {
@@ -122,8 +142,35 @@ export default function AuthForm({ mode = "login", workspace = null }) {
               onChange={(e) => setOrgName(e.target.value)}
               className={inputClass}
             />
-            <p className={`${hintClass} truncate font-mono`}>
-              {slugPreview || "din-org"}.{ROOT_DOMAIN}
+          </div>
+        )}
+
+        {!isLogin && (
+          <div>
+            <label htmlFor="subdomain" className={labelClass}>
+              Subdomän
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                id="subdomain"
+                type="text"
+                required
+                maxLength={63}
+                spellCheck={false}
+                autoCapitalize="off"
+                placeholder="din-org"
+                disabled={loading}
+                value={subdomain}
+                onChange={(e) => handleSubdomainChange(e.target.value)}
+                className={`${inputClass} font-mono`}
+              />
+              <span className="shrink-0 font-mono text-sm text-gray-500">
+                .{ROOT_DOMAIN}
+              </span>
+            </div>
+            <p className={hintClass}>
+              Vi granskar adressen. Tills den är godkänd får arbetsytan en
+              tillfällig adress, t.ex. happy-dog.{ROOT_DOMAIN}.
             </p>
           </div>
         )}
@@ -155,7 +202,7 @@ export default function AuthForm({ mode = "login", workspace = null }) {
             autoComplete={isLogin ? "current-password" : "new-password"}
             disabled={loading}
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={(e: ChangeEvent<HTMLInputElement>) => setPassword(e.target.value)}
           />
         </div>
 

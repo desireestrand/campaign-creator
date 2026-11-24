@@ -1,6 +1,29 @@
+// Browser-side API client. Request bodies are typed by the same zod schemas
+// the API validates with (type-only imports: nothing extra is bundled).
+import type { z } from "zod";
+import type { PostField } from "@/lib/campaignOptions";
+import type {
+  adminSetupSchema,
+  registerSchema,
+  verifyAdminSchema,
+} from "@/validators/authValidator";
+import type {
+  campaignCreateSchema,
+  postRewriteSchema,
+  postUpdateSchema,
+} from "@/validators/campaignValidator";
+import type {
+  WorkspaceProfile,
+  WorkspaceProfileInput,
+} from "@/validators/profileValidator";
+import type { acceptInviteSchema } from "@/validators/teamValidator";
 import { parseErrorResponse } from "./error";
 
-export async function registerWorkspace(payload) {
+type Success = { success: true };
+
+export async function registerWorkspace(
+  payload: z.input<typeof registerSchema>,
+): Promise<{ slug: string }> {
   const res = await fetch("/api/register", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -17,7 +40,9 @@ export async function registerWorkspace(payload) {
   return res.json();
 }
 
-export async function requestAdminSetup(payload) {
+export async function requestAdminSetup(
+  payload: z.input<typeof adminSetupSchema>,
+): Promise<{ verificationRequired: boolean; mockVerificationUrl?: string }> {
   const res = await fetch("/api/auth/admin-setup", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -34,7 +59,9 @@ export async function requestAdminSetup(payload) {
   return res.json();
 }
 
-export async function verifyAdminAccount(payload) {
+export async function verifyAdminAccount(
+  payload: z.input<typeof verifyAdminSchema>,
+): Promise<{ verified: boolean; url: string }> {
   const res = await fetch("/api/auth/verify-admin", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -48,7 +75,9 @@ export async function verifyAdminAccount(payload) {
   return res.json();
 }
 
-export async function generateCampaign(payload) {
+export async function generateCampaign(
+  payload: z.input<typeof campaignCreateSchema>,
+): Promise<{ campaign: { id: string } }> {
   const res = await fetch("/api/campaigns", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -65,7 +94,7 @@ export async function generateCampaign(payload) {
   return res.json();
 }
 
-export async function deleteCampaign(campaignId) {
+export async function deleteCampaign(campaignId: string): Promise<Success> {
   const res = await fetch(`/api/campaigns/${campaignId}`, { method: "DELETE" });
   if (!res.ok) {
     throw new Error(
@@ -75,7 +104,10 @@ export async function deleteCampaign(campaignId) {
   return res.json();
 }
 
-export async function regenerateCampaignImage(campaignId, prompt) {
+export async function regenerateCampaignImage(
+  campaignId: string,
+  prompt: string,
+): Promise<{ imageUrl: string }> {
   const res = await fetch(`/api/campaigns/${campaignId}/image`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -92,7 +124,10 @@ export async function regenerateCampaignImage(campaignId, prompt) {
   return res.json();
 }
 
-export async function uploadCampaignImage(campaignId, file) {
+export async function uploadCampaignImage(
+  campaignId: string,
+  file: File,
+): Promise<{ imageUrl: string }> {
   const formData = new FormData();
   formData.append("file", file);
   const res = await fetch(`/api/campaigns/${campaignId}/image`, {
@@ -110,7 +145,9 @@ export async function uploadCampaignImage(campaignId, file) {
   return res.json();
 }
 
-export async function saveWorkspaceProfile(profile) {
+export async function saveWorkspaceProfile(
+  profile: WorkspaceProfileInput,
+): Promise<{ profile: WorkspaceProfile }> {
   const res = await fetch("/api/workspace/profile", {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
@@ -124,7 +161,9 @@ export async function saveWorkspaceProfile(profile) {
   return res.json();
 }
 
-export async function uploadWorkspaceAvatar(file) {
+export async function uploadWorkspaceAvatar(
+  file: File,
+): Promise<{ avatarUrl: string }> {
   const formData = new FormData();
   formData.append("file", file);
   const res = await fetch("/api/workspace/profile/avatar", {
@@ -139,7 +178,7 @@ export async function uploadWorkspaceAvatar(file) {
   return res.json();
 }
 
-export async function removeWorkspaceAvatar() {
+export async function removeWorkspaceAvatar(): Promise<Success> {
   const res = await fetch("/api/workspace/profile/avatar", {
     method: "DELETE",
   });
@@ -151,7 +190,10 @@ export async function removeWorkspaceAvatar() {
   return res.json();
 }
 
-export async function updatePost(postId, updates) {
+export async function updatePost(
+  postId: string,
+  updates: z.input<typeof postUpdateSchema>,
+): Promise<{ post: unknown }> {
   const res = await fetch(`/api/posts/${postId}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
@@ -165,7 +207,10 @@ export async function updatePost(postId, updates) {
   return res.json();
 }
 
-export async function rewritePostText(postId, payload) {
+export async function rewritePostText(
+  postId: string,
+  payload: z.input<typeof postRewriteSchema>,
+): Promise<{ fields: Partial<Record<PostField, string>> }> {
   const res = await fetch(`/api/posts/${postId}/regenerate`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -182,7 +227,10 @@ export async function rewritePostText(postId, payload) {
   return res.json();
 }
 
-export async function createTeamInvite(email) {
+/** `token` for a new/pending user, `added` when an existing account was added directly. */
+export async function createTeamInvite(
+  email: string,
+): Promise<{ token: string; added?: undefined } | { added: true; token?: undefined }> {
   const res = await fetch("/api/team/invites", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -199,8 +247,8 @@ export async function createTeamInvite(email) {
   return res.json();
 }
 
-export async function revokeTeamInvite(inviteId) {
-  const res = await fetch(`/api/team/invites/${inviteId}`, {
+export async function revokeTeamInvite(userId: string): Promise<Success> {
+  const res = await fetch(`/api/team/invites/${userId}`, {
     method: "DELETE",
   });
   if (!res.ok) {
@@ -211,7 +259,9 @@ export async function revokeTeamInvite(inviteId) {
   return res.json();
 }
 
-export async function acceptTeamInvite(payload) {
+export async function acceptTeamInvite(
+  payload: z.input<typeof acceptInviteSchema>,
+): Promise<{ url: string }> {
   const res = await fetch("/api/team/invites/accept", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -228,7 +278,7 @@ export async function acceptTeamInvite(payload) {
   return res.json();
 }
 
-export async function removeTeamMember(userId) {
+export async function removeTeamMember(userId: string): Promise<Success> {
   const res = await fetch(`/api/team/members/${userId}`, { method: "DELETE" });
   if (!res.ok) {
     throw new Error(
@@ -238,7 +288,9 @@ export async function removeTeamMember(userId) {
   return res.json();
 }
 
-export async function transferWorkspaceOwnership(userId) {
+export async function transferWorkspaceOwnership(
+  userId: string,
+): Promise<Success> {
   const res = await fetch(`/api/team/members/${userId}/owner`, {
     method: "POST",
   });
@@ -250,7 +302,10 @@ export async function transferWorkspaceOwnership(userId) {
   return res.json();
 }
 
-export async function removeTenantUser(tenantId, userId) {
+export async function removeTenantUser(
+  tenantId: string,
+  userId: string,
+): Promise<Success> {
   const res = await fetch(`/api/admin/tenants/${tenantId}/users/${userId}`, {
     method: "DELETE",
   });
@@ -262,7 +317,7 @@ export async function removeTenantUser(tenantId, userId) {
   return res.json();
 }
 
-export async function deleteMyAccount(password) {
+export async function deleteMyAccount(password: string): Promise<Success> {
   const res = await fetch("/api/account", {
     method: "DELETE",
     headers: { "Content-Type": "application/json" },
@@ -276,7 +331,7 @@ export async function deleteMyAccount(password) {
   return res.json();
 }
 
-export async function deleteUserAccount(userId) {
+export async function deleteUserAccount(userId: string): Promise<Success> {
   const res = await fetch(`/api/admin/users/${userId}`, { method: "DELETE" });
   if (!res.ok) {
     throw new Error(
@@ -286,7 +341,7 @@ export async function deleteUserAccount(userId) {
   return res.json();
 }
 
-export async function deleteTenant(tenantId) {
+export async function deleteTenant(tenantId: string): Promise<Success> {
   const res = await fetch(`/api/admin/tenants/${tenantId}`, {
     method: "DELETE",
   });

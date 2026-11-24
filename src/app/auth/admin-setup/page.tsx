@@ -1,6 +1,7 @@
-import AdminSetupForm from "@/components/AdminSetupForm";
+import type { Metadata } from "next";
+import AdminSetupForm from "@/components/auth/AdminSetupForm";
 
-export const metadata = { title: "Konfigurera superadmin · Flöda" };
+export const metadata: Metadata = { title: "Konfigurera superadmin · Flöda" };
 
 export default function AdminSetupPage() {
   return <AdminSetupForm />;

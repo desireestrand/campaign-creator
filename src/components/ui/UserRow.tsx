@@ -1,8 +1,9 @@
+import type { ReactNode } from "react";
 import { subtleText } from "@/utils/styles";
 
 export const userListClass = "divide-y";
 
-export function formatDate(iso) {
+export function formatDate(iso: string | Date) {
   return new Date(iso).toLocaleDateString("sv-SE", {
     month: "short",
     day: "numeric",
@@ -17,6 +18,13 @@ export default function UserRow({
   meta,
   actions,
   className = "",
+}: {
+  email: string;
+  icon?: ReactNode;
+  badges?: ReactNode;
+  meta?: ReactNode;
+  actions?: ReactNode;
+  className?: string;
 }) {
   return (
     <li

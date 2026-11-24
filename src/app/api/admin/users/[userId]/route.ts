@@ -1,15 +1,17 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { requireSuperAdminUser } from "@/middleware/auth";
 import { deleteUserAccount } from "@/database/users";
 import { notFound } from "@/utils/error";
 import { handleRouteError } from "@/utils/handleRouteError";
 
-export async function DELETE(req, { params }) {
+type Context = { params: Promise<{ userId: string }> };
+
+export async function DELETE(req: NextRequest, { params }: Context) {
   try {
-    await requireSuperAdminUser();
+    const admin = await requireSuperAdminUser();
     const { userId } = await params;
 
-    if (!(await deleteUserAccount(userId))) {
+    if (!(await deleteUserAccount(userId, admin.id))) {
       throw notFound("Kontot hittades inte", "USER_NOT_FOUND");
     }
 

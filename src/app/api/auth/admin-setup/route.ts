@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { validateJsonBody } from "@/validators/validate";
 import { adminSetupSchema } from "@/validators/authValidator";
 import {
@@ -11,10 +11,10 @@ import { normalizeEmail } from "@/utils/email";
 import { AppError } from "@/utils/error";
 import { handleRouteError } from "@/utils/handleRouteError";
 
-const accepted = (extra = {}) =>
+const accepted = (extra: Record<string, unknown> = {}) =>
   NextResponse.json({ verificationRequired: true, ...extra }, { status: 202 });
 
-export async function POST(req) {
+export async function POST(req: NextRequest) {
   try {
     const { email } = await validateJsonBody(req, adminSetupSchema);
 

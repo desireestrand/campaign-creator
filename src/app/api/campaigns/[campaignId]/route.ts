@@ -1,10 +1,12 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { requireTenantUser } from "@/middleware/auth";
 import { deleteCampaignById, getCampaignById } from "@/database/campaigns";
 import { notFound } from "@/utils/error";
 import { handleRouteError } from "@/utils/handleRouteError";
 
-export async function GET(req, { params }) {
+type Context = { params: Promise<{ campaignId: string }> };
+
+export async function GET(req: NextRequest, { params }: Context) {
   try {
     const { tenantId } = await requireTenantUser();
     const { campaignId } = await params;
@@ -18,7 +20,7 @@ export async function GET(req, { params }) {
   }
 }
 
-export async function DELETE(req, { params }) {
+export async function DELETE(req: NextRequest, { params }: Context) {
   try {
     const { tenantId } = await requireTenantUser();
     const { campaignId } = await params;

@@ -1,15 +1,21 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useState, type MouseEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Trash2, UserMinus } from "lucide-react";
-import ConfirmModal from "./ConfirmModal";
-import SearchInput from "./SearchInput";
-import { SortableTableHead, useSortedRows } from "./SortableTable";
-import UserRow, { formatDate, userListClass } from "./UserRow";
+import type { MemberRole, Role } from "@prisma/client";
+import ConfirmModal from "@/components/ui/ConfirmModal";
+import SearchInput from "@/components/ui/SearchInput";
+import {
+  SortableTableHead,
+  useSortedRows,
+  type Column,
+} from "@/components/ui/SortableTable";
+import UserRow, { formatDate, userListClass } from "@/components/ui/UserRow";
 import { deleteUserAccount, removeTenantUser } from "@/utils/campaignService";
 import { goToWorkspace } from "@/utils/workspaceNav";
 import { ROOT_DOMAIN, tenantUrl } from "@/lib/domain";
+import { CAMPAIGNS_PATH } from "@/lib/navigation";
 import {
   badgeDark,
   badgeNeutral,
@@ -23,19 +29,41 @@ import {
   mutedText,
 } from "@/utils/styles";
 
-const FILTERS = [
+interface UserWorkspace {
+  tenantId: string;
+  name: string;
+  slug: string;
+  role: MemberRole;
+  joinedAt: string | Date;
+}
+
+export interface AdminUser {
+  id: string;
+  email: string;
+  role: Role;
+  createdAt: string | Date;
+  workspaces: UserWorkspace[];
+}
+
+type Target =
+  | { action: "delete"; user: AdminUser }
+  | { action: "remove"; user: AdminUser; workspace: UserWorkspace };
+
+type FilterKey = "all" | "orphaned" | "admins";
+
+const FILTERS: { key: FilterKey; label: string }[] = [
   { key: "all", label: "Alla" },
   { key: "orphaned", label: "Utan arbetsyta" },
   { key: "admins", label: "Superadmin" },
 ];
 
-const MATCHES = {
+const MATCHES: Record<FilterKey, (u: AdminUser) => boolean> = {
   all: () => true,
   orphaned: (u) => u.role !== "SUPER_ADMIN" && u.workspaces.length === 0,
   admins: (u) => u.role === "SUPER_ADMIN",
 };
 
-const COLUMNS = [
+const COLUMNS: Column<AdminUser>[] = [
   { label: "E-post", sort: (u) => u.email, firstDir: "asc" },
   {
     label: "Arbetsytor",
@@ -50,13 +78,19 @@ const COLUMNS = [
   { label: "Åtgärder", alignRight: true, srOnly: true },
 ];
 
-export default function UserTable({ users, currentUserId }) {
+export default function UserTable({
+  users,
+  currentUserId,
+}: {
+  users: AdminUser[];
+  currentUserId: string;
+}) {
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState("all");
-  const [target, setTarget] = useState(null);
+  const [filter, setFilter] = useState<FilterKey>("all");
+  const [target, setTarget] = useState<Target | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [expandedId, setExpandedId] = useState(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [workspaceError, setWorkspaceError] = useState("");
 
   const matches = useMemo(() => {
@@ -78,7 +112,10 @@ export default function UserTable({ users, currentUserId }) {
     toggleSort,
   } = useSortedRows(matches, COLUMNS, { label: "Skapad", dir: "desc" });
 
-  async function handleOpenWorkspace(e, slug) {
+  async function handleOpenWorkspace(
+    e: MouseEvent<HTMLAnchorElement>,
+    slug: string,
+  ) {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
       return;
     }
@@ -181,9 +218,9 @@ export default function UserTable({ users, currentUserId }) {
                 return (
                   <Fragment key={u.id}>
                     <tr
-                      className={
+                      className={`h-16 ${
                         expanded ? "border-b-0 bg-gray-50" : "hover:bg-gray-50"
-                      }
+                      }`}
                     >
                       <td className="max-w-[20rem] px-5 py-4">
                         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
@@ -235,7 +272,15 @@ export default function UserTable({ users, currentUserId }) {
                         {new Date(u.createdAt).toLocaleDateString("sv-SE")}
                       </td>
                       <td className="whitespace-nowrap px-5 py-4 text-right">
-                        {!isAdmin && (
+                        {isSelf ? (
+                          <span
+                            aria-hidden
+                            className={`${buttonDangerSoft} ${buttonSm} invisible`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Radera konto
+                          </span>
+                        ) : (
                           <button
                             type="button"
                             onClick={() =>
@@ -268,7 +313,7 @@ export default function UserTable({ users, currentUserId }) {
                                 meta={
                                   <>
                                     <a
-                                      href={tenantUrl(w.slug, "/dashboard")}
+                                      href={tenantUrl(w.slug, CAMPAIGNS_PATH)}
                                       target="_blank"
                                       rel="noreferrer"
                                       onClick={(e) =>
@@ -330,7 +375,9 @@ export default function UserTable({ users, currentUserId }) {
             ? ""
             : target.action === "remove"
               ? `${target.user.email} förlorar åtkomsten till ${target.workspace.name}. Kontot finns kvar.`
-              : target.user.workspaces.length === 0
+              : target.user.role === "SUPER_ADMIN"
+                ? `${target.user.email} är superadmin och förlorar all åtkomst. Kontot raderas permanent.`
+                : target.user.workspaces.length === 0
                 ? `${target.user.email} raderas permanent.`
                 : `${target.user.email} raderas permanent och tas bort från ${target.user.workspaces.map((w) => w.name).join(", ")}.`
         }

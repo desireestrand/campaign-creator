@@ -2,35 +2,41 @@
 
 import { useMemo, useState } from "react";
 import { Megaphone } from "lucide-react";
-import CampaignCard from "./CampaignCard";
-import SectionTitle from "./SectionTitle";
-import SearchInput from "./SearchInput";
+import CampaignCard, {
+  type CampaignCardData,
+} from "@/components/campaigns/CampaignCard";
+import SectionTitle from "@/components/ui/SectionTitle";
+import SearchInput from "@/components/ui/SearchInput";
 import { cardClass, inputClass, subtleText } from "@/utils/styles";
 
-const SORTS = [
+type SortKey = "newest" | "oldest" | "name";
+
+const SORTS: { key: SortKey; label: string }[] = [
   { key: "newest", label: "Senast skapade" },
   { key: "oldest", label: "Äldst skapade" },
   { key: "name", label: "Namn A–Ö" },
 ];
 
-const SORT_VALUES = {
+const SORT_VALUES: Record<SortKey, (c: CampaignCardData) => number | string> = {
   newest: (campaign) => new Date(campaign.createdAt).getTime(),
   oldest: (campaign) => new Date(campaign.createdAt).getTime(),
-  name: (campaign) => campaign.orgName,
+  name: (campaign) => campaign.title,
 };
 
-export default function CampaignList({ campaigns }) {
+export default function CampaignList({
+  campaigns,
+}: {
+  campaigns: CampaignCardData[];
+}) {
   const [query, setQuery] = useState("");
-  const [sortBy, setSortBy] = useState("newest");
+  const [sortBy, setSortBy] = useState<SortKey>("newest");
 
   const visibleCampaigns = useMemo(() => {
     const q = query.trim().toLocaleLowerCase("sv");
     const matches = campaigns.filter((campaign) => {
       const searchable = [
-        campaign.orgName,
-        campaign.description,
-        campaign.tonality,
-        campaign.targetGroup,
+        campaign.title,
+        campaign.prompt,
       ]
         .join(" ")
         .toLocaleLowerCase("sv");
@@ -47,7 +53,7 @@ export default function CampaignList({ campaigns }) {
       const comparison =
         typeof left === "number" && typeof right === "number"
           ? left - right
-          : collator.compare(left, right);
+          : collator.compare(String(left), String(right));
       return direction * comparison;
     });
   }, [campaigns, query, sortBy]);
@@ -73,7 +79,7 @@ export default function CampaignList({ campaigns }) {
             <select
               aria-label="Sortera kampanjer"
               value={sortBy}
-              onChange={(event) => setSortBy(event.target.value)}
+              onChange={(event) => setSortBy(event.target.value as SortKey)}
               className={`${inputClass} w-auto bg-white`}
             >
               {SORTS.map((sort) => (

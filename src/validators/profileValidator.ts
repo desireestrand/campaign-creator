@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { Platform } from "@prisma/client";
+import { PLATFORMS } from "@/lib/campaignOptions";
 
 export const HANDLE_PLATFORMS = [
   "instagram",
@@ -6,9 +8,13 @@ export const HANDLE_PLATFORMS = [
   "linkedin",
   "tiktok",
   "x",
-];
+] as const;
+
+export type HandlePlatform = (typeof HANDLE_PLATFORMS)[number];
 
 export const MAX_BRAND_COLORS = 6;
+
+export const BRAND_DESCRIPTION_MAX = 5000;
 
 const handleSchema = z
   .string()
@@ -25,20 +31,23 @@ const handleSchema = z
   )
   .transform((v) => v || null);
 
-export const websiteSchema = z
-  .string()
-  .trim()
-  .max(200)
-  .transform((v) => (v && !/^https?:\/\//i.test(v) ? `https://${v}` : v))
-  .refine((v) => {
-    if (!v) return true;
-    try {
-      return new URL(v).hostname.includes(".");
-    } catch {
-      return false;
-    }
-  }, "Ange en giltig webbadress, t.ex. acme.se")
-  .transform((v) => v || null);
+export const webAddressSchema = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, "Adressen är för lång")
+    .transform((v) => (v && !/^https?:\/\//i.test(v) ? `https://${v}` : v))
+    .refine((v) => {
+      if (!v) return true;
+      try {
+        return new URL(v).hostname.includes(".");
+      } catch {
+        return false;
+      }
+    }, "Ange en giltig webbadress, t.ex. acme.se")
+    .transform((v) => v || null);
+
+export const websiteSchema = webAddressSchema(200);
 
 const senderEmailSchema = z
   .string()
@@ -73,7 +82,7 @@ export const workspaceProfileSchema = z.object({
   brandDescription: z
     .string()
     .trim()
-    .max(2000)
+    .max(BRAND_DESCRIPTION_MAX, `Högst ${BRAND_DESCRIPTION_MAX} tecken`)
     .transform((v) => v || null),
   targetAudience: z
     .string()
@@ -91,4 +100,11 @@ export const workspaceProfileSchema = z.object({
     .trim()
     .max(300)
     .transform((v) => v || null),
+  platforms: z
+    .array(z.enum(PLATFORMS as [Platform, ...Platform[]]))
+    .min(1, "Välj minst en kanal")
+    .transform((ps) => [...new Set(ps)]),
 });
+
+export type WorkspaceProfileInput = z.input<typeof workspaceProfileSchema>;
+export type WorkspaceProfile = z.output<typeof workspaceProfileSchema>;

@@ -1,6 +1,9 @@
 import "server-only";
 
-export async function sendAdminVerificationEmail(recipient, verificationUrl) {
+export async function sendAdminVerificationEmail(
+  recipient: string,
+  verificationUrl: string,
+) {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM;
   if (!apiKey || !from) {

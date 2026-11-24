@@ -3,6 +3,16 @@ import { emailSchema } from "./emailValidator";
 
 export const registerSchema = z.object({
   orgName: z.string().trim().min(1, "Organisationsnamn krävs").max(120),
+  subdomain: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(63, "Adressen får vara högst 63 tecken")
+    .regex(
+      /^([a-z0-9]+(?:-[a-z0-9]+)*)?$/,
+      "Adressen får bara innehålla a–z, 0–9 och bindestreck",
+    )
+    .optional(),
   email: emailSchema,
   password: z.string().min(6, "Lösenordet måste vara minst 6 tecken").max(128),
 });
@@ -20,10 +30,7 @@ export const verifyAdminSchema = z.object({
   password: z.string().min(6, "Lösenordet måste vara minst 6 tecken").max(128),
 });
 
-export const loginHandoffSchema = z.object({
-  slug: z
-    .string()
-    .min(1)
-    .max(63)
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Ogiltig adress för arbetsytan"),
-});
+export type RegisterInput = z.infer<typeof registerSchema>;
+export type DeleteAccountInput = z.infer<typeof deleteAccountSchema>;
+export type AdminSetupInput = z.infer<typeof adminSetupSchema>;
+export type VerifyAdminInput = z.infer<typeof verifyAdminSchema>;

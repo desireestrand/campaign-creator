@@ -1,46 +1,30 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
-import { Loader2, LogIn, ShieldCheck } from "lucide-react";
-import ErrorMessage from "./ErrorMessage";
-import PasswordInput from "./PasswordInput";
-import AuthLayout from "./AuthLayout";
+import { useState, type FormEvent } from "react";
+import { Loader2, ShieldCheck } from "lucide-react";
+import ErrorMessage from "@/components/ui/ErrorMessage";
+import PasswordInput from "@/components/ui/PasswordInput";
+import AuthLayout from "@/components/auth/AuthLayout";
 import { verifyAdminAccount } from "@/utils/campaignService";
 import { buttonPrimary, labelClass, mutedText } from "@/utils/styles";
 
-export default function VerifyAdminForm({ token }) {
+export default function VerifyAdminForm({ token }: { token: string }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [verified, setVerified] = useState(false);
   const [password, setPassword] = useState("");
 
-  async function handleVerify(e) {
+  async function handleVerify(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (loading || !token) return;
     setLoading(true);
     setError("");
     try {
-      await verifyAdminAccount({ token, password });
-      window.history.replaceState(null, "", "/auth/verify-admin");
-      setVerified(true);
+      const { url } = await verifyAdminAccount({ token, password });
+      window.location.replace(url || "/admin");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Verifiering misslyckades");
-    } finally {
       setLoading(false);
     }
-  }
-
-  if (verified) {
-    return (
-      <AuthLayout title="Superadmin klart">
-        <p className="text-sm text-green-700">E-postadressen är verifierad.</p>
-        <Link href="/auth/login" className={`${buttonPrimary} w-full`}>
-          <LogIn className="h-4 w-4" />
-          Logga in
-        </Link>
-      </AuthLayout>
-    );
   }
 
   return (
@@ -77,7 +61,7 @@ export default function VerifyAdminForm({ token }) {
             ) : (
               <ShieldCheck className="h-4 w-4" />
             )}
-            Verifiera
+            Verifiera och öppna adminpanelen
           </button>
         </form>
       )}

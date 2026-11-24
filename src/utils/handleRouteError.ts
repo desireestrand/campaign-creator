@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { AppError } from "./error";
 
-export function handleRouteError(req, error, fallbackMessage) {
+export function handleRouteError(
+  req: Request,
+  error: unknown,
+  fallbackMessage: string,
+) {
   if (error instanceof AppError) {
     return NextResponse.json(
       {

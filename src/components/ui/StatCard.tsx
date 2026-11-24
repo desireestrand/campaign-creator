@@ -1,7 +1,15 @@
 import Link from "next/link";
 import { cardClass, mutedText } from "@/utils/styles";
 
-export default function StatCard({ label, value, href }) {
+export default function StatCard({
+  label,
+  value,
+  href,
+}: {
+  label: string;
+  value: number | string;
+  href?: string;
+}) {
   const body = (
     <>
       <dt className={`truncate text-xs ${mutedText}`}>{label}</dt>

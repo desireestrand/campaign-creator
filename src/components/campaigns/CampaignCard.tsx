@@ -5,8 +5,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ImageIcon, Pencil, Trash2 } from "lucide-react";
-import ConfirmModal from "./ConfirmModal";
+import ConfirmModal from "@/components/ui/ConfirmModal";
 import { deleteCampaign } from "@/utils/campaignService";
+import { AWARENESS } from "@/lib/campaignOptions";
+import type { Awareness } from "@prisma/client";
 import {
   buttonDangerSoft,
   buttonSecondary,
@@ -16,7 +18,21 @@ import {
   subtleText,
 } from "@/utils/styles";
 
-export default function CampaignCard({ campaign }) {
+export interface CampaignCardData {
+  id: string;
+  title: string;
+  prompt: string;
+  awareness: Awareness;
+  imageUrl: string | null;
+  createdAt: string | Date;
+  _count: { posts: number };
+}
+
+export default function CampaignCard({
+  campaign,
+}: {
+  campaign: CampaignCardData;
+}) {
   const router = useRouter();
   const [modalOpen, setModalOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -49,6 +65,7 @@ export default function CampaignCard({ campaign }) {
                 alt=""
                 fill
                 sizes="80px"
+                unoptimized={!campaign.imageUrl.startsWith("/")}
                 className="object-cover"
               />
             </span>
@@ -63,15 +80,12 @@ export default function CampaignCard({ campaign }) {
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <h3 className="truncate font-semibold">
               <Link href={editHref} className="rounded hover:underline">
-                {campaign.orgName}
+                {campaign.title}
               </Link>
             </h3>
-            {campaign.tonality && (
-              <span
-                title={campaign.tonality}
-                className="max-w-48 truncate rounded-full bg-gray-100 px-2.5 py-0.5 text-xs text-gray-600"
-              >
-                {campaign.tonality}
+            {AWARENESS[campaign.awareness] && (
+              <span className="max-w-48 truncate rounded-full bg-gray-100 px-2.5 py-0.5 text-xs text-gray-600">
+                {AWARENESS[campaign.awareness].label}
               </span>
             )}
           </div>
@@ -79,7 +93,7 @@ export default function CampaignCard({ campaign }) {
           <p
             className={`mt-2 line-clamp-2 text-sm leading-relaxed ${mutedText}`}
           >
-            {campaign.description}
+            {campaign.prompt}
           </p>
 
           <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-4">

@@ -1,6 +1,10 @@
 import { AlertTriangle } from "lucide-react";
 
-export default function ErrorMessage({ message }) {
+export default function ErrorMessage({
+  message,
+}: {
+  message?: string | null;
+}) {
   if (!message) return null;
 
   return (

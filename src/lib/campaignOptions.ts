@@ -1,4 +1,8 @@
-export const PLATFORMS = [
+// Shared with client components: only type imports from Prisma here.
+import type { Awareness, Platform } from "@prisma/client";
+
+/** Platforms in display order. */
+export const PLATFORMS: Platform[] = [
   "INSTAGRAM",
   "FACEBOOK",
   "X",
@@ -9,7 +13,7 @@ export const PLATFORMS = [
   "SMS",
 ];
 
-export const PLATFORM_LABELS = {
+export const PLATFORM_LABELS: Record<Platform, string> = {
   INSTAGRAM: "Instagram",
   FACEBOOK: "Facebook",
   LINKEDIN: "LinkedIn",
@@ -20,7 +24,15 @@ export const PLATFORM_LABELS = {
   SMS: "SMS",
 };
 
-export const CHAR_LIMITS = {
+/** Character limits per field; missing = no limit (or no such field). */
+export interface CharLimits {
+  headline?: number;
+  preheader?: number;
+  body?: number;
+  cta?: number;
+}
+
+export const CHAR_LIMITS: Record<Platform, CharLimits> = {
   INSTAGRAM: { headline: 100, body: 2200, cta: 20 },
   FACEBOOK: { headline: 120, body: 5000, cta: 20 },
   LINKEDIN: { headline: 150, body: 3000, cta: 20 },
@@ -31,13 +43,23 @@ export const CHAR_LIMITS = {
   SMS: { body: 160 },
 };
 
-export function smsBodyLimit(link) {
-  return CHAR_LIMITS.SMS.body - (link ? link.length + 1 : 0);
+/** SMS body limit; the link is appended after a space. */
+export function smsBodyLimit(link: string | null | undefined) {
+  return (CHAR_LIMITS.SMS.body ?? 160) - (link ? link.length + 1 : 0);
 }
 
-const SOCIAL_FIELDS = ["headline", "bodyText", "cta", "hashtags"];
+export type PostField =
+  | "headline"
+  | "preheader"
+  | "bodyText"
+  | "hashtags"
+  | "cta"
+  | "link";
 
-export const POST_FIELDS = {
+const SOCIAL_FIELDS: PostField[] = ["headline", "bodyText", "cta", "hashtags"];
+
+/** Editable fields per platform, in form order. */
+export const POST_FIELDS: Record<Platform, PostField[]> = {
   INSTAGRAM: SOCIAL_FIELDS,
   FACEBOOK: SOCIAL_FIELDS,
   LINKEDIN: SOCIAL_FIELDS,
@@ -48,60 +70,30 @@ export const POST_FIELDS = {
   SMS: ["bodyText", "link"],
 };
 
-export const FRAMEWORKS = [
-  {
-    id: "auto",
-    label: "Automatiskt per plattform",
-    prompt:
-      "Pick the strongest copywriting framework for each platform (e.g. AIDA for Facebook and Google Ads, social proof for LinkedIn, pattern interrupt for TikTok and X).",
-  },
-  {
-    id: "aida",
-    label: "AIDA (Uppmärksamhet, Intresse, Begär, Handling)",
-    prompt:
-      "AIDA: grab Attention, build Interest, create Desire, end with a clear Action.",
-  },
-  {
-    id: "pas",
-    label: "PAS (Problem, Förstärkning, Lösning)",
-    prompt:
-      "PAS: name the customer's problem, agitate it briefly, then present the product as the solution.",
-  },
-  {
-    id: "bab",
-    label: "BAB (Före, Efter, Brygga)",
-    prompt:
-      "BAB: contrast life before and after, with the brand as the bridge between them.",
-  },
-  {
-    id: "proof",
-    label: "Socialt bevis / Auktoritet",
-    prompt:
-      "Social proof / authority: lead with credibility. Never invent numbers, reviews, or customers.",
-  },
-  {
-    id: "contrarian",
-    label: "Motsägelse / Mönsterbrott",
-    prompt:
-      "Contrarian / pattern interrupt: challenge a common belief in the first sentence to stop the scroll.",
-  },
-];
+export const CAMPAIGN_PROMPT_MAX = 5000;
 
-export const AWARENESS = [
-  {
-    id: "cold",
+export interface AwarenessOption {
+  label: string;
+  hint: string;
+  /** Instruction for the AI prompt. */
+  prompt: string;
+}
+
+/** Keys match the Prisma `Awareness` enum. */
+export const AWARENESS: Record<Awareness, AwarenessOption> = {
+  COLD: {
     label: "Kall målgrupp",
+    hint: "Känner inte till varumärket",
     prompt:
       "Cold audience that does not know the brand: educate, use curiosity hooks and low-friction asks.",
   },
-  {
-    id: "warm",
-    label: "Varm målgrupp / Retargeting",
+  WARM: {
+    label: "Varm målgrupp",
+    hint: "Retargeting, känner redan till er",
     prompt:
       "Warm audience that already knows the brand: give proof, handle objections and add urgency.",
   },
-];
+};
 
-export function pick(options, id) {
-  return options.find((o) => o.id === id) ?? options[0];
-}
+// Tuple type so it can feed z.enum().
+export const AWARENESS_IDS = Object.keys(AWARENESS) as [Awareness, ...Awareness[]];

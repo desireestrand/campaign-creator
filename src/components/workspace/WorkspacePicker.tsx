@@ -1,22 +1,35 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-
+import { useState } from "react";
 import { ChevronRight, Loader2 } from "lucide-react";
-import BrandAvatar from "./BrandAvatar";
-import ErrorMessage from "./ErrorMessage";
-import UserMenu from "./UserMenu";
-import AuthLayout from "./AuthLayout";
+import BrandAvatar from "@/components/ui/BrandAvatar";
+import ErrorMessage from "@/components/ui/ErrorMessage";
+import UserMenu from "@/components/layout/UserMenu";
+import AuthLayout from "@/components/auth/AuthLayout";
 import { goToWorkspace } from "@/utils/workspaceNav";
 import { ROOT_DOMAIN } from "@/lib/domain";
+import type { BrandProfileLike } from "@/lib/brandProfile";
+import type { MemberRole } from "@prisma/client";
 import { badgeOwner, mutedText } from "@/utils/styles";
 
-export default function WorkspacePicker({ email, workspaces }) {
-  const [opening, setOpening] = useState(null);
-  const [error, setError] = useState("");
-  const autoOpened = useRef(false);
+export interface PickerWorkspace {
+  slug: string;
+  name: string;
+  role: MemberRole;
+  profile: BrandProfileLike | null;
+}
 
-  async function open(slug) {
+export default function WorkspacePicker({
+  email,
+  workspaces,
+}: {
+  email: string;
+  workspaces: PickerWorkspace[];
+}) {
+  const [opening, setOpening] = useState<string | null>(null);
+  const [error, setError] = useState("");
+
+  async function open(slug: string) {
     setOpening(slug);
     setError("");
     const failure = await goToWorkspace({ slug });
@@ -25,13 +38,6 @@ export default function WorkspacePicker({ email, workspaces }) {
       setOpening(null);
     }
   }
-
-  useEffect(() => {
-    if (workspaces.length === 1 && !autoOpened.current) {
-      autoOpened.current = true;
-      open(workspaces[0].slug);
-    }
-  }, [workspaces]);
 
   return (
     <AuthLayout

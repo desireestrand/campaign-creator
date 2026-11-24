@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
+import type { MemberRole } from "@prisma/client";
 import { useRouter } from "next/navigation";
 import {
   Check,
@@ -12,9 +13,9 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import ConfirmModal from "./ConfirmModal";
-import ErrorMessage from "./ErrorMessage";
-import SectionTitle from "./SectionTitle";
+import ConfirmModal from "@/components/ui/ConfirmModal";
+import ErrorMessage from "@/components/ui/ErrorMessage";
+import SectionTitle from "@/components/ui/SectionTitle";
 import {
   createTeamInvite,
   removeTeamMember,
@@ -33,7 +34,25 @@ import {
   cardPad,
   inputClass,
 } from "@/utils/styles";
-import UserRow, { formatDate, userListClass } from "./UserRow";
+import UserRow, { formatDate, userListClass } from "@/components/ui/UserRow";
+
+export interface TeamMember {
+  id: string;
+  email: string;
+  role: MemberRole;
+  createdAt: string;
+}
+
+/** `id` is the invited user's id. */
+export interface PendingInvite {
+  id: string;
+  email: string;
+  expiresAt: string;
+}
+
+type Generated =
+  | { email: string; added: true; url?: undefined }
+  | { email: string; url: string; added?: undefined };
 
 export default function TeamInviteManager({
   slug,
@@ -41,36 +60,65 @@ export default function TeamInviteManager({
   canManageTeam = false,
   members,
   pendingInvites,
+}: {
+  slug: string;
+  currentUserEmail: string;
+  canManageTeam?: boolean;
+  members: TeamMember[];
+  pendingInvites: PendingInvite[];
 }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [generated, setGenerated] = useState(null);
-  const [copied, setCopied] = useState(null);
-  const [inviteToRevoke, setInviteToRevoke] = useState(null);
+  const [generated, setGenerated] = useState<Generated | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const [inviteToRevoke, setInviteToRevoke] = useState<PendingInvite | null>(
+    null,
+  );
   const [revoking, setRevoking] = useState(false);
-  const [memberToRemove, setMemberToRemove] = useState(null);
+  const [memberToRemove, setMemberToRemove] = useState<TeamMember | null>(
+    null,
+  );
   const [removing, setRemoving] = useState(false);
-  const [newOwner, setNewOwner] = useState(null);
+  const [newOwner, setNewOwner] = useState<TeamMember | null>(null);
   const [transferring, setTransferring] = useState(false);
 
   const currentOwner = members.find((m) => m.role === "OWNER");
   const youAreOwner = currentOwner?.email === currentUserEmail;
 
-  const inviteUrl = (token) => tenantUrl(slug, `/invite/${token}`);
+  const inviteUrl = (token: string) => tenantUrl(slug, `/invite/${token}`);
 
-  async function handleInvite(e) {
+  async function sendInvite(inviteEmail: string) {
+    const result = await createTeamInvite(inviteEmail);
+    setGenerated(
+      result.added
+        ? { email: inviteEmail, added: true }
+        : { email: inviteEmail, url: inviteUrl(result.token) },
+    );
+    router.refresh();
+  }
+
+  async function handleNewLink(inv: PendingInvite) {
+    setError("");
+    try {
+      await sendInvite(inv.email);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Kunde inte skapa en ny länk",
+      );
+    }
+  }
+
+  async function handleInvite(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setLoading(true);
     setError("");
     setGenerated(null);
 
     try {
-      const { invite } = await createTeamInvite(email);
-      setGenerated({ email, url: inviteUrl(invite.token) });
+      await sendInvite(email);
       setEmail("");
-      router.refresh();
     } catch (err) {
       setError(
         err instanceof Error
@@ -130,7 +178,7 @@ export default function TeamInviteManager({
     }
   }
 
-  async function copyLink(url, key) {
+  async function copyLink(url: string, key: string) {
     try {
       await navigator.clipboard.writeText(url);
       setCopied(key);
@@ -140,7 +188,7 @@ export default function TeamInviteManager({
     setTimeout(() => setCopied(null), 2000);
   }
 
-  function renderCopyButton(url, id, primary = false) {
+  function renderCopyButton(url: string, id: string, primary = false) {
     const state =
       copied === id ? "ok" : copied === `${id}:error` ? "error" : "idle";
     const Icon = state === "ok" ? Check : state === "error" ? X : Copy;
@@ -195,7 +243,17 @@ export default function TeamInviteManager({
             </button>
           </form>
 
-          {generated && (
+          {generated?.added && (
+            <p
+              role="status"
+              className="rounded-lg border border-pink-200 bg-pink-50 p-4 text-sm text-pink-900"
+            >
+              <span className="font-medium">{generated.email}</span> har redan
+              ett konto och har lagts till i arbetsytan.
+            </p>
+          )}
+
+          {generated?.url && (
             <div
               role="status"
               className="space-y-3 rounded-lg border border-pink-200 bg-pink-50 p-4"
@@ -229,7 +287,14 @@ export default function TeamInviteManager({
                 meta={`Går ut ${formatDate(inv.expiresAt)}`}
                 actions={
                   <>
-                    {renderCopyButton(inviteUrl(inv.token), inv.id)}
+                    <button
+                      type="button"
+                      onClick={() => handleNewLink(inv)}
+                      className={`${buttonSecondary} ${buttonSm}`}
+                    >
+                      <Link2 className="h-3.5 w-3.5" />
+                      Ny länk
+                    </button>
                     <button
                       type="button"
                       onClick={() => setInviteToRevoke(inv)}
@@ -297,7 +362,7 @@ export default function TeamInviteManager({
         title="Återkalla inbjudan?"
         description={
           inviteToRevoke
-            ? `Länken till ${inviteToRevoke.email} slutar fungera.`
+            ? `Länken till ${inviteToRevoke.email} slutar fungera och personen tas bort från arbetsytan.`
             : ""
         }
         confirmText="Återkalla"

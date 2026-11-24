@@ -1,15 +1,16 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
-import PageHeader from "@/components/PageHeader";
-import PageWrapper from "@/components/PageWrapper";
-import StatCard from "@/components/StatCard";
-import UserTable from "@/components/UserTable";
+import Header from "@/components/layout/Header";
+import Footer from "@/components/layout/Footer";
+import PageHeader from "@/components/layout/PageHeader";
+import PageWrapper from "@/components/layout/PageWrapper";
+import StatCard from "@/components/ui/StatCard";
+import UserTable from "@/components/admin/UserTable";
 import { ADMIN_NAV_ITEMS } from "@/lib/navigation";
 import { getCurrentUser, isSuperAdmin } from "@/middleware/auth";
-import { listUsersForAdmin } from "@/database/users";
+import { canDeleteOwnAccount, listUsersForAdmin } from "@/database/users";
 
-export const metadata = { title: "Användare · Superadmin" };
+export const metadata: Metadata = { title: "Användare · Superadmin" };
 
 export default async function AdminUsersPage() {
   const user = await getCurrentUser();
@@ -17,7 +18,7 @@ export default async function AdminUsersPage() {
 
   const users = await listUsersForAdmin();
 
-  const stats = [
+  const stats: { label: string; value: number; href?: string }[] = [
     { label: "Användare", value: users.length },
     {
       label: "Utan arbetsyta",
@@ -39,6 +40,7 @@ export default async function AdminUsersPage() {
         homeHref="/admin"
         navItems={ADMIN_NAV_ITEMS}
         email={user.email}
+        canDeleteAccount={await canDeleteOwnAccount(user)}
       />
 
       <PageWrapper>

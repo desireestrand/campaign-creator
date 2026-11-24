@@ -1,7 +1,11 @@
+import type { z } from "zod";
 import { badRequest } from "@/utils/error";
 import { getValidatorError } from "@/utils/validation";
 
-export async function validateJsonBody(req, schema) {
+export async function validateJsonBody<S extends z.ZodType>(
+  req: Request,
+  schema: S,
+): Promise<z.output<S>> {
   if (!req.headers.get("content-type")?.includes("application/json")) {
     throw badRequest(
       "Content-Type måste vara application/json",
@@ -9,7 +13,7 @@ export async function validateJsonBody(req, schema) {
     );
   }
 
-  let body;
+  let body: unknown;
   try {
     body = await req.json();
   } catch {

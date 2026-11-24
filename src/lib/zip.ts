@@ -8,7 +8,7 @@ const CRC_TABLE = (() => {
   return table;
 })();
 
-function crc32(buf) {
+function crc32(buf: Buffer) {
   let c = 0xffffffff;
   for (let i = 0; i < buf.length; i++) {
     c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
@@ -16,7 +16,7 @@ function crc32(buf) {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-function dosDateTime(date) {
+function dosDateTime(date: Date) {
   const time =
     (date.getHours() << 11) |
     (date.getMinutes() << 5) |
@@ -28,11 +28,13 @@ function dosDateTime(date) {
   return { time, day };
 }
 
-/**
- * @param {{ name: string, data: Buffer | string }[]} entries
- * @returns {Buffer}
- */
-export function createZip(entries, date = new Date()) {
+/** Builds an uncompressed (stored) zip archive in memory. */
+export interface ZipEntry {
+  name: string;
+  data: Buffer | string;
+}
+
+export function createZip(entries: ZipEntry[], date = new Date()): Buffer {
   const { time, day } = dosDateTime(date);
   const locals = [];
   const centrals = [];

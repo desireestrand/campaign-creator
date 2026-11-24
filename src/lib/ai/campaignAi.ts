@@ -1,63 +1,133 @@
-import { GoogleGenAI, Type } from "@google/genai";
-import { Platform } from "@prisma/client";
+import "server-only";
+import type { Platform } from "@prisma/client";
 import {
   CHAR_LIMITS,
+  PLATFORMS,
   PLATFORM_LABELS,
   POST_FIELDS,
   smsBodyLimit,
-} from "./campaignOptions";
+} from "@/lib/campaignOptions";
+import type { AiConfig } from "./config";
+import { getAiProvider, type JsonSchema } from "./provider";
 
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-  httpOptions: { timeout: 90_000 },
-});
+export { isRetryableAiError } from "./provider";
 
-const TEXT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
-const IMAGE_MODELS = [
-  "gemini-3.1-flash-image-preview",
-  "gemini-2.5-flash-image",
-];
-const ATTEMPTS_PER_MODEL = 2;
-const RETRYABLE = new Set([429, 500, 503, 504]);
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-export function isRetryableAiError(error) {
-  return RETRYABLE.has(error?.status ?? 0);
+export interface CampaignBrief {
+  brandName: string;
+  prompt: string;
+  awareness: { prompt: string };
+  imageStyle: string;
+  ctaLink: string | null;
+  brandColors: string[];
+  platforms: Platform[];
+  smsLink: string | null | undefined;
+  website: string | null;
+  brandDescription: string;
+  brandAudience: string;
+  brandTone: string;
+  forbiddenWords: string[];
+  preferredCtaStyle: string;
+  promptKeywords: string[];
 }
 
-function buildPrompt(b) {
+export interface GeneratedPost {
+  platform: Platform;
+  headline: string;
+  preheader?: string;
+  bodyText: string;
+  hashtags: string;
+  cta: string;
+}
+
+export interface GeneratedCampaign {
+  title: string;
+  imagePrompt: string;
+  posts: GeneratedPost[];
+}
+
+type RewriteField = "headline" | "preheader" | "bodyText" | "hashtags" | "cta";
+type PostText = Partial<Record<RewriteField | "link", string | null>>;
+
+export interface RewriteArgs {
+  platform: Platform;
+  current: PostText;
+  mode: keyof typeof REWRITE_MODES;
+  instruction?: string;
+  ctx: {
+    brandName: string;
+    brandDescription?: string | null;
+    prompt: string;
+    toneOfVoice?: string | null;
+    preferredCtaStyle?: string | null;
+    forbiddenWords?: string[];
+    promptKeywords?: string[];
+  };
+}
+
+function platformInstructions(b: CampaignBrief): Record<Platform, string> {
+  return {
+    INSTAGRAM:
+      "Visual, scroll-stopping caption; first line is the hook. 5-8 relevant hashtags.",
+    FACEBOOK:
+      "Conversational, community-focused. Clear headline, engaging body text, 2-3 hashtags.",
+    X: "Punchy and conversational. headline max 60 chars. bodyText + hashtags must fit in 280 chars. 1-2 hashtags.",
+    TIKTOK: "Short, punchy hook spoken to camera. 4-6 hashtags.",
+    LINKEDIN:
+      "Value-driven, structured, credible. Strong hook headline, short paragraphs, 3-5 industry hashtags.",
+    GOOGLE_ADS:
+      'Search ad. headline strictly max 30 chars, bodyText strictly max 90 chars. hashtags must be "".',
+    EMAIL:
+      'Newsletter/campaign email. headline is the subject line (max 60 chars, makes people open). preheader is the inbox preview text (max 100 chars) that complements the subject without repeating it. bodyText is the full email in plain text: short greeting and short paragraphs leading up to the button. hashtags must be "".',
+    SMS: `One marketing text message. ${
+      b.smsLink
+        ? `The link ${b.smsLink} is added automatically after the text, so do not include it. bodyText strictly max ${smsBodyLimit(b.smsLink)} chars`
+        : "No link is added. bodyText strictly max 160 chars"
+    }, including the brand name and a clear call to action. Never invent links or discount codes. headline, hashtags and cta must be "".`,
+  };
+}
+
+function keywordsSection(keywords: string[] | undefined) {
+  if (!keywords?.length) return "";
+  return `
+    PLATFORM KEYWORDS (internal guidance from the platform, not from the customer)
+    Where it fits naturally and stays true to the brief, reflect these themes or keywords: ${keywords.join(", ")}.
+    Never force them in, never list them, and never mention that you were given keywords.
+`;
+}
+
+function buildPrompt(b: CampaignBrief) {
+  const instructions = platformInstructions(b);
+  const platformList = b.platforms
+    .map((p, i) => `${i + 1}. ${p}: ${instructions[p]}`)
+    .join("\n    ");
+
   return `
     You are a senior copywriter at a top performance-marketing agency. Write copy that sounds like an experienced human, not like AI.
 
-    BRIEF
-    - Brand: ${b.orgName}
+    BRAND
+    - Brand: ${b.brandName}
     - Brand description: ${b.brandDescription || "Not provided."}
     - Brand's usual audience: ${b.brandAudience || "Not provided."}
     - Default brand tone: ${b.brandTone || "Not provided."}
     - Website: ${b.website || "Not provided."}
-    - Campaign: ${b.description}
-    - Goal: ${b.goal || "Infer the most likely campaign goal from the brief."}
-    - Target group: ${b.targetGroup || "Infer the most likely audience from the brief."}
+
+    CAMPAIGN BRIEF (written by the customer; may cover goal, offer, target group and tone)
+    """
+    ${b.prompt}
+    """
+    Read the brief carefully. Use the goal, target group and tone it states; where it says nothing, infer them from the brief and fall back to the brand defaults above.
     - Audience awareness: ${b.awareness.prompt}
-    - Tone of voice: ${b.tone || "Infer a fitting tone from the brand and brief; default to professional and engaging."}
-    - Copywriting framework: ${b.framework.prompt}
+    - Campaign link: ${b.ctaLink || "None given; never invent links."}
+    - Copywriting framework: Pick the strongest framework for each platform (e.g. AIDA for Facebook and Google Ads, social proof for LinkedIn, pattern interrupt for TikTok and X).
+
+    TITLE
+    Also return "title": a short internal campaign name in Swedish (max 60 chars) that summarises the brief, e.g. "Lansering cold brew sommar".
 
     LANGUAGE
     Write all copy (headline, preheader, bodyText, hashtags, cta) in natural, idiomatic Swedish, regardless of the language of the brief. Write like a native Swedish copywriter: no anglicisms or literal translations, Swedish punctuation and capitalisation (only the first word and proper nouns capitalised in headlines). Hashtags in Swedish too, except established brand or English terms.
 
-    PLATFORMS – produce exactly ONE post per platform:
-    1. INSTAGRAM: Visual, scroll-stopping caption; first line is the hook. 5-8 relevant hashtags.
-    2. FACEBOOK: Conversational, community-focused. Clear headline, engaging body text, 2-3 hashtags.
-    3. X: Punchy and conversational. headline max 60 chars. bodyText + hashtags must fit in 280 chars. 1-2 hashtags.
-    4. TIKTOK: Short, punchy hook spoken to camera. 4-6 hashtags.
-    5. LINKEDIN: Value-driven, structured, credible. Strong hook headline, short paragraphs, 3-5 industry hashtags.
-    6. GOOGLE_ADS: Search ad. headline strictly max 30 chars, bodyText strictly max 90 chars. hashtags must be "".
-    7. EMAIL: Newsletter/campaign email. headline is the subject line (max 60 chars, makes people open). preheader is the inbox preview text (max 100 chars) that complements the subject without repeating it. bodyText is the full email in plain text: short greeting and short paragraphs leading up to the button. hashtags must be "".
-    8. SMS: One marketing text message. ${
-      b.smsLink
-        ? `The link ${b.smsLink} is added automatically after the text, so do not include it. bodyText strictly max ${smsBodyLimit(b.smsLink)} chars`
-        : "No link is added. bodyText strictly max 160 chars"
-    }, including the brand name and a clear call to action. Never invent links or discount codes. headline, hashtags and cta must be "".
+    PLATFORMS – produce exactly ONE post for each of these ${b.platforms.length} platforms and no others:
+    ${platformList}
 
     PREHEADER
     Only EMAIL has a preheader; set it to "" for every other platform.
@@ -71,6 +141,7 @@ function buildPrompt(b) {
       b.forbiddenWords?.length ? b.forbiddenWords.join(", ") : "None specified."
     }
 
+${keywordsSection(b.promptKeywords)}
     QUALITY RULES
     - Use active verbs and concrete benefits instead of vague adjectives.
     - Never invent facts, statistics, prices, dates, or customer names not in the brief.
@@ -89,58 +160,50 @@ function buildPrompt(b) {
   `;
 }
 
-const RESPONSE_SCHEMA = {
-  type: Type.OBJECT,
+const responseSchema = (platforms: Platform[]): JsonSchema => ({
+  type: "object",
   properties: {
-    imagePrompt: { type: Type.STRING },
+    title: { type: "string" },
+    imagePrompt: { type: "string" },
     posts: {
-      type: Type.ARRAY,
+      type: "array",
       items: {
-        type: Type.OBJECT,
+        type: "object",
         properties: {
-          platform: { type: Type.STRING, enum: Object.values(Platform) },
-          headline: { type: Type.STRING },
-          preheader: { type: Type.STRING },
-          bodyText: { type: Type.STRING },
-          hashtags: { type: Type.STRING },
-          cta: { type: Type.STRING },
+          platform: { type: "string", enum: platforms },
+          headline: { type: "string" },
+          preheader: { type: "string" },
+          bodyText: { type: "string" },
+          hashtags: { type: "string" },
+          cta: { type: "string" },
         },
         required: ["platform", "headline", "bodyText", "hashtags", "cta"],
       },
     },
   },
-  required: ["imagePrompt", "posts"],
-};
+  required: ["title", "imagePrompt", "posts"],
+});
 
-export function generateCampaignCopy(brief) {
-  return generateJson(buildPrompt(brief), RESPONSE_SCHEMA);
-}
-
-async function generateJson(prompt, responseSchema) {
-  let lastError;
-
-  for (const model of TEXT_MODELS) {
-    for (let attempt = 1; attempt <= ATTEMPTS_PER_MODEL; attempt++) {
-      try {
-        const response = await ai.models.generateContent({
-          model,
-          contents: prompt,
-          config: {
-            responseMimeType: "application/json",
-            responseSchema,
-          },
-        });
-        if (response.text) return JSON.parse(response.text);
-      } catch (err) {
-        lastError = err;
-        console.warn(`[ai] Model ${model} failed (attempt ${attempt})`, err);
-        if (!isRetryableAiError(err) || attempt === ATTEMPTS_PER_MODEL) break;
-        await sleep(2000 * attempt);
-      }
-    }
-  }
-
-  throw lastError ?? new Error("All Gemini text models failed");
+export async function generateCampaignCopy(
+  brief: CampaignBrief,
+  config: AiConfig,
+): Promise<GeneratedCampaign> {
+  const platforms = PLATFORMS.filter((p) =>
+    brief.platforms.includes(p),
+  );
+  const result = await getAiProvider(config).generateJson<GeneratedCampaign>(
+    buildPrompt({ ...brief, platforms }),
+    responseSchema(platforms),
+  );
+  const seen = new Set<Platform>();
+  return {
+    ...result,
+    posts: (result.posts ?? []).filter((p) => {
+      if (!platforms.includes(p.platform) || seen.has(p.platform)) return false;
+      seen.add(p.platform);
+      return true;
+    }),
+  };
 }
 
 export const REWRITE_MODES = {
@@ -152,13 +215,26 @@ export const REWRITE_MODES = {
   custom: "",
 };
 
-const REWRITE_FIELDS = ["headline", "preheader", "bodyText", "hashtags", "cta"];
+const REWRITE_FIELDS: RewriteField[] = [
+  "headline",
+  "preheader",
+  "bodyText",
+  "hashtags",
+  "cta",
+];
 
-function buildRewritePrompt({ platform, current, mode, instruction, ctx }) {
-  const fields = (POST_FIELDS[platform] ?? []).filter((f) =>
-    REWRITE_FIELDS.includes(f),
+function buildRewritePrompt({
+  platform,
+  current,
+  mode,
+  instruction,
+  ctx,
+}: RewriteArgs) {
+  const fields = (POST_FIELDS[platform] as string[]).filter((f): f is RewriteField =>
+    REWRITE_FIELDS.includes(f as RewriteField),
   );
-  const limits = CHAR_LIMITS[platform] ?? {};
+  const limits: { headline?: number; preheader?: number; body?: number; cta?: number } =
+    CHAR_LIMITS[platform];
   const bodyLimit =
     platform === "SMS" ? smsBodyLimit(current.link) : limits.body;
   const limitLines = [
@@ -176,17 +252,17 @@ function buildRewritePrompt({ platform, current, mode, instruction, ctx }) {
     ${task}
 
     BRAND CONTEXT
-    - Brand: ${ctx.orgName}
+    - Brand: ${ctx.brandName}
     - Brand description: ${ctx.brandDescription || "Not provided."}
-    - Campaign: ${ctx.description}
-    - Target group: ${ctx.targetGroup}
-    - Tone of voice: ${ctx.tonality || ctx.toneOfVoice || "Professional and engaging."}
+    - Campaign brief: ${ctx.prompt}
+    - Default brand tone (unless the brief says otherwise): ${ctx.toneOfVoice || "Professional and engaging."}
     - Preferred CTA style: ${ctx.preferredCtaStyle || "Clear and natural."}
     - Forbidden words (never use): ${ctx.forbiddenWords?.length ? ctx.forbiddenWords.join(", ") : "None."}
 
     CURRENT POST (JSON)
     ${JSON.stringify(Object.fromEntries(fields.map((f) => [f, current[f] ?? ""])))}
 
+${keywordsSection(ctx.promptKeywords)}
     RULES
     - Return only these fields: ${fields.join(", ")}. Set any other field to "".
     - Strict character limits:
@@ -197,17 +273,23 @@ function buildRewritePrompt({ platform, current, mode, instruction, ctx }) {
   `;
 }
 
-const REWRITE_SCHEMA = {
-  type: Type.OBJECT,
+const REWRITE_SCHEMA: JsonSchema = {
+  type: "object",
   properties: Object.fromEntries(
-    REWRITE_FIELDS.map((f) => [f, { type: Type.STRING }]),
+    REWRITE_FIELDS.map((f) => [f, { type: "string" } as const]),
   ),
   required: ["bodyText"],
 };
 
-export async function rewritePost(args) {
-  const result = await generateJson(buildRewritePrompt(args), REWRITE_SCHEMA);
-  const fields = POST_FIELDS[args.platform] ?? [];
+export async function rewritePost(
+  args: RewriteArgs,
+  config: AiConfig,
+): Promise<PostText> {
+  const result = await getAiProvider(config).generateJson<PostText>(
+    buildRewritePrompt(args),
+    REWRITE_SCHEMA,
+  );
+  const fields: string[] = POST_FIELDS[args.platform];
   return Object.fromEntries(
     REWRITE_FIELDS.filter((f) => fields.includes(f) && result[f] != null).map(
       (f) => [f, String(result[f]).trim()],
@@ -216,35 +298,14 @@ export async function rewritePost(args) {
 }
 
 export async function generateCampaignImage(
-  prompt,
-  { seed, timeoutMs = 15_000 } = {},
-) {
+  prompt: string,
+  config: AiConfig,
+  { seed, timeoutMs = 15_000 }: { seed?: number; timeoutMs?: number } = {},
+): Promise<Buffer | null> {
   const fullPrompt = `${prompt}. Clean commercial visual, high resolution, no text or watermarks.`;
 
-  for (const model of IMAGE_MODELS) {
-    try {
-      const response = await ai.models.generateContent({
-        model,
-        contents: fullPrompt,
-        config: {
-          responseModalities: ["IMAGE"],
-          imageConfig: {
-            aspectRatio: "1:1",
-          },
-        },
-      });
-
-      const parts = response.candidates?.[0]?.content?.parts ?? [];
-      const imagePart = parts.find((p) => p.inlineData?.data);
-      if (imagePart?.inlineData?.data) {
-        return Buffer.from(imagePart.inlineData.data, "base64");
-      }
-    } catch (err) {
-      console.warn(
-        `[ai] Gemini image model ${model} unavailable (${err?.status ?? "err"}), falling back...`,
-      );
-    }
-  }
+  const image = await getAiProvider(config).generateImage(fullPrompt);
+  if (image) return image;
 
   try {
     const params = new URLSearchParams({

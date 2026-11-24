@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { requireTenantUser } from "@/middleware/auth";
 import { setTenantAvatar } from "@/database/tenants";
 import { deleteUpload, IMAGE_TYPES, saveTenantImage } from "@/lib/storage";
@@ -7,11 +7,11 @@ import { handleRouteError } from "@/utils/handleRouteError";
 
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 
-export async function POST(req) {
+export async function POST(req: NextRequest) {
   try {
     const { tenantId } = await requireTenantUser();
 
-    let formData;
+    let formData: FormData;
     try {
       formData = await req.formData();
     } catch {
@@ -24,7 +24,7 @@ export async function POST(req) {
     if (file.size > MAX_AVATAR_BYTES) {
       throw badRequest("Logotypen får vara högst 5 MB");
     }
-    const ext = IMAGE_TYPES[file.type];
+    const ext = IMAGE_TYPES[file.type as keyof typeof IMAGE_TYPES];
     if (!ext) {
       throw badRequest("Endast JPG-, PNG- och WEBP-bilder stöds");
     }
@@ -40,7 +40,7 @@ export async function POST(req) {
   }
 }
 
-export async function DELETE(req) {
+export async function DELETE(req: NextRequest) {
   try {
     const { tenantId } = await requireTenantUser();
     const previous = await setTenantAvatar(tenantId, null);

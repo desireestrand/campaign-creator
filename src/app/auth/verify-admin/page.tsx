@@ -1,9 +1,29 @@
-import VerifyAdminForm from "@/components/VerifyAdminForm";
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import VerifyAdminForm from "@/components/auth/VerifyAdminForm";
 
-export const metadata = { title: "Verifiera admin-e-post · Flöda" };
+export const metadata: Metadata = { title: "Verifiera admin-e-post · Flöda" };
 
-export default async function VerifyAdminPage({ searchParams }) {
+type VerifyAdminSearchParams = Promise<{ token?: string | string[] }>;
+
+async function VerifyAdmin({
+  searchParams,
+}: {
+  searchParams: VerifyAdminSearchParams;
+}) {
   const { token: tokenParam } = await searchParams;
   const token = typeof tokenParam === "string" ? tokenParam : "";
   return <VerifyAdminForm token={token} />;
+}
+
+export default function VerifyAdminPage({
+  searchParams,
+}: {
+  searchParams: VerifyAdminSearchParams;
+}) {
+  return (
+    <Suspense fallback={null}>
+      <VerifyAdmin searchParams={searchParams} />
+    </Suspense>
+  );
 }

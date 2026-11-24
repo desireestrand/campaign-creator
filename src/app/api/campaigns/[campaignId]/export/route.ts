@@ -1,14 +1,21 @@
+import type { NextRequest } from "next/server";
+import type { Platform } from "@prisma/client";
 import { requireTenantUser } from "@/middleware/auth";
 import { getCampaignForExport } from "@/database/campaigns";
-import { readUpload } from "@/lib/storage";
+import { readImage } from "@/lib/storage";
 import { createZip } from "@/lib/zip";
+import { buildEmailHtml } from "@/lib/emailHtml";
 import { PLATFORMS, PLATFORM_LABELS } from "@/lib/campaignOptions";
 import { notFound } from "@/utils/error";
 import { handleRouteError } from "@/utils/handleRouteError";
 
-const UPLOAD_PREFIX = "/uploads/";
+type ExportCampaign = NonNullable<
+  Awaited<ReturnType<typeof getCampaignForExport>>
+>;
+type ExportPost = ExportCampaign["posts"][number];
+type ZipEntry = { name: string; data: string | Buffer };
 
-const slug = (s) =>
+const slug = (s: string | null | undefined) =>
   (s ?? "")
     .toLowerCase()
     .replace(/[åä]/g, "a")
@@ -16,12 +23,12 @@ const slug = (s) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "") || "kampanj";
 
-const csvCell = (v) => {
+const csvCell = (v: unknown) => {
   const s = String(v ?? "");
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
-function fullText(post) {
+function fullText(post: ExportPost) {
   switch (post.platform) {
     case "EMAIL":
       return post.bodyText;
@@ -36,14 +43,23 @@ function fullText(post) {
   }
 }
 
-async function loadImage(url) {
-  if (!url?.startsWith(UPLOAD_PREFIX)) return null;
-  return readUpload(url.slice(UPLOAD_PREFIX.length).split("/"));
+async function loadImage(url: string | null) {
+  const file = await readImage(url);
+  return file && file.contentType in EXT
+    ? { data: file.data, contentType: file.contentType as keyof typeof EXT }
+    : null;
 }
 
-const EXT = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
+const EXT = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+} as const;
 
-export async function GET(req, { params }) {
+export async function GET(
+  req: NextRequest,
+  { params }: { params: Promise<{ campaignId: string }> },
+) {
   try {
     const { tenantId } = await requireTenantUser();
     const { campaignId } = await params;
@@ -51,19 +67,19 @@ export async function GET(req, { params }) {
     const campaign = await getCampaignForExport(tenantId, campaignId);
     if (!campaign) throw notFound("Kampanjen hittades inte");
 
-    const base = slug(campaign.orgName);
-    const files = [];
-    const imageFor = {};
+    const base = slug(campaign.title);
+    const files: ZipEntry[] = [];
+    const imageFor: Partial<Record<Platform, string>> = {};
 
     const main = await loadImage(campaign.imageUrl);
-    if (main) {
-      const name = `bilder/${base}-kampanjbild.${EXT[main.contentType]}`;
-      files.push({ name, data: main.data });
-    }
+    const mainName = main
+      ? `bilder/${base}-kampanjbild.${EXT[main.contentType]}`
+      : null;
+    if (main && mainName) files.push({ name: mainName, data: main.data });
 
-    const posts = PLATFORMS.map((p) =>
-      campaign.posts.find((post) => post.platform === p),
-    ).filter(Boolean);
+    const posts = (PLATFORMS as Platform[])
+      .map((p) => campaign.posts.find((post) => post.platform === p))
+      .filter((post): post is ExportPost => !!post);
 
     for (const post of posts) {
       if (post.platform === "SMS" || post.platform === "GOOGLE_ADS") continue;
@@ -72,12 +88,13 @@ export async function GET(req, { params }) {
         const name = `bilder/${base}-${slug(PLATFORM_LABELS[post.platform])}.${EXT[edited.contentType]}`;
         files.push({ name, data: edited.data });
         imageFor[post.platform] = name;
-      } else if (main) {
-        imageFor[post.platform] = files[0].name;
+      } else if (mainName) {
+        imageFor[post.platform] = mainName;
       }
     }
 
-    const link = (post) => post.link || campaign.tenant.website || "";
+    const link = (post: ExportPost) =>
+      post.link || campaign.ctaLink || campaign.tenant.website || "";
 
     const header = [
       "Plattform",
@@ -110,7 +127,8 @@ export async function GET(req, { params }) {
     const txt = posts
       .map((post) => {
         const lines = [`=== ${PLATFORM_LABELS[post.platform]} ===`];
-        const add = (label, v) => v && lines.push(`${label}: ${v}`);
+        const add = (label: string, v: string | null | undefined) =>
+          v && lines.push(`${label}: ${v}`);
         add(post.platform === "EMAIL" ? "Ämnesrad" : "Rubrik", post.headline);
         add("Förhandstext", post.preheader);
         lines.push("", post.bodyText, "");
@@ -126,6 +144,24 @@ export async function GET(req, { params }) {
       { name: `${base}-inlagg.csv`, data: csv },
       { name: `${base}-inlagg.txt`, data: `﻿${txt}\n` },
     );
+
+    const email = posts.find((post) => post.platform === "EMAIL");
+    if (email) {
+      files.splice(2, 0, {
+        name: `${base}-epost.html`,
+        data: buildEmailHtml({
+          subject: email.headline,
+          preheader: email.preheader,
+          bodyText: email.bodyText,
+          cta: email.cta,
+          ctaUrl: link(email) || null,
+          brandName: campaign.tenant.name,
+          brandColors: campaign.tenant.brandColors,
+          imageSrc: imageFor.EMAIL ?? null,
+          website: campaign.tenant.website,
+        }),
+      });
+    }
 
     const zip = createZip(files);
     return new Response(new Uint8Array(zip), {

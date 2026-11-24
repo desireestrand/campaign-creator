@@ -1,45 +1,36 @@
 import "server-only";
 import { encode } from "next-auth/jwt";
+import type { User } from "@prisma/client";
 import { sessionClaims } from "@/lib/auth";
-import { SESSION_MAX_AGE } from "@/database/authSessions";
+import {
+  SESSION_COOKIE_NAME,
+  SESSION_COOKIE_OPTIONS,
+  SESSION_MAX_AGE,
+} from "@/lib/sessionConfig";
 
-export function canEnterWorkspace(user, slug) {
-  return (
-    !!user &&
-    (user.role === "SUPER_ADMIN" ||
-      user.memberships.some((m) => m.tenant.slug === slug))
-  );
-}
-
-export function redirectTo(location) {
-  return new Response(null, {
-    status: 303,
-    headers: { Location: location, "Cache-Control": "no-store" },
-  });
-}
-
-export async function redirectWithSession(location, user, sessionId) {
-  const claims = sessionClaims(user, sessionId);
+/** Builds a Set-Cookie header that logs `user` in (same cookie NextAuth uses). */
+export async function sessionCookie(
+  user: Pick<User, "id" | "email" | "role" | "sessionVersion">,
+) {
+  const secret = process.env.NEXTAUTH_SECRET;
+  if (!secret) throw new Error("NEXTAUTH_SECRET is not set");
+  const claims = sessionClaims(user);
   const jwt = await encode({
     token: { ...claims, sub: claims.id },
-    secret: process.env.NEXTAUTH_SECRET,
+    secret,
     maxAge: SESSION_MAX_AGE,
   });
 
-  const secure = process.env.NEXTAUTH_URL?.startsWith("https://") ?? false;
-  const res = redirectTo(location);
-  res.headers.append(
-    "Set-Cookie",
-    [
-      `${secure ? "__Secure-" : ""}next-auth.session-token=${jwt}`,
-      "Path=/",
-      `Max-Age=${SESSION_MAX_AGE}`,
-      "HttpOnly",
-      "SameSite=Lax",
-      secure && "Secure",
-    ]
-      .filter(Boolean)
-      .join("; "),
-  );
-  return res;
+  const { domain, secure } = SESSION_COOKIE_OPTIONS;
+  return [
+    `${SESSION_COOKIE_NAME}=${jwt}`,
+    "Path=/",
+    `Max-Age=${SESSION_MAX_AGE}`,
+    "HttpOnly",
+    "SameSite=Lax",
+    domain && `Domain=${domain}`,
+    secure && "Secure",
+  ]
+    .filter(Boolean)
+    .join("; ");
 }

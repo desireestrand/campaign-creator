@@ -1,51 +1,99 @@
 import "server-only";
 import bcrypt from "bcryptjs";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
+import type { WorkspaceProfile } from "@/validators/profileValidator";
 import { deleteTenantUploads } from "@/lib/storage";
-import { slugify } from "@/lib/domain";
+import { randomReadableSlug } from "@/lib/randomSlug";
+import { parseWorkspaceSlug, slugify } from "@/lib/domain";
 import { normalizeEmail } from "@/utils/email";
-import { conflict, isUniqueConstraintOn } from "@/utils/error";
+import { badRequest, conflict, isUniqueConstraintOn } from "@/utils/error";
 
-export async function isEmailRegistered(email) {
+export async function isEmailRegistered(email: string) {
   const user = await prisma.user.findUnique({
     where: { email: normalizeEmail(email) },
-    select: { id: true },
+    select: { status: true },
   });
-  return !!user;
+  return !!user && user.status !== "DELETED";
 }
 
-export function hashPassword(password) {
+export function hashPassword(password: string) {
   return bcrypt.hash(password, 12);
 }
 
-async function generateUniqueSlug(name, tx) {
-  const base = slugify(name) || "workspace";
-  let slug = base;
-  for (let n = 1; await tx.tenant.findUnique({ where: { slug } }); n++) {
-    slug = `${base}-${n}`;
-  }
-  return slug;
+const RESERVED_SLUGS = new Set([
+  "www",
+  "app",
+  "api",
+  "admin",
+  "auth",
+  "mail",
+  "static",
+]);
+
+function generateRandomSlug(tx: Prisma.TransactionClient) {
+  return randomReadableSlug(
+    async (slug) => !!(await tx.tenant.findUnique({ where: { slug } })),
+  );
 }
 
-export async function createTenantWithOwner({ orgName, email, password }) {
+function assertUsableSlug(slug: string) {
+  if (!parseWorkspaceSlug(slug)) {
+    throw badRequest(
+      "Adressen får bara innehålla a–z, 0–9 och bindestreck",
+      "INVALID_SLUG",
+    );
+  }
+  if (RESERVED_SLUGS.has(slug)) {
+    throw badRequest("Adressen är reserverad", "RESERVED_SLUG");
+  }
+}
+
+const slugTaken = () =>
+  conflict("Adressen används redan av en annan arbetsyta", "SLUG_TAKEN");
+
+export async function createTenantWithOwner({
+  orgName,
+  subdomain,
+  email,
+  password,
+}: {
+  orgName: string;
+  subdomain?: string | null;
+  email: string;
+  password: string;
+}) {
   const normalizedEmail = normalizeEmail(email);
+  const requestedSlug = subdomain || slugify(orgName) || null;
+  if (requestedSlug) {
+    assertUsableSlug(requestedSlug);
+    if (await getTenantIdBySlug(requestedSlug)) throw slugTaken();
+  }
   const passwordHash = await hashPassword(password);
 
   try {
-    return await prisma.$transaction(async (tx) =>
-      tx.tenant.create({
+    return await prisma.$transaction(async (tx) => {
+      const user = await tx.user.upsert({
+        where: { email: normalizedEmail, status: "DELETED" },
+        create: { email: normalizedEmail, passwordHash },
+        update: {
+          passwordHash,
+          role: "TENANT_USER",
+          status: "ACTIVE",
+          sessionVersion: { increment: 1 },
+        },
+        select: { id: true },
+      });
+      return tx.tenant.create({
         data: {
           name: orgName,
-          slug: await generateUniqueSlug(orgName, tx),
-          memberships: {
-            create: {
-              role: "OWNER",
-              user: { create: { email: normalizedEmail, passwordHash } },
-            },
-          },
+          slug: await generateRandomSlug(tx),
+          requestedSlug,
+          slugStatus: requestedSlug ? "PENDING" : "DECLINED",
+          memberships: { create: { role: "OWNER", userId: user.id } },
         },
-      }),
-    );
+      });
+    });
   } catch (error) {
     if (isUniqueConstraintOn(error, "email")) {
       throw conflict(
@@ -57,24 +105,16 @@ export async function createTenantWithOwner({ orgName, email, password }) {
   }
 }
 
-export function createSuperAdminUser(tx, { email, passwordHash }) {
-  return tx.user.create({
-    data: {
-      email,
-      passwordHash,
-      role: "SUPER_ADMIN",
-      emailVerifiedAt: new Date(),
-    },
-  });
-}
-
-export function getTenantDashboard(slug) {
+export function getTenantDashboard(slug: string) {
   return prisma.tenant.findUnique({
     where: { slug },
     select: {
       id: true,
       name: true,
       slug: true,
+      requestedSlug: true,
+      slugStatus: true,
+      onboardedAt: true,
       website: true,
       brandDescription: true,
       targetAudience: true,
@@ -85,10 +125,9 @@ export function getTenantDashboard(slug) {
         orderBy: { createdAt: "desc" },
         select: {
           id: true,
-          orgName: true,
-          tonality: true,
-          targetGroup: true,
-          description: true,
+          title: true,
+          prompt: true,
+          awareness: true,
           imageUrl: true,
           createdAt: true,
           _count: { select: { posts: true } },
@@ -105,9 +144,13 @@ const memberSelect = {
     createdAt: true,
     user: { select: { id: true, email: true } },
   },
-};
+} satisfies Prisma.Tenant$membershipsArgs;
 
-const toMembers = (memberships) =>
+type MemberRow = Prisma.MembershipGetPayload<{
+  select: (typeof memberSelect)["select"];
+}>;
+
+const toMembers = (memberships: MemberRow[]) =>
   memberships.map((m) => ({
     id: m.user.id,
     email: m.user.email,
@@ -115,23 +158,38 @@ const toMembers = (memberships) =>
     createdAt: m.createdAt,
   }));
 
-export async function getTenantTeam(slug) {
+export async function getTenantTeam(slug: string) {
   const tenant = await prisma.tenant.findUnique({
     where: { slug },
     select: {
       id: true,
       name: true,
-      memberships: memberSelect,
-      invites: {
-        where: { acceptedAt: null, expiresAt: { gt: new Date() } },
-        orderBy: { createdAt: "desc" },
-        select: { id: true, email: true, token: true, expiresAt: true },
+      memberships: {
+        ...memberSelect,
+        where: { user: { status: "ACTIVE" } },
       },
     },
   });
   if (!tenant) return null;
+
+  const invited = await prisma.membership.findMany({
+    where: { tenantId: tenant.id, user: { status: "INVITED" } },
+    orderBy: { createdAt: "desc" },
+    select: {
+      user: { select: { id: true, email: true, tokenExpiresAt: true } },
+    },
+  });
+
   const { memberships, ...rest } = tenant;
-  return { ...rest, users: toMembers(memberships) };
+  return {
+    ...rest,
+    users: toMembers(memberships),
+    invites: invited.map(({ user }) => ({
+      id: user.id,
+      email: user.email,
+      expiresAt: user.tokenExpiresAt ?? new Date(0),
+    })),
+  };
 }
 
 export async function listTenantsForAdmin() {
@@ -141,8 +199,13 @@ export async function listTenantsForAdmin() {
       id: true,
       name: true,
       slug: true,
+      requestedSlug: true,
+      slugStatus: true,
       createdAt: true,
-      memberships: memberSelect,
+      memberships: {
+        ...memberSelect,
+        where: { user: { status: "ACTIVE" } },
+      },
       _count: { select: { campaigns: true } },
     },
   });
@@ -152,22 +215,58 @@ export async function listTenantsForAdmin() {
   }));
 }
 
-export async function isWorkspaceMember(tenantId, email) {
-  const membership = await prisma.membership.findFirst({
-    where: { tenantId, user: { email: normalizeEmail(email) } },
-    select: { id: true },
+export async function reviewTenantSlug(
+  tenantId: string,
+  action: "approve" | "decline",
+) {
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: { requestedSlug: true, slugStatus: true },
   });
-  return !!membership;
+  if (!tenant?.requestedSlug || tenant.slugStatus !== "PENDING") return false;
+
+  if (action === "decline") {
+    await prisma.tenant.update({
+      where: { id: tenantId },
+      data: { slugStatus: "DECLINED" },
+    });
+    return true;
+  }
+
+  assertUsableSlug(tenant.requestedSlug);
+  try {
+    await prisma.tenant.update({
+      where: { id: tenantId },
+      data: { slug: tenant.requestedSlug, slugStatus: "APPROVED" },
+    });
+  } catch (error) {
+    if (isUniqueConstraintOn(error, "slug")) throw slugTaken();
+    throw error;
+  }
+  return true;
 }
 
-export async function removeTenantMember(tenantId, userId) {
+export async function assignTenantSlug(tenantId: string, slug: string) {
+  assertUsableSlug(slug);
+  try {
+    await prisma.tenant.update({
+      where: { id: tenantId },
+      data: { slug, slugStatus: "APPROVED" },
+    });
+  } catch (error) {
+    if (isUniqueConstraintOn(error, "slug")) throw slugTaken();
+    throw error;
+  }
+}
+
+export async function removeTenantMember(tenantId: string, userId: string) {
   const { count } = await prisma.membership.deleteMany({
     where: { userId, tenantId, role: "MEMBER" },
   });
   return count === 1;
 }
 
-export async function transferOwnership(tenantId, userId) {
+export async function transferOwnership(tenantId: string, userId: string) {
   return prisma.$transaction(async (tx) => {
     const target = await tx.membership.findUnique({
       where: { userId_tenantId: { userId, tenantId } },
@@ -190,6 +289,9 @@ export async function transferOwnership(tenantId, userId) {
 const profileSelect = {
   id: true,
   name: true,
+  slug: true,
+  requestedSlug: true,
+  slugStatus: true,
   avatarUrl: true,
   website: true,
   senderEmail: true,
@@ -200,14 +302,16 @@ const profileSelect = {
   toneOfVoice: true,
   forbiddenWords: true,
   preferredCtaStyle: true,
-};
+  platforms: true,
+  onboardedAt: true,
+} satisfies Prisma.TenantSelect;
 
-export function getTenantProfile(slug) {
+export function getTenantProfile(slug: string) {
   return prisma.tenant.findUnique({ where: { slug }, select: profileSelect });
 }
 
-export function updateTenantProfile(
-  tenantId,
+export async function updateTenantProfile(
+  tenantId: string,
   {
     website,
     senderEmail,
@@ -218,26 +322,35 @@ export function updateTenantProfile(
     toneOfVoice,
     forbiddenWords,
     preferredCtaStyle,
-  },
+    platforms,
+  }: WorkspaceProfile,
 ) {
-  return prisma.tenant.update({
-    where: { id: tenantId },
-    data: {
-      website,
-      senderEmail,
-      handles,
-      brandColors,
-      brandDescription,
-      targetAudience,
-      toneOfVoice,
-      forbiddenWords,
-      preferredCtaStyle,
-    },
-    select: profileSelect,
-  });
+  const [, profile] = await prisma.$transaction([
+    prisma.tenant.updateMany({
+      where: { id: tenantId, onboardedAt: null },
+      data: { onboardedAt: new Date() },
+    }),
+    prisma.tenant.update({
+      where: { id: tenantId },
+      data: {
+        website,
+        senderEmail,
+        handles,
+        brandColors,
+        brandDescription,
+        targetAudience,
+        toneOfVoice,
+        forbiddenWords,
+        preferredCtaStyle,
+        platforms,
+      },
+      select: profileSelect,
+    }),
+  ]);
+  return profile;
 }
 
-export async function getTenantBranding(tenantIds) {
+export async function getTenantBranding(tenantIds: string[]) {
   const tenants = await prisma.tenant.findMany({
     where: { id: { in: tenantIds } },
     select: { id: true, avatarUrl: true, brandColors: true },
@@ -245,7 +358,7 @@ export async function getTenantBranding(tenantIds) {
   return Object.fromEntries(tenants.map(({ id, ...b }) => [id, b]));
 }
 
-export async function getTenantBrandColors(tenantId) {
+export async function getTenantBrandColors(tenantId: string) {
   const tenant = await prisma.tenant.findUnique({
     where: { id: tenantId },
     select: { brandColors: true },
@@ -253,10 +366,11 @@ export async function getTenantBrandColors(tenantId) {
   return tenant?.brandColors ?? [];
 }
 
-export async function getTenantCampaignDefaults(tenantId) {
+export async function getTenantCampaignDefaults(tenantId: string) {
   const tenant = await prisma.tenant.findUnique({
     where: { id: tenantId },
     select: {
+      name: true,
       brandColors: true,
       website: true,
       brandDescription: true,
@@ -264,9 +378,12 @@ export async function getTenantCampaignDefaults(tenantId) {
       toneOfVoice: true,
       forbiddenWords: true,
       preferredCtaStyle: true,
+      platforms: true,
     },
   });
   return {
+    name: tenant?.name ?? "",
+    platforms: tenant?.platforms ?? [],
     brandColors: tenant?.brandColors ?? [],
     website: tenant?.website ?? null,
     brandDescription: tenant?.brandDescription ?? "",
@@ -277,7 +394,10 @@ export async function getTenantCampaignDefaults(tenantId) {
   };
 }
 
-export async function setTenantAvatar(tenantId, avatarUrl) {
+export async function setTenantAvatar(
+  tenantId: string,
+  avatarUrl: string | null,
+) {
   const previous = await prisma.tenant.findUnique({
     where: { id: tenantId },
     select: { avatarUrl: true },
@@ -286,7 +406,7 @@ export async function setTenantAvatar(tenantId, avatarUrl) {
   return previous?.avatarUrl ?? null;
 }
 
-export async function getTenantIdBySlug(slug) {
+export async function getTenantIdBySlug(slug: string) {
   const tenant = await prisma.tenant.findUnique({
     where: { slug },
     select: { id: true },
@@ -294,7 +414,7 @@ export async function getTenantIdBySlug(slug) {
   return tenant?.id ?? null;
 }
 
-export async function tenantExists(id) {
+export async function tenantExists(id: string) {
   const tenant = await prisma.tenant.findUnique({
     where: { id },
     select: { id: true },
@@ -302,7 +422,21 @@ export async function tenantExists(id) {
   return !!tenant;
 }
 
-export async function deleteTenantById(id) {
+export async function deleteTenantById(id: string) {
   await deleteTenantUploads(id);
   await prisma.tenant.delete({ where: { id } });
+}
+
+export function getTenantAiSettings(tenantId: string) {
+  return prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: { aiModel: true, aiApiKeyEncrypted: true },
+  });
+}
+
+export async function updateTenantAiSettings(
+  tenantId: string,
+  data: { aiModel: string | null; aiApiKeyEncrypted?: string | null },
+) {
+  await prisma.tenant.update({ where: { id: tenantId }, data });
 }

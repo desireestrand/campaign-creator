@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Loader2, LogIn } from "lucide-react";
-import ErrorMessage from "./ErrorMessage";
-import PasswordInput from "./PasswordInput";
-import AuthLayout from "./AuthLayout";
+import ErrorMessage from "@/components/ui/ErrorMessage";
+import PasswordInput from "@/components/ui/PasswordInput";
+import AuthLayout from "@/components/auth/AuthLayout";
 import { acceptTeamInvite } from "@/utils/campaignService";
 import {
   buttonPrimary,
@@ -18,12 +18,18 @@ export default function AcceptInviteForm({
   email,
   tenantName,
   hasAccount = false,
+}: {
+  token: string;
+  email: string;
+  tenantName: string;
+  /** Ask for the existing password instead of a new one. */
+  hasAccount?: boolean;
 }) {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  async function handleSubmit(e) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setLoading(true);
     setError("");

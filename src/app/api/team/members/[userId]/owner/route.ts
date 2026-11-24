@@ -1,10 +1,12 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { canManageMembers, requireTenantUser } from "@/middleware/auth";
 import { transferOwnership } from "@/database/tenants";
 import { forbidden, notFound } from "@/utils/error";
 import { handleRouteError } from "@/utils/handleRouteError";
 
-export async function POST(req, { params }) {
+type Context = { params: Promise<{ userId: string }> };
+
+export async function POST(req: NextRequest, { params }: Context) {
   try {
     const { user, tenantId } = await requireTenantUser();
     if (!canManageMembers(user, tenantId)) {

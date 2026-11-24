@@ -3,33 +3,63 @@
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 
-const collator = new Intl.Collator("sv");
+export type SortDir = "asc" | "desc";
 
-function compare(a, b) {
-  return typeof a === "string" ? collator.compare(a, b) : a - b;
+export interface Column<Row> {
+  label: string;
+  sort?: (row: Row) => string | number;
+  firstDir?: SortDir;
+  alignRight?: boolean;
+  srOnly?: boolean;
 }
 
-export function useSortedRows(rows, columns, initialSort) {
-  const [sort, setSort] = useState(initialSort);
+export interface SortState {
+  label: string;
+  dir: SortDir;
+}
+
+const collator = new Intl.Collator("sv");
+
+function compare(a: string | number, b: string | number) {
+  return typeof a === "string" && typeof b === "string"
+    ? collator.compare(a, b)
+    : Number(a) - Number(b);
+}
+
+export function useSortedRows<Row>(
+  rows: Row[],
+  columns: Column<Row>[],
+  initialSort: SortState,
+) {
+  const [sort, setSort] = useState<SortState>(initialSort);
 
   const sorted = useMemo(() => {
-    const by = columns.find((c) => c.label === sort.label).sort;
+    const by = columns.find((c) => c.label === sort.label)?.sort;
+    if (!by) return rows;
     const sign = sort.dir === "asc" ? 1 : -1;
     return [...rows].sort((a, b) => sign * compare(by(a), by(b)));
   }, [rows, columns, sort]);
 
-  function toggleSort(col) {
+  function toggleSort(col: Column<Row>) {
     setSort((s) =>
       s.label === col.label
         ? { label: col.label, dir: s.dir === "asc" ? "desc" : "asc" }
-        : { label: col.label, dir: col.firstDir },
+        : { label: col.label, dir: col.firstDir ?? "asc" },
     );
   }
 
   return { sorted, sort, toggleSort };
 }
 
-export function SortableTableHead({ columns, sort, onSort }) {
+export function SortableTableHead<Row>({
+  columns,
+  sort,
+  onSort,
+}: {
+  columns: Column<Row>[];
+  sort: SortState;
+  onSort: (col: Column<Row>) => void;
+}) {
   return (
     <thead className="border-b bg-gray-50 text-gray-600">
       <tr>

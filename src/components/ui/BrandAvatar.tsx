@@ -1,10 +1,19 @@
-import { avatarColor, textOn } from "@/lib/brandProfile";
+import {
+  avatarColor,
+  textOn,
+  type BrandProfileLike,
+} from "@/lib/brandProfile";
 
 export default function BrandAvatar({
   name,
   profile,
   className = "h-8 w-8 text-sm",
   shape = "rounded-full",
+}: {
+  name: string;
+  profile?: BrandProfileLike | null;
+  className?: string;
+  shape?: string;
 }) {
   if (profile?.avatarUrl) {
     return (

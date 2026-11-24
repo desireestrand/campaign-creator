@@ -2,13 +2,22 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutGrid, Megaphone, Store, Users } from "lucide-react";
+import {
+  LayoutGrid,
+  Megaphone,
+  Settings,
+  Store,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
+import type { NavItem } from "@/components/layout/Header";
 
-const ICONS = {
+const ICONS: Record<string, LucideIcon> = {
   megaphone: Megaphone,
   profile: Store,
   users: Users,
   workspaces: LayoutGrid,
+  settings: Settings,
 };
 
 const PILL =
@@ -27,11 +36,20 @@ export default function NavBar({
   label = "Huvudmeny",
   variant = "pills",
   className = "",
+}: {
+  items: NavItem[];
+  label?: string;
+  variant?: "pills" | "tabs";
+  className?: string;
 }) {
   const pathname = usePathname();
   if (!items || items.length === 0) return null;
 
   const tabs = variant === "tabs";
+  const activeHref = items
+    .map((item) => item.href)
+    .filter((href) => pathname === href || pathname.startsWith(`${href}/`))
+    .sort((a, b) => b.length - a.length)[0];
 
   return (
     <nav
@@ -39,7 +57,7 @@ export default function NavBar({
       className={`flex items-center ${tabs ? "" : "gap-2"} ${className}`}
     >
       {items.map((item) => {
-        const active = pathname === item.href;
+        const active = item.href === activeHref;
         const Icon = ICONS[item.icon] ?? Megaphone;
         const style = tabs
           ? `${TAB} ${active ? TAB_ACTIVE : TAB_IDLE}`

@@ -10,9 +10,9 @@ import {
   ShieldCheck,
   UserX,
 } from "lucide-react";
-import ConfirmModal from "./ConfirmModal";
-import ErrorMessage from "./ErrorMessage";
-import PasswordInput from "./PasswordInput";
+import ConfirmModal from "@/components/ui/ConfirmModal";
+import ErrorMessage from "@/components/ui/ErrorMessage";
+import PasswordInput from "@/components/ui/PasswordInput";
 import { deleteMyAccount } from "@/utils/campaignService";
 import { ROOT_DOMAIN, rootUrl } from "@/lib/domain";
 import { labelClass } from "@/utils/styles";
@@ -25,6 +25,12 @@ export default function UserMenu({
   canSwitchWorkspace = false,
   canDeleteAccount = false,
   adminHref,
+}: {
+  email?: string | null;
+  canSwitchWorkspace?: boolean;
+  canDeleteAccount?: boolean;
+  /** Link to the admin panel; shown for super admins. */
+  adminHref?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
@@ -32,16 +38,16 @@ export default function UserMenu({
   const [password, setPassword] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
-  const root = useRef(null);
+  const root = useRef<HTMLDivElement>(null);
   const menuId = useId();
 
   useEffect(() => {
     if (!open) return;
-    const close = (e) => {
+    const close = (e: PointerEvent | KeyboardEvent) => {
       if (
         e.type === "keydown"
-          ? e.key === "Escape"
-          : !root.current?.contains(e.target)
+          ? (e as KeyboardEvent).key === "Escape"
+          : !root.current?.contains(e.target as Node)
       ) {
         setOpen(false);
       }
@@ -85,7 +91,7 @@ export default function UserMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={menuId}
-        title={email}
+        title={email ?? undefined}
         className="flex items-center gap-2 rounded-full border border-gray-200 bg-white py-1 pl-1 pr-2 text-sm text-gray-700 transition hover:border-gray-300 hover:bg-gray-50"
       >
         <span

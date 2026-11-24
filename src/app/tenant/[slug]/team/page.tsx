@@ -1,10 +1,11 @@
 import { redirect } from "next/navigation";
-import { WORKSPACE_NAV_ITEMS } from "@/lib/navigation";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
-import PageHeader from "@/components/PageHeader";
-import PageWrapper from "@/components/PageWrapper";
-import TeamInviteManager from "@/components/TeamInviteManager";
+import { canDeleteOwnAccount } from "@/database/users";
+import { CAMPAIGNS_PATH, WORKSPACE_NAV_ITEMS } from "@/lib/navigation";
+import Header from "@/components/layout/Header";
+import Footer from "@/components/layout/Footer";
+import PageHeader from "@/components/layout/PageHeader";
+import PageWrapper from "@/components/layout/PageWrapper";
+import TeamInviteManager from "@/components/workspace/TeamInviteManager";
 import { ROOT_DOMAIN, rootUrl, workspaceLoginUrl } from "@/lib/domain";
 import {
   canAccessWorkspace,
@@ -14,7 +15,11 @@ import {
 } from "@/middleware/auth";
 import { getTenantTeam } from "@/database/tenants";
 
-export default async function TeamPage({ params }) {
+export default async function TeamPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
   const { slug } = await params;
   const user = await getCurrentUser();
   if (!user) redirect(workspaceLoginUrl(slug));
@@ -32,11 +37,11 @@ export default async function TeamPage({ params }) {
       <Header
         title={tenant.name}
         subtitle="Arbetsyta"
-        homeHref="/dashboard"
+        homeHref={CAMPAIGNS_PATH}
         navItems={WORKSPACE_NAV_ITEMS}
         email={user.email}
         canSwitchWorkspace={user.memberships.length > 1}
-        canDeleteAccount={!isSuperAdmin(user)}
+        canDeleteAccount={await canDeleteOwnAccount(user)}
         adminHref={isSuperAdmin(user) ? rootUrl("/admin") : undefined}
       />
 

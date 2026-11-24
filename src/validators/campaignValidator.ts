@@ -1,18 +1,26 @@
 import { z } from "zod";
-import { forbiddenWordsSchema } from "./profileValidator";
+import { AWARENESS_IDS, CAMPAIGN_PROMPT_MAX } from "@/lib/campaignOptions";
+import { webAddressSchema } from "./profileValidator";
+
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .optional()
+    .transform((v) => v || null);
 
 export const campaignCreateSchema = z.object({
-  orgName: z.string().trim().min(1, "Organisationsnamn krävs").max(120),
-  description: z.string().trim().min(1, "Kampanjbeskrivning krävs").max(5000),
-  targetGroup: z.string().trim().min(1, "Målgrupp krävs").max(200),
-  goal: z.string().trim().max(200).optional(),
-  tonality: z.string().trim().max(200).optional(),
-  framework: z.string().max(64).optional(),
-  awareness: z.string().max(64).optional(),
-  imageStyle: z.string().trim().max(200).optional(),
-  brandDescription: z.string().trim().max(2000).optional(),
-  forbiddenWords: forbiddenWordsSchema.optional(),
-  preferredCtaStyle: z.string().trim().max(300).optional(),
+  prompt: z
+    .string()
+    .trim()
+    .min(1, "Beskriv kampanjen")
+    .max(CAMPAIGN_PROMPT_MAX, `Högst ${CAMPAIGN_PROMPT_MAX} tecken`),
+  awareness: z.enum(AWARENESS_IDS).default("COLD"),
+  imageStyle: optionalText(200),
+  ctaLink: webAddressSchema(300)
+    .optional()
+    .transform((v) => v ?? null),
 });
 
 export const postUpdateSchema = z.object({
@@ -22,7 +30,7 @@ export const postUpdateSchema = z.object({
   hashtags: z.string().max(2000).optional().nullable(),
   cta: z.string().max(100).optional().nullable(),
   link: z.string().trim().max(300).optional().nullable(),
-  editorState: z.record(z.string(), z.any()).optional().nullable(),
+  editorState: z.record(z.string(), z.unknown()).optional().nullable(),
   exportedImageDataUrl: z.string().optional(),
 });
 
@@ -53,3 +61,8 @@ export const regenerateImageSchema = z.object({
 });
 
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+
+export type CampaignCreateInput = z.infer<typeof campaignCreateSchema>;
+export type PostUpdateInput = z.infer<typeof postUpdateSchema>;
+export type PostRewriteInput = z.infer<typeof postRewriteSchema>;
+export type RegenerateImageInput = z.infer<typeof regenerateImageSchema>;

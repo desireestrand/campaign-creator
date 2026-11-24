@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check, Loader2, Trash2 } from "lucide-react";
 import {
@@ -21,6 +22,18 @@ export default function ConfirmModal({
   children,
   onConfirm,
   onClose,
+}: {
+  isOpen: boolean;
+  title: string;
+  description?: string;
+  confirmText?: string;
+  cancelText?: string;
+  variant?: "danger" | "primary";
+  pending?: boolean;
+  confirmDisabled?: boolean;
+  children?: ReactNode;
+  onConfirm: () => void;
+  onClose: () => void;
 }) {
   if (!isOpen) return null;
 

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { SearchX } from "lucide-react";
-import StatusCard from "@/components/StatusCard";
+import StatusCard from "@/components/ui/StatusCard";
 import { buttonPrimary } from "@/utils/styles";
 
 export default function NotFound() {

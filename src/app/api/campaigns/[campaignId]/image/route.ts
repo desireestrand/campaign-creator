@@ -1,11 +1,13 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import type { z } from "zod";
 import { requireTenantUser } from "@/middleware/auth";
 import { validateJsonBody } from "@/validators/validate";
 import {
   MAX_UPLOAD_BYTES,
   regenerateImageSchema,
 } from "@/validators/campaignValidator";
-import { generateCampaignImage } from "@/lib/gemini";
+import { generateCampaignImage } from "@/lib/ai/campaignAi";
+import { resolveAiConfig } from "@/lib/ai/config";
 import { IMAGE_TYPES, saveTenantImage } from "@/lib/storage";
 import { getCampaignById, replaceCampaignImage } from "@/database/campaigns";
 import { getTenantBrandColors } from "@/database/tenants";
@@ -13,7 +15,10 @@ import { withBrandColors } from "@/lib/brandProfile";
 import { AppError, badRequest, notFound } from "@/utils/error";
 import { handleRouteError } from "@/utils/handleRouteError";
 
-export async function POST(req, { params }) {
+export async function POST(
+  req: NextRequest,
+  { params }: { params: Promise<{ campaignId: string }> },
+) {
   try {
     const { tenantId } = await requireTenantUser();
     const { campaignId } = await params;
@@ -21,7 +26,7 @@ export async function POST(req, { params }) {
     const campaign = await getCampaignById(tenantId, campaignId);
     if (!campaign) throw notFound("Kampanjen hittades inte");
 
-    let imageUrl;
+    let imageUrl: string;
     const contentType = req.headers.get("content-type") ?? "";
 
     if (contentType.includes("multipart/form-data")) {
@@ -40,7 +45,7 @@ export async function POST(req, { params }) {
         throw badRequest("Bildfilen får vara högst 10 MB");
       }
 
-      const ext = IMAGE_TYPES[file.type];
+      const ext = IMAGE_TYPES[file.type as keyof typeof IMAGE_TYPES];
       if (!ext) {
         throw badRequest("Endast JPG-, PNG- och WEBP-bilder stöds");
       }
@@ -48,22 +53,21 @@ export async function POST(req, { params }) {
       const buffer = Buffer.from(await file.arrayBuffer());
       imageUrl = await saveTenantImage(tenantId, buffer, ext);
     } else if (contentType.includes("application/json")) {
-      const { prompt: customPrompt } = await validateJsonBody(
-        req,
-        regenerateImageSchema,
-      );
+      const { prompt: customPrompt }: z.output<typeof regenerateImageSchema> =
+        await validateJsonBody(req, regenerateImageSchema);
       const prompt =
         customPrompt ||
-        `${campaign.orgName} ${campaign.description} clean modern marketing photograph`;
+        `${campaign.title}. ${campaign.prompt.slice(0, 300)}. ${campaign.imageStyle ?? "Clean modern marketing photograph"}`;
 
-      const brandedPrompt = withBrandColors(
-        prompt,
-        await getTenantBrandColors(tenantId),
+      const [brandColors, aiConfig] = await Promise.all([
+        getTenantBrandColors(tenantId),
+        resolveAiConfig(tenantId),
+      ]);
+      const imageBuffer = await generateCampaignImage(
+        withBrandColors(prompt, brandColors),
+        aiConfig,
+        { seed: Math.floor(Math.random() * 1_000_000), timeoutMs: 15_000 },
       );
-      const imageBuffer = await generateCampaignImage(brandedPrompt, {
-        seed: Math.floor(Math.random() * 1_000_000),
-        timeoutMs: 15_000,
-      });
       if (!imageBuffer) {
         throw new AppError(
           502,
