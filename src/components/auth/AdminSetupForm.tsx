@@ -6,10 +6,12 @@ import { Loader2, Mail } from "lucide-react";
 import ErrorMessage from "@/components/ui/ErrorMessage";
 import AuthLayout from "@/components/auth/AuthLayout";
 import { requestAdminSetup } from "@/utils/campaignService";
+import Field from "@/components/ui/Field";
+import Notice from "@/components/ui/Notice";
 import {
+  buttonLg,
   buttonPrimary,
-  inputClass,
-  labelClass,
+  inputSingleClass,
   linkClass,
 } from "@/utils/styles";
 
@@ -18,9 +20,9 @@ export default function AdminSetupForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
-  const [mockVerificationUrl, setMockVerificationUrl] = useState<
-    string | null
-  >(null);
+  const [mockVerificationUrl, setMockVerificationUrl] = useState<string | null>(
+    null,
+  );
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -50,24 +52,21 @@ export default function AdminSetupForm() {
       }
     >
       {sent ? (
-        <div
-          role="status"
-          className="space-y-2 rounded-lg bg-blue-50 p-4 text-sm text-blue-800"
-        >
-          <p>Om adressen är admin-adressen har en verifieringslänk skickats.</p>
+        <Notice tone="info">
+          <p>Verifieringslänk skickad om adressen är registrerad som admin.</p>
           {mockVerificationUrl && (
-            <a href={mockVerificationUrl} className="font-medium underline">
+            <a
+              href={mockVerificationUrl}
+              className="mt-1 inline-block font-semibold underline"
+            >
               Öppna verifieringslänk (dev)
             </a>
           )}
-        </div>
+        </Notice>
       ) : (
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit} className="space-y-4">
           <ErrorMessage message={error} />
-          <div>
-            <label htmlFor="admin-email" className={labelClass}>
-              E-post
-            </label>
+          <Field label="E-post" htmlFor="admin-email">
             <input
               id="admin-email"
               type="email"
@@ -77,18 +76,18 @@ export default function AdminSetupForm() {
               disabled={loading}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className={inputClass}
+              className={inputSingleClass}
             />
-          </div>
+          </Field>
           <button
             type="submit"
             disabled={loading}
-            className={`${buttonPrimary} w-full`}
+            className={`${buttonPrimary} ${buttonLg} w-full`}
           >
             {loading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
             ) : (
-              <Mail className="h-4 w-4" />
+              <Mail className="h-4 w-4" aria-hidden />
             )}
             Skicka verifieringslänk
           </button>

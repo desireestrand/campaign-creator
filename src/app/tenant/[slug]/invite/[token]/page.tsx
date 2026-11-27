@@ -1,13 +1,16 @@
 import { LinkIcon } from "lucide-react";
+import type { Metadata } from "next";
 import AcceptInviteForm from "@/components/auth/AcceptInviteForm";
 import StatusCard from "@/components/ui/StatusCard";
 import { rootUrl } from "@/lib/domain";
 import { getOpenInvite } from "@/database/invites";
-import { buttonPrimary } from "@/utils/styles";
+import { buttonLg, buttonPrimary } from "@/utils/styles";
 
 type PageProps = {
   params: Promise<{ slug: string; token: string }>;
 };
+
+export const metadata: Metadata = { title: "Inbjudan" };
 
 export default async function AcceptInvitePage({ params }: PageProps) {
   const { slug, token } = await params;
@@ -20,7 +23,10 @@ export default async function AcceptInvitePage({ params }: PageProps) {
         icon={LinkIcon}
         title="Länken har gått ut"
         action={
-          <a href={rootUrl("/auth/login")} className={buttonPrimary}>
+          <a
+            href={rootUrl("/auth/login")}
+            className={`${buttonPrimary} ${buttonLg}`}
+          >
             Gå till inloggning
           </a>
         }

@@ -1,25 +1,27 @@
-import Link from "next/link";
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import { redirect } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
-import Header from "@/components/layout/Header";
-import Footer from "@/components/layout/Footer";
+import WorkspaceShell from "@/components/layout/WorkspaceShell";
 import PageHeader from "@/components/layout/PageHeader";
-import PageWrapper from "@/components/layout/PageWrapper";
 import CampaignForm from "@/components/campaigns/CampaignForm";
-import { canDeleteOwnAccount } from "@/database/users";
 import { getTenantProfile } from "@/database/tenants";
-import { CAMPAIGNS_PATH, WORKSPACE_NAV_ITEMS } from "@/lib/navigation";
 import { rootUrl, workspaceLoginUrl } from "@/lib/domain";
-import {
-  canAccessWorkspace,
-  getCurrentUser,
-  isSuperAdmin,
-} from "@/middleware/auth";
-import { buttonSecondary } from "@/utils/styles";
+import { canAccessWorkspace, getCurrentUser } from "@/middleware/auth";
 
-export const metadata = { title: "Ny kampanj · Flöda" };
+export const metadata: Metadata = { title: "Ny kampanj" };
 
-export default async function NewCampaignPage({
+export default function NewCampaignPage(
+  props: Parameters<typeof NewCampaignPageContent>[0],
+) {
+  return (
+    <Suspense fallback={<LoadingSpinner />}>
+      <NewCampaignPageContent {...props} />
+    </Suspense>
+  );
+}
+
+async function NewCampaignPageContent({
   params,
 }: {
   params: Promise<{ slug: string }>;
@@ -33,32 +35,19 @@ export default async function NewCampaignPage({
   if (!tenant) redirect(rootUrl("/workspaces"));
 
   return (
-    <div className="flex min-h-screen flex-col bg-gray-50">
-      <Header
-        title={tenant.name}
-        subtitle="Arbetsyta"
-        homeHref={CAMPAIGNS_PATH}
-        navItems={WORKSPACE_NAV_ITEMS}
-        email={user.email}
-        canSwitchWorkspace={user.memberships.length > 1}
-        canDeleteAccount={await canDeleteOwnAccount(user)}
-        adminHref={isSuperAdmin(user) ? rootUrl("/admin") : undefined}
-      />
-
-      <PageWrapper className="max-w-4xl">
-        <PageHeader
-          title="Kampanjer"
-          action={
-            <Link href={CAMPAIGNS_PATH} className={buttonSecondary}>
-              <ArrowLeft className="h-4 w-4" />
-              Alla kampanjer
-            </Link>
-          }
-        />
-        <CampaignForm />
-      </PageWrapper>
-
-      <Footer />
-    </div>
+    <WorkspaceShell
+      user={user}
+      workspace={{
+        tenantId: tenant.id,
+        slug: tenant.slug,
+        name: tenant.name,
+        avatarUrl: tenant.avatarUrl,
+        brandColors: tenant.brandColors,
+      }}
+      slugNotice={false}
+    >
+      <PageHeader title="Ny kampanj" />
+      <CampaignForm />
+    </WorkspaceShell>
   );
 }

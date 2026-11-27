@@ -1,20 +1,29 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import { redirect } from "next/navigation";
-import Header from "@/components/layout/Header";
-import Footer from "@/components/layout/Footer";
-import PageWrapper from "@/components/layout/PageWrapper";
-import SlugStatusNotice from "@/components/workspace/SlugStatusNotice";
+import WorkspaceShell from "@/components/layout/WorkspaceShell";
+import PageHeader from "@/components/layout/PageHeader";
 import WorkspaceProfileForm from "@/components/workspace/WorkspaceProfileForm";
-import { canDeleteOwnAccount } from "@/database/users";
 import { getTenantProfile } from "@/database/tenants";
 import { CAMPAIGNS_PATH } from "@/lib/navigation";
 import { rootUrl, workspaceLoginUrl } from "@/lib/domain";
 import { toProfileFormValues } from "@/lib/profileFormValues";
 import { getCurrentUser } from "@/middleware/auth";
-import { mutedText, pageTitle } from "@/utils/styles";
 
-export const metadata = { title: "Kom igång · Flöda" };
+export const metadata: Metadata = { title: "Kom igång" };
 
-export default async function OnboardingPage({
+export default function OnboardingPage(
+  props: Parameters<typeof OnboardingPageContent>[0],
+) {
+  return (
+    <Suspense fallback={<LoadingSpinner />}>
+      <OnboardingPageContent {...props} />
+    </Suspense>
+  );
+}
+
+async function OnboardingPageContent({
   params,
 }: {
   params: Promise<{ slug: string }>;
@@ -33,40 +42,24 @@ export default async function OnboardingPage({
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-gray-50">
-      <Header
-        title={tenant.name}
-        subtitle="Kom igång"
-        homeHref={CAMPAIGNS_PATH}
-        email={user.email}
-        canSwitchWorkspace={user.memberships.length > 1}
-        canDeleteAccount={await canDeleteOwnAccount(user)}
+    <WorkspaceShell
+      user={user}
+      workspace={{
+        tenantId: tenant.id,
+        slug: tenant.slug,
+        name: tenant.name,
+        avatarUrl: tenant.avatarUrl,
+        brandColors: tenant.brandColors,
+      }}
+      showNav={false}
+      width="wide"
+    >
+      <PageHeader title="Kom igång" />
+      <WorkspaceProfileForm
+        name={tenant.name}
+        initialProfile={toProfileFormValues(tenant)}
+        onboarding
       />
-
-      <PageWrapper className="max-w-3xl">
-        <div className="space-y-2">
-          <h1 className={pageTitle}>Välkommen till Flöda!</h1>
-          <p className={`max-w-2xl ${mutedText}`}>
-            Börja med att berätta om ert varumärke och välj vilka kanaler ni
-            använder. Allt här används när AI:n skriver era kampanjer, så ju
-            mer ni fyller i, desto bättre blir texterna.
-          </p>
-        </div>
-
-        <SlugStatusNotice
-          slug={tenant.slug}
-          requestedSlug={tenant.requestedSlug}
-          slugStatus={tenant.slugStatus}
-        />
-
-        <WorkspaceProfileForm
-          name={tenant.name}
-          initialProfile={toProfileFormValues(tenant)}
-          onboarding
-        />
-      </PageWrapper>
-
-      <Footer />
-    </div>
+    </WorkspaceShell>
   );
 }

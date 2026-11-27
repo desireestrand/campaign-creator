@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import AuthForm from "@/components/auth/AuthForm";
 import { parseWorkspaceSlug } from "@/lib/domain";
 
-export const metadata: Metadata = { title: "Logga in · Flöda" };
+export const metadata: Metadata = { title: "Logga in" };
 
 type LoginSearchParams = Promise<{ workspace?: string | string[] }>;
 
@@ -14,7 +14,9 @@ async function LoginForm({
 }) {
   const { workspace } = await searchParams;
   const workspaceParam = Array.isArray(workspace) ? workspace[0] : workspace;
-  return <AuthForm mode="login" workspace={parseWorkspaceSlug(workspaceParam)} />;
+  return (
+    <AuthForm mode="login" workspace={parseWorkspaceSlug(workspaceParam)} />
+  );
 }
 
 export default function LoginPage({

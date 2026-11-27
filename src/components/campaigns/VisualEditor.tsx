@@ -1,42 +1,53 @@
 "use client";
 
 import {
-  Fragment,
   useEffect,
   useRef,
   useState,
   type ChangeEvent,
+  type FormEvent,
   type ReactNode,
 } from "react";
 import type { Platform } from "@prisma/client";
 import type { getCampaignForEditor } from "@/database/campaigns";
 import {
-  Check,
-  Copy,
-  Save,
-  ArrowLeft,
   AlertTriangle,
+  ArrowLeft,
+  ChevronDown,
+  ChevronUp,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Download,
-  Loader2,
-  RotateCcw,
-  RefreshCw,
-  Upload,
+  ImageIcon,
   LayoutGrid,
-  Eye,
-  Wand2,
+  Loader2,
   PackageOpen,
+  PenLine,
+  RefreshCw,
+  RotateCcw,
+  Type,
+  Upload,
+  Wand2,
+  type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import Header from "@/components/layout/Header";
 import PostPreview from "@/components/campaigns/PostPreview";
-import type { BrandProfileLike } from "@/lib/brandProfile";
 import ErrorMessage from "@/components/ui/ErrorMessage";
 import StatusCard from "@/components/ui/StatusCard";
+import Field, { CharCount } from "@/components/ui/Field";
+import SegmentedControl from "@/components/ui/SegmentedControl";
+import SaveButton from "@/components/ui/SaveButton";
+import CopyButton from "@/components/ui/CopyButton";
 import EmailHtmlActions from "@/components/campaigns/EmailHtmlActions";
+import PageWrapper from "@/components/layout/PageWrapper";
+import PageHeader from "@/components/layout/PageHeader";
+import PlatformIcon from "@/components/campaigns/PlatformIcon";
+import { ImageOptions, TextOptions } from "@/components/campaigns/PostOptions";
 import {
   regenerateCampaignImage,
   rewritePostText,
-  updatePost,
+  savePost,
   uploadCampaignImage,
 } from "@/utils/campaignService";
 import {
@@ -47,18 +58,20 @@ import {
   smsBodyLimit,
 } from "@/lib/campaignOptions";
 import {
-  badgeWarn,
   buttonGhost,
+  buttonLg,
   buttonPrimary,
   buttonSecondary,
   buttonSm,
   cardClass,
-  cardPad,
+  cardHeaderTitle,
+  cardIcon,
   containerClass,
+  iconButton,
   inputClass,
-  labelClass,
-  pageClass,
-  sectionTitle,
+  inputSingleClass,
+  mutedText,
+  subtleText,
 } from "@/utils/styles";
 import { CAMPAIGNS_PATH } from "@/lib/navigation";
 
@@ -73,6 +86,20 @@ type EditableField =
   | "hashtags"
   | "cta"
   | "link";
+type VariantKey = "A" | "B";
+type ImageSlot = "A" | "B";
+type VersionText = Pick<
+  Post,
+  "headline" | "preheader" | "bodyText" | "hashtags" | "cta"
+>;
+type Versions = { A: VersionText; B?: VersionText };
+
+interface PostState {
+  post: Post;
+  versions: Versions;
+  textVariant: VariantKey;
+  imageVariant: ImageSlot;
+}
 type RewriteMode = "shorter" | "salesy" | "hook" | "custom";
 type SaveState = "idle" | "saving" | "saved" | "error";
 type CharLimits = {
@@ -95,324 +122,177 @@ const ORDERED_PLATFORMS = PLATFORMS as Platform[];
 const fieldsFor = (platform: Platform) =>
   (POST_FIELDS[platform] ?? []) as EditableField[];
 
-const fieldLabelClass = "text-sm font-medium";
-const imageActionClass =
-  "min-w-0 flex-1 whitespace-nowrap px-3 max-sm:flex-col max-sm:gap-1 max-sm:py-2.5 max-sm:text-xs";
+const editorInput = "!border-gray-300 !text-sm";
 
-const editorGrid = "grid grid-cols-1 items-start gap-6 lg:grid-cols-2 lg:gap-8";
-const editorCard = `${cardClass} ${cardPad} space-y-6`;
+const supportsImage = (platform: Platform) => platform !== "SMS";
 
-const labelRow = "mb-2 flex h-5 items-center justify-between gap-2 text-xs";
-
-function isDirty(a: Post, b: Post | undefined) {
-  return !b || EDITABLE.some((f) => (a[f] ?? "") !== (b[f] ?? ""));
+function ChannelStatus({ dirty, warn }: { dirty: boolean; warn: boolean }) {
+  if (warn) {
+    return (
+      <span title="Överskrider teckengränsen" className="shrink-0">
+        <AlertTriangle className="h-3.5 w-3.5 text-red-600" aria-hidden />
+        <span className="sr-only">Överskrider teckengränsen</span>
+      </span>
+    );
+  }
+  if (dirty) {
+    return (
+      <span title="Osparade ändringar" className="shrink-0">
+        <span className="block h-2 w-2 rounded-full bg-amber-500" aria-hidden />
+        <span className="sr-only">Osparade ändringar</span>
+      </span>
+    );
+  }
+  return null;
 }
 
-interface FieldProps {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  platformLabel: string;
-  limit?: number;
-  rows?: number;
-  placeholder?: string;
-  className?: string;
-}
-
-function Field({
-  id,
-  label,
-  value,
-  onChange,
-  platformLabel,
-  limit,
-  rows,
-  placeholder,
-  className = "",
-}: FieldProps) {
-  const len = value.length;
-  const over = limit === undefined ? 0 : len - limit;
-  const inputProps = {
-    id,
-    value,
-    placeholder,
-    onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-      onChange(e.target.value),
-    "aria-invalid": limit === undefined ? undefined : over > 0,
+function extractVersion(post: VersionText): VersionText {
+  return {
+    headline: post.headline ?? null,
+    preheader: post.preheader ?? null,
+    bodyText: post.bodyText,
+    hashtags: post.hashtags ?? null,
+    cta: post.cta ?? null,
   };
-
-  return (
-    <div>
-      <div className={labelRow}>
-        <label htmlFor={id} className={fieldLabelClass}>
-          {label}
-        </label>
-        {limit !== undefined && (
-          <span
-            title={
-              over > 0
-                ? `${over} tecken över gränsen för ${platformLabel}`
-                : undefined
-            }
-            className={`tabular-nums ${
-              over > 0 ? "font-semibold text-red-600" : "text-gray-400"
-            }`}
-          >
-            {len}/{limit}
-            {over > 0 && <span className="sr-only"> – för långt</span>}
-          </span>
-        )}
-      </div>
-      {rows ? (
-        <textarea
-          {...inputProps}
-          rows={rows}
-          className={`${inputClass} resize-y leading-relaxed ${className}`}
-        />
-      ) : (
-        <input
-          {...inputProps}
-          type="text"
-          className={`${inputClass} ${className}`}
-        />
-      )}
-    </div>
-  );
 }
 
-function PostFields({
-  post,
-  onChange,
-}: {
-  post: Post;
-  onChange: (field: EditableField, value: string) => void;
-}) {
+function initialState(post: Post): PostState {
+  const stored = (v: VariantKey) => {
+    const row = post.versions.find((x) => x.variant === v);
+    return row && extractVersion(row);
+  };
+  return {
+    post,
+    versions: { A: stored("A") ?? extractVersion(post), B: stored("B") },
+    textVariant: post.textVariant,
+    imageVariant: post.imageVariant,
+  };
+}
+
+function fingerprint({ post, versions, textVariant, imageVariant }: PostState) {
+  return JSON.stringify([post.link ?? "", textVariant, imageVariant, versions]);
+}
+
+function hasCharWarning(post: Post): boolean {
   const limits: CharLimits = CHAR_LIMITS[post.platform];
-  const field = (name: EditableField) => ({
-    id: `${post.id}-${name}`,
-    value: post[name] ?? "",
-    onChange: (value: string) => onChange(name, value),
-    platformLabel: PLATFORM_LABELS[post.platform],
-  });
-
-  const fields = fieldsFor(post.platform);
-  const has = (name: EditableField) => fields.includes(name);
-  const isEmail = post.platform === "EMAIL";
-
-  const isSms = post.platform === "SMS";
-  const bodyLimit = isSms ? smsBodyLimit(post.link) : limits.body;
-
-  const cta = has("cta") && (
-    <Field
-      {...field("cta")}
-      label={isEmail ? "Knapptext (CTA)" : "Uppmaning (CTA)"}
-      limit={limits.cta}
-    />
-  );
-  const hashtags = has("hashtags") && (
-    <Field
-      {...field("hashtags")}
-      label="Hashtaggar"
-      className="text-pink-600"
-    />
-  );
-
-  return (
-    <div className="space-y-5">
-      {has("headline") && (
-        <Field
-          {...field("headline")}
-          label={isEmail ? "Ämnesrad" : "Rubrik / hook"}
-          limit={limits.headline}
-        />
-      )}
-      {has("preheader") && (
-        <Field
-          {...field("preheader")}
-          label="Förhandstext"
-          limit={limits.preheader}
-        />
-      )}
-      <Field
-        {...field("bodyText")}
-        label="Brödtext"
-        limit={bodyLimit}
-        rows={6}
-      />
-      {has("link") && (
-        <Field
-          {...field("link")}
-          label="Länk"
-          placeholder="t.ex. acme.se/kampanj"
-        />
-      )}
-      {cta && hashtags ? (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-          {cta}
-          {hashtags}
-        </div>
-      ) : (
-        cta || hashtags
-      )}
-    </div>
-  );
+  const bodyLimit =
+    post.platform === "SMS" ? smsBodyLimit(post.link) : limits.body;
+  if (limits.headline && (post.headline?.length ?? 0) > limits.headline)
+    return true;
+  if (limits.preheader && (post.preheader?.length ?? 0) > limits.preheader)
+    return true;
+  if (bodyLimit && (post.bodyText?.length ?? 0) > bodyLimit) return true;
+  if (limits.cta && (post.cta?.length ?? 0) > limits.cta) return true;
+  return false;
 }
 
-function TabDivider() {
-  return <span aria-hidden className="mx-1 my-1.5 w-px bg-gray-300" />;
-}
-
-function RevertButton({
-  onClick,
-  children,
-}: {
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`${buttonGhost} ${buttonSm}`}
-    >
-      <RotateCcw className="h-3.5 w-3.5" />
-      {children}
-    </button>
-  );
-}
-
-interface CardHeaderProps {
-  title: string;
-  dirty: boolean;
-  action: ReactNode;
-  tools: ReactNode;
-  revertLabel: string;
-  onRevert: () => void;
-}
-
-function CardHeader({
-  title,
-  dirty,
-  action,
-  tools,
-  revertLabel,
-  onRevert,
-}: CardHeaderProps) {
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="flex min-w-0 items-center gap-2 text-base font-semibold">
-          <span className="truncate">{title}</span>
-          {dirty && <span className={`${badgeWarn} shrink-0`}>Osparad</span>}
-        </h2>
-        <div className="shrink-0">{action}</div>
-      </div>
-      <div className="flex items-center gap-2 border-t border-gray-100 pt-3">
-        {tools}
-        {dirty && (
-          <div className="ml-auto">
-            <RevertButton onClick={onRevert}>{revertLabel}</RevertButton>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-const REWRITE_OPTIONS: { mode: RewriteMode; label: string }[] = [
-  { mode: "shorter", label: "Gör kortare" },
+const QUICK_REWRITES: { mode: RewriteMode; label: string }[] = [
+  { mode: "shorter", label: "Kortare" },
   { mode: "salesy", label: "Mer säljande" },
   { mode: "hook", label: "Byt hook" },
 ];
 
-function RewriteMenu({
+function OptionSection({
+  title,
+  icon: Icon,
+  children,
+}: {
+  title: string;
+  icon: LucideIcon;
+  children: ReactNode;
+}) {
+  return (
+    <section className="space-y-3">
+      <h3 className="flex items-center gap-2.5">
+        <span className={cardIcon}>
+          <Icon className="h-3.5 w-3.5" aria-hidden />
+        </span>
+        <span className={cardHeaderTitle}>{title}</span>
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+function AiRewriteBar({
   busy,
   onRewrite,
+  extraActions,
 }: {
   busy: boolean;
   onRewrite: (mode: RewriteMode, instruction?: string) => void;
+  extraActions?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [instruction, setInstruction] = useState("");
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("pointerdown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
 
   function run(mode: RewriteMode, text?: string) {
-    setOpen(false);
     onRewrite(mode, text);
+    setInstruction("");
+    setOpen(false);
+  }
+
+  function submitCustom(e: FormEvent) {
+    e.preventDefault();
+    if (!instruction.trim() || busy) return;
+    run("custom", instruction.trim());
   }
 
   return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        disabled={busy}
-        aria-expanded={open}
-        aria-haspopup="menu"
-        className={`${buttonSecondary} ${buttonSm}`}
-      >
-        {busy ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-        ) : (
-          <Wand2 className="h-3.5 w-3.5" />
-        )}
-        {busy ? "Skriver om…" : "Skriv om"}
-      </button>
-      {open && (
-        <div
-          role="menu"
-          className="absolute left-0 z-20 mt-1 w-64 rounded-lg border border-gray-200 bg-white p-1 shadow-lg"
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-1.5">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          className={`${buttonSecondary} ${buttonSm} ${
+            open ? "border-pink-200! bg-pink-50! text-pink-700!" : ""
+          }`}
         >
-          {REWRITE_OPTIONS.map(({ mode, label }) => (
-            <button
-              key={mode}
-              type="button"
-              role="menuitem"
-              onClick={() => run(mode)}
-              className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-gray-100"
-            >
-              {label}
-            </button>
-          ))}
-          <form
-            className="mt-1 flex gap-1 border-t border-gray-100 p-1 pt-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!instruction.trim()) return;
-              run("custom", instruction.trim());
-              setInstruction("");
-            }}
-          >
+          {busy ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+          ) : (
+            <Wand2 className="h-3.5 w-3.5" aria-hidden />
+          )}
+          {busy ? "Skriver om…" : "Beskriv omskrivning"}
+        </button>
+        {extraActions}
+      </div>
+
+      {open && (
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-1.5">
+            {QUICK_REWRITES.map(({ mode, label }) => (
+              <button
+                key={mode}
+                type="button"
+                disabled={busy}
+                onClick={() => run(mode)}
+                className={`${buttonSecondary} ${buttonSm}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <form className="flex gap-2" onSubmit={submitCustom}>
             <input
               type="text"
+              autoFocus
               maxLength={300}
-              placeholder="Egen instruktion…"
-              aria-label="Egen instruktion"
+              placeholder="t.ex. Mer personlig ton…"
+              aria-label="Beskriv hur texten ska skrivas om"
               value={instruction}
               onChange={(e) => setInstruction(e.target.value)}
-              className={`${inputClass} py-1.5 text-sm`}
+              className={inputSingleClass}
             />
             <button
               type="submit"
-              disabled={!instruction.trim()}
-              className={`${buttonPrimary} ${buttonSm}`}
+              disabled={!instruction.trim() || busy}
+              className={buttonSecondary}
             >
-              Kör
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+              Skriv om
             </button>
           </form>
         </div>
@@ -421,12 +301,135 @@ function RewriteMenu({
   );
 }
 
-function tabClass(active: boolean) {
-  return `relative whitespace-nowrap rounded-md px-3.5 py-2 text-sm font-medium transition ${
-    active
-      ? "bg-white text-pink-700 ring-1 ring-pink-200"
-      : "text-gray-600 hover:bg-white/70 hover:text-black active:bg-white"
-  }`;
+interface PostFieldProps {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  limit?: number;
+  rows?: number;
+  placeholder?: string;
+  className?: string;
+  disabled?: boolean;
+}
+
+function PostField({
+  id,
+  label,
+  value,
+  onChange,
+  limit,
+  rows,
+  placeholder,
+  className = "",
+  disabled,
+}: PostFieldProps) {
+  const inputProps = {
+    id,
+    value,
+    placeholder,
+    disabled,
+    onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      onChange(e.target.value),
+    "aria-invalid": limit === undefined ? undefined : value.length > limit,
+  };
+
+  return (
+    <Field
+      label={label}
+      htmlFor={id}
+      aside={
+        limit === undefined ? undefined : (
+          <CharCount value={value.length} max={limit} />
+        )
+      }
+    >
+      {rows ? (
+        <textarea
+          {...inputProps}
+          rows={rows}
+          className={`${inputClass} ${editorInput} resize-y leading-relaxed ${className}`}
+        />
+      ) : (
+        <input
+          {...inputProps}
+          type="text"
+          className={`${inputSingleClass} ${editorInput} ${className}`}
+        />
+      )}
+    </Field>
+  );
+}
+
+function PostFields({
+  post,
+  onChange,
+  disabled = false,
+}: {
+  post: Post;
+  onChange: (field: EditableField, value: string) => void;
+  disabled?: boolean;
+}) {
+  const limits: CharLimits = CHAR_LIMITS[post.platform];
+  const field = (name: EditableField) => ({
+    id: `${post.id}-${name}`,
+    value: post[name] ?? "",
+    onChange: (value: string) => onChange(name, value),
+    disabled,
+  });
+
+  const fields = fieldsFor(post.platform);
+  const has = (name: EditableField) => fields.includes(name);
+  const isEmail = post.platform === "EMAIL";
+  const isSms = post.platform === "SMS";
+  const bodyLimit = isSms ? smsBodyLimit(post.link) : limits.body;
+
+  return (
+    <div className="space-y-4">
+      {has("headline") && (
+        <PostField
+          {...field("headline")}
+          label={isEmail ? "Ämnesrad" : "Rubrik"}
+          limit={limits.headline}
+        />
+      )}
+      {has("preheader") && (
+        <PostField
+          {...field("preheader")}
+          label="Förhandstext"
+          limit={limits.preheader}
+        />
+      )}
+      <PostField
+        {...field("bodyText")}
+        label="Brödtext"
+        limit={bodyLimit}
+        rows={5}
+      />
+      {has("link") && (
+        <PostField
+          {...field("link")}
+          label="Länk"
+          placeholder="acme.se/kampanj"
+          className="font-mono"
+        />
+      )}
+      {has("cta") && (
+        <PostField
+          {...field("cta")}
+          label={isEmail ? "Knapptext" : "CTA"}
+          limit={limits.cta}
+        />
+      )}
+      {has("hashtags") && (
+        <PostField
+          {...field("hashtags")}
+          label="Hashtaggar"
+          className="text-pink-700"
+        />
+      )}
+    </div>
+  );
 }
 
 export default function VisualEditor({
@@ -434,27 +437,157 @@ export default function VisualEditor({
 }: {
   campaign: EditorCampaign;
 }) {
-  const [posts, setPosts] = useState<Post[]>(campaign.posts);
-  const [saved, setSaved] = useState<Record<string, Post>>(() =>
-    Object.fromEntries(campaign.posts.map((p) => [p.id, p])),
+  const initial = campaign.posts.map(initialState);
+  const byId = <T,>(pick: (s: PostState) => T) =>
+    Object.fromEntries(initial.map((s) => [s.post.id, pick(s)]));
+
+  const [posts, setPosts] = useState<Post[]>(() => initial.map((s) => s.post));
+  const [saved, setSaved] = useState<Record<string, PostState>>(() =>
+    byId((s) => s),
   );
-  const [activePlatform, setActivePlatform] = useState<Platform | "ALL">(
-    "ALL",
+  const [textVariants, setTextVariants] = useState<Record<string, Versions>>(
+    () => byId((s) => s.versions),
+  );
+  const [activeTextVariant, setActiveTextVariant] = useState<
+    Record<string, VariantKey>
+  >(() => byId((s) => s.textVariant));
+
+  const [imageA, setImageA] = useState<string | null>(campaign.imageUrl);
+  const [imageB, setImageB] = useState<string | null>(campaign.imageUrlB);
+  const [selectedImageSlot, setSelectedImageSlot] = useState<
+    Record<string, ImageSlot>
+  >(() => byId((s) => s.imageVariant));
+
+  const [viewMode, setViewMode] = useState<"focus" | "overview">("focus");
+  const [expandedCards, setExpandedCards] = useState<Record<string, boolean>>(
+    {},
+  );
+  const [activePlatform, setActivePlatform] = useState<Platform>(
+    () =>
+      ORDERED_PLATFORMS.find((pl) =>
+        campaign.posts.some((p) => p.platform === pl),
+      ) ?? "INSTAGRAM",
   );
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [saveError, setSaveError] = useState("");
-  const [copyState, setCopyState] = useState<"idle" | "copied" | "error">(
-    "idle",
-  );
-  const [imageUrl, setImageUrl] = useState<string | null>(campaign.imageUrl);
+
   const [imagePrompt, setImagePrompt] = useState("");
+  const [promptOpen, setPromptOpen] = useState(false);
   const [updatingImage, setUpdatingImage] = useState(false);
+  const [generatingImage, setGeneratingImage] = useState<ImageSlot | null>(
+    null,
+  );
+  const [generatingText, setGeneratingText] = useState<
+    Record<string, VariantKey | null>
+  >({});
   const [imageError, setImageError] = useState("");
   const [rewriting, setRewriting] = useState<Record<string, boolean>>({});
   const [rewriteErrors, setRewriteErrors] = useState<Record<string, string>>(
     {},
   );
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  function textOptionsFor(post: Post): Versions {
+    const active = activeTextVariant[post.id] ?? "A";
+    const stored = textVariants[post.id] ?? { A: extractVersion(post) };
+    return { ...stored, [active]: extractVersion(post) } as Versions;
+  }
+
+  function stateOf(post: Post): PostState {
+    return {
+      post,
+      versions: textOptionsFor(post),
+      textVariant: activeTextVariant[post.id] ?? "A",
+      imageVariant: selectedImageSlot[post.id] ?? "A",
+    };
+  }
+
+  function isDirty(post: Post) {
+    const last = saved[post.id];
+    return !last || fingerprint(stateOf(post)) !== fingerprint(last);
+  }
+
+  const platformPosts = ORDERED_PLATFORMS.flatMap((platform) => {
+    const post = posts.find((p) => p.platform === platform);
+    return post
+      ? [{ platform, post, dirty: isDirty(post), warn: hasCharWarning(post) }]
+      : [];
+  });
+
+  const currentPost =
+    posts.find((p) => p.platform === activePlatform) || posts[0];
+  const dirtyPosts = posts.filter(isDirty);
+  const hasUnsaved = dirtyPosts.length > 0;
+  const currentDirty = currentPost ? isDirty(currentPost) : false;
+  const currentHasImage = currentPost
+    ? supportsImage(currentPost.platform)
+    : false;
+
+  function imageForPost(postId: string): string | null {
+    const slot = selectedImageSlot[postId] ?? "A";
+    return slot === "B" ? (imageB ?? imageA) : imageA;
+  }
+
+  function selectImage(postId: string, slot: ImageSlot) {
+    if (saveState !== "saving") setSaveState("idle");
+    setSelectedImageSlot((prev) => ({ ...prev, [postId]: slot }));
+  }
+
+  const activeImageUrl = currentPost ? imageForPost(currentPost.id) : imageA;
+  const currentImageSlot: ImageSlot = currentPost
+    ? (selectedImageSlot[currentPost.id] ?? "A")
+    : "A";
+
+  function applyText(
+    postId: string,
+    text: Partial<VersionText & { link: string | null }>,
+  ) {
+    if (saveState !== "saving") setSaveState("idle");
+    setPosts((prev) =>
+      prev.map((p) => (p.id === postId ? { ...p, ...text } : p)),
+    );
+  }
+
+  function selectTextVariant(post: Post, variant: VariantKey) {
+    const current = activeTextVariant[post.id] ?? "A";
+    const versions = textOptionsFor(post);
+    const target = versions[variant];
+    if (current === variant || !target) return;
+
+    setTextVariants((prev) => ({ ...prev, [post.id]: versions }));
+    setActiveTextVariant((prev) => ({ ...prev, [post.id]: variant }));
+    applyText(post.id, target);
+  }
+
+  async function handleGenerateText(post: Post, key: VariantKey) {
+    const versions = textOptionsFor(post);
+    const base = versions[key] ?? versions.A;
+    setGeneratingText((g) => ({ ...g, [post.id]: key }));
+    setRewriting((r) => ({ ...r, [post.id]: true }));
+    setRewriteErrors((e) => ({ ...e, [post.id]: "" }));
+    try {
+      const { fields } = await rewritePostText(post.id, {
+        mode: "hook",
+        current: { ...base, link: post.link },
+      });
+      const next: VersionText = { ...base, ...fields };
+      setTextVariants((prev) => ({
+        ...prev,
+        [post.id]: { ...versions, [key]: next },
+      }));
+      setActiveTextVariant((prev) => ({ ...prev, [post.id]: key }));
+      applyText(post.id, next);
+    } catch (err) {
+      setRewriteErrors((e) => ({
+        ...e,
+        [post.id]:
+          err instanceof Error ? err.message : `Kunde inte skapa Text ${key}`,
+      }));
+    } finally {
+      setGeneratingText((g) => ({ ...g, [post.id]: null }));
+      setRewriting((r) => ({ ...r, [post.id]: false }));
+    }
+  }
 
   async function handleRewrite(
     post: Post,
@@ -469,10 +602,7 @@ export default function VisualEditor({
         instruction,
         current: Object.fromEntries(EDITABLE.map((f) => [f, post[f]])),
       });
-      if (saveState !== "saving") setSaveState("idle");
-      setPosts((prev) =>
-        prev.map((p) => (p.id === post.id ? { ...p, ...fields } : p)),
-      );
+      applyText(post.id, fields);
     } catch (err) {
       setRewriteErrors((e) => ({
         ...e,
@@ -484,36 +614,45 @@ export default function VisualEditor({
     }
   }
 
-  async function handleRegenerateImage() {
+  function setImage(slot: ImageSlot, url: string) {
+    if (slot === "A") setImageA(url);
+    else setImageB(url);
+  }
+
+  async function handleGenerateImage(postId: string, slot: ImageSlot) {
     setUpdatingImage(true);
+    setGeneratingImage(slot);
     setImageError("");
     try {
-      const data = await regenerateCampaignImage(campaign.id, imagePrompt);
-      if (data.imageUrl) setImageUrl(data.imageUrl);
+      const { imageUrl } = await regenerateCampaignImage(
+        campaign.id,
+        imagePrompt,
+        slot,
+      );
+      setImage(slot, imageUrl);
+      selectImage(postId, slot);
     } catch (err) {
       setImageError(
-        err instanceof Error
-          ? err.message
-          : "Vi kunde inte generera en ny bild. Försök igen.",
+        err instanceof Error ? err.message : "Kunde inte generera en ny bild.",
       );
     } finally {
+      setGeneratingImage(null);
       setUpdatingImage(false);
     }
   }
 
   async function handleFileUpload(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file || !currentPost) return;
+    const slot = currentImageSlot;
     setUpdatingImage(true);
     setImageError("");
     try {
-      const data = await uploadCampaignImage(campaign.id, file);
-      if (data.imageUrl) setImageUrl(data.imageUrl);
+      const { imageUrl } = await uploadCampaignImage(campaign.id, file, slot);
+      setImage(slot, imageUrl);
     } catch (err) {
       setImageError(
-        err instanceof Error
-          ? err.message
-          : "Vi kunde inte ladda upp bilden. Försök igen.",
+        err instanceof Error ? err.message : "Kunde inte ladda upp bilden.",
       );
     } finally {
       setUpdatingImage(false);
@@ -521,39 +660,17 @@ export default function VisualEditor({
     }
   }
 
-  const platformPosts = ORDERED_PLATFORMS.flatMap((platform) => {
-    const post = posts.find((p) => p.platform === platform);
-    return post
-      ? [{ platform, post, dirty: isDirty(post, saved[post.id]) }]
-      : [];
-  });
-
-  const currentPost =
-    posts.find((p) => p.platform === activePlatform) || posts[0];
-  const showAll = activePlatform === "ALL";
-  const dirtyPosts = posts.filter((p) => isDirty(p, saved[p.id]));
-  const hasUnsaved = dirtyPosts.length > 0;
-  const currentDirty = currentPost
-    ? isDirty(currentPost, saved[currentPost.id])
-    : false;
-
-  function selectPlatform(platform: Platform | "ALL") {
-    if (platform === activePlatform) return;
-    setActivePlatform(platform);
-    window.scrollTo({ top: 0 });
-  }
-
   function updateField(postId: string, field: EditableField, value: string) {
-    if (saveState !== "saving") setSaveState("idle");
-    setPosts((prev) =>
-      prev.map((p) => (p.id === postId ? { ...p, [field]: value } : p)),
-    );
+    applyText(postId, { [field]: value });
   }
 
   function revertPost(postId: string) {
-    const original = saved[postId];
-    if (!original) return;
-    setPosts((prev) => prev.map((p) => (p.id === postId ? original : p)));
+    const last = saved[postId];
+    if (!last) return;
+    setPosts((prev) => prev.map((p) => (p.id === postId ? last.post : p)));
+    setTextVariants((prev) => ({ ...prev, [postId]: last.versions }));
+    setActiveTextVariant((prev) => ({ ...prev, [postId]: last.textVariant }));
+    setSelectedImageSlot((prev) => ({ ...prev, [postId]: last.imageVariant }));
   }
 
   async function handleSave() {
@@ -563,21 +680,24 @@ export default function VisualEditor({
 
     const results = await Promise.all(
       dirtyPosts.map(async (post) => {
+        const state = stateOf(post);
         try {
-          await updatePost(
-            post.id,
-            Object.fromEntries(EDITABLE.map((f) => [f, post[f]])),
-          );
-          return { post, ok: true };
+          await savePost(post.id, {
+            link: post.link,
+            textVariant: state.textVariant,
+            imageVariant: state.imageVariant,
+            versions: state.versions,
+          });
+          return { state, ok: true };
         } catch {
-          return { post, ok: false };
+          return { state, ok: false };
         }
       }),
     );
 
     setSaved((prev) => {
       const next = { ...prev };
-      for (const r of results) if (r.ok) next[r.post.id] = r.post;
+      for (const r of results) if (r.ok) next[r.state.post.id] = r.state;
       return next;
     });
 
@@ -586,8 +706,8 @@ export default function VisualEditor({
       setSaveState("error");
       setSaveError(
         `Kunde inte spara ${failed
-          .map((r) => PLATFORM_LABELS[r.post.platform])
-          .join(", ")}. Försök igen.`,
+          .map((r) => PLATFORM_LABELS[r.state.post.platform])
+          .join(", ")}.`,
       );
     } else {
       setSaveState("saved");
@@ -595,25 +715,16 @@ export default function VisualEditor({
     }
   }
 
-  async function handleCopy() {
-    if (!currentPost) return;
-    const isEmail = currentPost.platform === "EMAIL";
+  function buildCopyText(post: Post) {
+    const isEmail = post.platform === "EMAIL";
     const prefix: Partial<Record<EditableField, string>> = {
       headline: isEmail ? "Ämnesrad: " : "",
       preheader: "Förhandstext: ",
     };
-    const fullText = fieldsFor(currentPost.platform)
-      .filter((f) => currentPost[f])
-      .map((f) => `${prefix[f] ?? ""}${currentPost[f]}`)
-      .join(currentPost.platform === "SMS" ? " " : "\n\n");
-
-    try {
-      await navigator.clipboard.writeText(fullText);
-      setCopyState("copied");
-    } catch {
-      setCopyState("error");
-    }
-    setTimeout(() => setCopyState("idle"), 2000);
+    return fieldsFor(post.platform)
+      .filter((f) => post[f])
+      .map((f) => `${prefix[f] ?? ""}${post[f]}`)
+      .join(post.platform === "SMS" ? " " : "\n\n");
   }
 
   useEffect(() => {
@@ -639,8 +750,11 @@ export default function VisualEditor({
       <StatusCard
         title="Kampanjen har inga inlägg"
         action={
-          <Link href={CAMPAIGNS_PATH} className={buttonPrimary}>
-            <ArrowLeft className="h-4 w-4" />
+          <Link
+            href={CAMPAIGNS_PATH}
+            className={`${buttonPrimary} ${buttonLg}`}
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
             Till kampanjer
           </Link>
         }
@@ -649,14 +763,58 @@ export default function VisualEditor({
   }
 
   const platformLabel = PLATFORM_LABELS[currentPost.platform];
-  const saveLabel = hasUnsaved ? "Spara" : "Sparat";
+  const isExpanded = (postId: string) => expandedCards[postId] ?? true;
+  const anyExpanded = platformPosts.some(({ post }) => isExpanded(post.id));
+
+  function toggleCard(postId: string) {
+    setExpandedCards((prev) => ({
+      ...prev,
+      [postId]: !(prev[postId] ?? true),
+    }));
+  }
+
+  function toggleAllCards(open: boolean) {
+    setExpandedCards(
+      Object.fromEntries(platformPosts.map(({ post }) => [post.id, open])),
+    );
+  }
+
+  function renderImageOptions(post: Post) {
+    return (
+      <OptionSection title="Bild" icon={ImageIcon}>
+        <ImageOptions
+          images={{ A: imageA, B: imageB }}
+          value={selectedImageSlot[post.id] ?? "A"}
+          busyKey={generatingImage}
+          disabled={updatingImage}
+          onSelect={(slot) => selectImage(post.id, slot)}
+          onCreate={(slot) => handleGenerateImage(post.id, slot)}
+        />
+      </OptionSection>
+    );
+  }
+
+  function renderTextOptions(post: Post) {
+    return (
+      <OptionSection title="Text" icon={Type}>
+        <TextOptions
+          options={textOptionsFor(post)}
+          value={activeTextVariant[post.id] ?? "A"}
+          busyKey={generatingText[post.id] ?? null}
+          disabled={!!rewriting[post.id]}
+          onSelect={(v) => selectTextVariant(post, v)}
+          onCreate={(v) => handleGenerateText(post, v)}
+        />
+      </OptionSection>
+    );
+  }
 
   return (
-    <div className={`${pageClass} flex flex-col`}>
+    <div className="flex min-h-screen flex-col bg-gray-50 text-xs">
       <Header
         breadcrumb={
           <nav aria-label="Brödsmulor" className="min-w-0">
-            <ol className="flex min-w-0 items-center gap-1 text-sm sm:gap-2">
+            <ol className="flex min-w-0 items-center gap-1.5 text-sm">
               <li className="shrink-0">
                 <Link
                   href={CAMPAIGNS_PATH}
@@ -670,7 +828,7 @@ export default function VisualEditor({
                       e.preventDefault();
                     }
                   }}
-                  className="-ml-2 inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-gray-600 transition hover:bg-gray-100 hover:text-black"
+                  className="-ml-2 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-gray-600 transition hover:bg-gray-100 hover:text-gray-900"
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden />
                   <span className="max-sm:sr-only">Kampanjer</span>
@@ -689,11 +847,27 @@ export default function VisualEditor({
           </nav>
         }
         rightSlot={
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-2">
+            <div className="hidden md:block">
+              <SegmentedControl
+                label="Visningsläge"
+                value={viewMode}
+                onChange={setViewMode}
+                options={[
+                  { value: "focus", label: "Redigera", icon: PenLine },
+                  {
+                    value: "overview",
+                    label: "Alla kanaler",
+                    icon: LayoutGrid,
+                  },
+                ]}
+              />
+            </div>
+
             <a
               href={`/api/campaigns/${campaign.id}/export`}
               download
-              title="Ladda ner alla texter (CSV + TXT) och bilder som ZIP"
+              title="Ladda ner exportpaket (ZIP)"
               onClick={(e) => {
                 if (
                   hasUnsaved &&
@@ -704,235 +878,312 @@ export default function VisualEditor({
                   e.preventDefault();
                 }
               }}
-              className={buttonSecondary}
+              className={`${buttonSecondary} ${buttonLg}`}
             >
-              <PackageOpen className="h-4 w-4" />
+              <PackageOpen className="h-4 w-4" aria-hidden />
               <span className="max-sm:sr-only">Exportera</span>
             </a>
-            <button
+
+            <SaveButton
               type="button"
               onClick={handleSave}
-              disabled={!hasUnsaved || saveState === "saving"}
-              title="Spara (Ctrl+S)"
-              className={`${buttonPrimary} min-w-28`}
-            >
-              {saveState === "saving" ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : saveState === "saved" || !hasUnsaved ? (
-                <Check className="h-4 w-4" />
-              ) : (
-                <Save className="h-4 w-4" />
-              )}
-              <span aria-live="polite">{saveLabel}</span>
-            </button>
+              saving={saveState === "saving"}
+              dirty={hasUnsaved}
+              label={`Spara (${dirtyPosts.length})`}
+              title={
+                hasUnsaved
+                  ? `Spara ${dirtyPosts.length} ${dirtyPosts.length === 1 ? "kanal" : "kanaler"} (Ctrl+S)`
+                  : "Alla ändringar är sparade"
+              }
+              className="min-w-24"
+            />
           </div>
         }
         below={
-          <div className="border-t border-gray-200">
-            <div
-              className={`${containerClass} flex items-center gap-3 overflow-x-auto py-3`}
-            >
-              <div
-                role="tablist"
-                aria-label="Plattform"
-                className="inline-flex shrink-0 gap-1 rounded-lg border border-gray-200 bg-gray-100 p-1"
-              >
+          <div className="flex items-center gap-1.5 overflow-x-auto border-t border-gray-100 px-3 py-2 lg:hidden">
+            {platformPosts.map(({ platform, dirty, warn }) => {
+              const active =
+                viewMode === "focus" && activePlatform === platform;
+              return (
                 <button
+                  key={platform}
                   type="button"
-                  role="tab"
-                  aria-selected={showAll}
-                  onClick={() => selectPlatform("ALL")}
-                  className={`${tabClass(showAll)} inline-flex items-center gap-1.5`}
+                  onClick={() => {
+                    setViewMode("focus");
+                    setActivePlatform(platform);
+                  }}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border py-1 pr-2.5 pl-1 text-xs font-medium transition ${
+                    active
+                      ? "border-pink-200 bg-pink-50 text-pink-700"
+                      : "border-gray-200 bg-white text-gray-600"
+                  }`}
                 >
-                  <LayoutGrid className="h-4 w-4" />
-                  Översikt
+                  <PlatformIcon platform={platform} size="sm" />
+                  {PLATFORM_LABELS[platform]}
+                  <ChannelStatus dirty={dirty} warn={warn} />
                 </button>
-                <TabDivider />
-                {platformPosts.map(({ platform, dirty }) => {
-                  const active = activePlatform === platform;
-                  return (
-                    <Fragment key={platform}>
-                      {(platform === "GOOGLE_ADS" || platform === "EMAIL") && (
-                        <TabDivider />
-                      )}
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        onClick={() => selectPlatform(platform)}
-                        className={tabClass(active)}
-                      >
-                        {PLATFORM_LABELS[platform]}
-                        {dirty && (
-                          <span
-                            className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-amber-500 align-middle"
-                            title="Osparade ändringar"
-                          />
-                        )}
-                      </button>
-                    </Fragment>
-                  );
-                })}
-              </div>
-            </div>
+              );
+            })}
           </div>
         }
       />
 
       {saveState === "error" && (
-        <div className={`${containerClass} mt-6`}>
+        <div className={`${containerClass} mt-4`}>
           <ErrorMessage message={saveError} />
         </div>
       )}
 
-      {showAll ? (
-        <div className={`${containerClass} flex-1 py-8 sm:py-12`}>
-          <ul className={editorGrid}>
-            {platformPosts.map(({ platform, post, dirty }) => (
-              <li
-                key={post.id}
-                className={`${editorCard} ${dirty ? "border-amber-300" : ""}`}
+      {viewMode === "overview" ? (
+        <PageWrapper width="default">
+          <PageHeader
+            title="Alla kanaler"
+            count={platformPosts.length}
+            action={
+              <button
+                type="button"
+                onClick={() => toggleAllCards(!anyExpanded)}
+                className={buttonSecondary}
               >
-                <CardHeader
-                  title={PLATFORM_LABELS[platform]}
-                  dirty={dirty}
-                  revertLabel="Ångra"
-                  onRevert={() => revertPost(post.id)}
-                  tools={
-                    <RewriteMenu
-                      busy={!!rewriting[post.id]}
-                      onRewrite={(mode, text) =>
-                        handleRewrite(post, mode, text)
-                      }
-                    />
-                  }
-                  action={
+                {anyExpanded ? (
+                  <>
+                    <ChevronsDownUp className="h-3.5 w-3.5" aria-hidden />
+                    Fäll ihop alla
+                  </>
+                ) : (
+                  <>
+                    <ChevronsUpDown className="h-3.5 w-3.5" aria-hidden />
+                    Fäll ut alla
+                  </>
+                )}
+              </button>
+            }
+          />
+
+          <ul className="space-y-4">
+            {platformPosts.map(({ platform, post, dirty, warn }) => {
+              const isOpen = isExpanded(post.id);
+              const bodyId = `card-${post.id}`;
+              const label = PLATFORM_LABELS[platform];
+              const thumb = supportsImage(platform)
+                ? imageForPost(post.id)
+                : null;
+
+              return (
+                <li key={post.id} className={`${cardClass} overflow-hidden`}>
+                  <div
+                    className={`flex h-14 items-center justify-between gap-4 px-6 ${
+                      isOpen ? "border-b border-gray-200" : ""
+                    }`}
+                  >
                     <button
                       type="button"
-                      onClick={() => selectPlatform(platform)}
-                      className={`${buttonSecondary} ${buttonSm}`}
+                      onClick={() => toggleCard(post.id)}
+                      aria-expanded={isOpen}
+                      aria-controls={bodyId}
+                      className="flex h-full min-w-0 flex-1 items-center gap-2.5 text-left"
                     >
-                      <Eye className="h-3.5 w-3.5" />
-                      Förhandsvisa
+                      <PlatformIcon platform={platform} />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-2">
+                          <span className={cardHeaderTitle}>{label}</span>
+                          <ChannelStatus dirty={dirty} warn={warn} />
+                        </span>
+                        {!isOpen && (
+                          <span className={`block truncate ${mutedText}`}>
+                            {post.headline ? `${post.headline} · ` : ""}
+                            {post.bodyText}
+                          </span>
+                        )}
+                      </span>
+                      {!isOpen && thumb && (
+                        // eslint-disable-next-line @next/next/no-img-element -- user-supplied URLs of unknown origin
+                        <img
+                          src={thumb}
+                          alt=""
+                          className="hidden h-9 w-9 shrink-0 rounded-md border border-gray-200 object-cover sm:block"
+                        />
+                      )}
                     </button>
-                  }
-                />
-                <ErrorMessage message={rewriteErrors[post.id]} />
-                <PostFields
-                  post={post}
-                  onChange={(field, value) =>
-                    updateField(post.id, field, value)
-                  }
-                />
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : (
-        <div className={`${containerClass} ${editorGrid} flex-1 py-8 sm:py-12`}>
-          <div className="space-y-6 sm:space-y-8">
-            <div className={editorCard}>
-              <CardHeader
-                title={`Redigera text för ${platformLabel}`}
-                dirty={currentDirty}
-                revertLabel="Ångra ändringar"
-                onRevert={() => revertPost(currentPost.id)}
-                tools={
-                  <RewriteMenu
-                    busy={!!rewriting[currentPost.id]}
-                    onRewrite={(mode, text) =>
-                      handleRewrite(currentPost, mode, text)
-                    }
-                  />
-                }
-                action={
-                  <button
-                    type="button"
-                    onClick={handleCopy}
-                    className={`${buttonSecondary} ${buttonSm}`}
-                  >
-                    {copyState === "copied" ? (
-                      <Check className="h-3.5 w-3.5 text-green-600" />
-                    ) : copyState === "error" ? (
-                      <AlertTriangle className="h-3.5 w-3.5 text-red-600" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" />
-                    )}
-                    <span aria-live="polite">
-                      {copyState === "copied"
-                        ? "Kopierat!"
-                        : copyState === "error"
-                          ? "Kopieringen misslyckades"
-                          : "Kopiera text"}
-                    </span>
-                  </button>
-                }
-              />
 
-              <ErrorMessage message={rewriteErrors[currentPost.id]} />
-              <PostFields
-                post={currentPost}
-                onChange={(field, value) =>
-                  updateField(currentPost.id, field, value)
-                }
-              />
-
-              {currentPost.platform === "EMAIL" && (
-                <EmailHtmlActions
-                  campaignTitle={campaign.title}
-                  email={{
-                    subject: currentPost.headline,
-                    preheader: currentPost.preheader,
-                    bodyText: currentPost.bodyText,
-                    cta: currentPost.cta,
-                    ctaUrl:
-                      currentPost.link ||
-                      campaign.ctaLink ||
-                      campaign.tenant.website,
-                    brandName: campaign.tenant.name,
-                    brandColors: campaign.tenant.brandColors,
-                    imageSrc: imageUrl,
-                    logoSrc: campaign.tenant.avatarUrl,
-                    website: campaign.tenant.website,
-                  }}
-                />
-              )}
-            </div>
-
-            {currentPost.platform !== "SMS" &&
-              currentPost.platform !== "GOOGLE_ADS" && (
-                <div className={`${cardClass} ${cardPad} space-y-5`}>
-                  <h2 className={sectionTitle}>Kampanjbild</h2>
-
-                  <div>
-                    <label htmlFor="imagePrompt" className={labelClass}>
-                      Egen AI-bildprompt (valfritt)
-                    </label>
-                    <input
-                      id="imagePrompt"
-                      type="text"
-                      placeholder="t.ex. Minimalistisk produktbild ovanifrån på ett varmt ekbord, mjukt solljus"
-                      value={imagePrompt}
-                      onChange={(e) => setImagePrompt(e.target.value)}
-                      className={inputClass}
-                    />
+                    <div className="flex shrink-0 items-center gap-1">
+                      {dirty && (
+                        <button
+                          type="button"
+                          onClick={() => revertPost(post.id)}
+                          title="Återställ till senast sparade version"
+                          aria-label={`Ångra ändringar i ${label}`}
+                          className={`${buttonGhost} ${buttonSm}`}
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+                          Ångra
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActivePlatform(platform);
+                          setViewMode("focus");
+                        }}
+                        title={`Redigera ${label} med förhandsvisning`}
+                        className={`${buttonSecondary} ${buttonSm}`}
+                      >
+                        <PenLine className="h-3.5 w-3.5" aria-hidden />
+                        Redigera
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleCard(post.id)}
+                        aria-expanded={isOpen}
+                        aria-controls={bodyId}
+                        aria-label={
+                          isOpen ? `Fäll ihop ${label}` : `Fäll ut ${label}`
+                        }
+                        className={`${iconButton} ml-2`}
+                      >
+                        {isOpen ? (
+                          <ChevronUp className="h-4 w-4" aria-hidden />
+                        ) : (
+                          <ChevronDown className="h-4 w-4" aria-hidden />
+                        )}
+                      </button>
+                    </div>
                   </div>
 
-                  <div className="flex gap-2 sm:gap-3">
+                  {isOpen && (
+                    <div id={bodyId} className="space-y-4 p-6">
+                      <ErrorMessage message={rewriteErrors[post.id]} />
+                      {supportsImage(platform) ? (
+                        <div className="grid gap-5 md:grid-cols-2">
+                          {renderImageOptions(post)}
+                          {renderTextOptions(post)}
+                        </div>
+                      ) : (
+                        renderTextOptions(post)
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </PageWrapper>
+      ) : (
+        <div className="grid w-full flex-1 grid-cols-1 lg:grid-cols-[220px_minmax(0,1fr)_420px]">
+          <aside className="hidden border-r border-gray-200 bg-white lg:sticky lg:top-16 lg:flex lg:h-[calc(100dvh-4rem)] lg:flex-col lg:self-start">
+            <div className="flex h-12 shrink-0 items-center border-b border-gray-200 px-4">
+              <h2 className="font-semibold text-gray-900">
+                Kanaler
+                <span className={`ml-1 font-normal ${subtleText}`}>
+                  ({platformPosts.length})
+                </span>
+              </h2>
+            </div>
+
+            <nav
+              aria-label="Kanaler"
+              className="flex-1 space-y-1 overflow-y-auto p-2.5"
+            >
+              {platformPosts.map(({ platform, dirty, warn }) => {
+                const active = activePlatform === platform;
+                return (
+                  <button
+                    key={platform}
+                    type="button"
+                    onClick={() => setActivePlatform(platform)}
+                    aria-current={active ? "page" : undefined}
+                    className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left font-medium transition ${
+                      active
+                        ? "bg-pink-50 text-pink-700"
+                        : "text-gray-700 hover:bg-gray-50 hover:text-gray-900"
+                    }`}
+                  >
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <PlatformIcon platform={platform} size="sm" />
+                      <span className="truncate">
+                        {PLATFORM_LABELS[platform]}
+                      </span>
+                    </span>
+                    <ChannelStatus dirty={dirty} warn={warn} />
+                  </button>
+                );
+              })}
+            </nav>
+          </aside>
+
+          <main className="flex flex-col items-center justify-center bg-gray-100/70 px-4 py-8 sm:px-8">
+            <PostPreview
+              post={currentPost}
+              orgName={campaign.tenant.name}
+              profile={campaign.tenant}
+              imageUrl={activeImageUrl}
+              updatingImage={updatingImage}
+            />
+          </main>
+
+          <aside className="flex flex-col border-t border-gray-200 bg-white lg:sticky lg:top-16 lg:h-[calc(100dvh-4rem)] lg:self-start lg:border-t-0 lg:border-l">
+            <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-gray-200 px-5">
+              <div className="flex min-w-0 items-center gap-2">
+                <PlatformIcon platform={currentPost.platform} />
+                <span className="truncate font-semibold text-gray-900">
+                  {platformLabel}
+                </span>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-1.5">
+                {currentDirty && (
+                  <button
+                    type="button"
+                    onClick={() => revertPost(currentPost.id)}
+                    title="Återställ till senast sparade version"
+                    className={`${buttonGhost} ${buttonSm}`}
+                  >
+                    <RotateCcw className="h-3 w-3" aria-hidden />
+                    Ångra
+                  </button>
+                )}
+                {currentPost.platform === "EMAIL" && (
+                  <EmailHtmlActions
+                    email={{
+                      subject: currentPost.headline,
+                      preheader: currentPost.preheader,
+                      bodyText: currentPost.bodyText,
+                      cta: currentPost.cta,
+                      ctaUrl:
+                        currentPost.link ||
+                        campaign.ctaLink ||
+                        campaign.tenant.website,
+                      brandName: campaign.tenant.name,
+                      brandColors: campaign.tenant.brandColors,
+                      imageSrc: activeImageUrl,
+                      logoSrc: campaign.tenant.avatarUrl,
+                      website: campaign.tenant.website,
+                    }}
+                  />
+                )}
+              </div>
+            </div>
+
+            <div className="flex-1 divide-y divide-gray-200 overflow-y-auto">
+              {currentHasImage && (
+                <section className="space-y-3 p-5" aria-label="Bild">
+                  <ErrorMessage message={imageError} />
+                  {renderImageOptions(currentPost)}
+
+                  <div className="flex flex-wrap gap-1.5">
                     <button
                       type="button"
-                      onClick={handleRegenerateImage}
-                      disabled={updatingImage}
-                      className={`${buttonPrimary} ${imageActionClass}`}
+                      onClick={() => setPromptOpen((v) => !v)}
+                      aria-expanded={promptOpen}
+                      className={`${buttonSecondary} ${buttonSm} ${
+                        promptOpen
+                          ? "border-pink-200! bg-pink-50! text-pink-700!"
+                          : ""
+                      }`}
                     >
-                      <RefreshCw
-                        className={`h-4 w-4 shrink-0 ${
-                          updatingImage ? "animate-spin" : ""
-                        }`}
-                      />
-                      {updatingImage ? "Genererar…" : "Ny AI-bild"}
+                      <Wand2 className="h-3.5 w-3.5" aria-hidden />
+                      Beskriv bild
                     </button>
-
                     <input
                       ref={fileInputRef}
                       type="file"
@@ -944,44 +1195,87 @@ export default function VisualEditor({
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
                       disabled={updatingImage}
-                      className={`${buttonSecondary} ${imageActionClass}`}
+                      title={`Ersätt Bild ${currentImageSlot} med en egen bild`}
+                      className={`${buttonSecondary} ${buttonSm}`}
                     >
-                      <Upload className="h-4 w-4 shrink-0" />
+                      <Upload className="h-3.5 w-3.5" aria-hidden />
                       Ladda upp
                     </button>
-
-                    {imageUrl && (
+                    {activeImageUrl && (
                       <a
-                        href={imageUrl}
+                        href={activeImageUrl}
                         download={`${campaign.title
                           .toLowerCase()
                           .replace(/[^a-z0-9]+/g, "-")}-kampanj.png`}
-                        className={`${buttonSecondary} ${imageActionClass}`}
+                        className={`${buttonSecondary} ${buttonSm}`}
                       >
-                        <Download className="h-4 w-4 shrink-0" />
+                        <Download className="h-3.5 w-3.5" aria-hidden />
                         Ladda ner
                       </a>
                     )}
                   </div>
 
-                  <ErrorMessage message={imageError} />
-                </div>
+                  {promptOpen && (
+                    <form
+                      className="flex gap-2"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        handleGenerateImage(currentPost.id, currentImageSlot);
+                      }}
+                    >
+                      <input
+                        type="text"
+                        autoFocus
+                        aria-label={`Beskriv en ny Bild ${currentImageSlot}`}
+                        placeholder="t.ex. Produkten på ett ljust stenbord…"
+                        value={imagePrompt}
+                        onChange={(e) => setImagePrompt(e.target.value)}
+                        className={inputSingleClass}
+                      />
+                      <button
+                        type="submit"
+                        disabled={updatingImage || !imagePrompt.trim()}
+                        className={buttonSecondary}
+                      >
+                        <RefreshCw
+                          className={`h-3.5 w-3.5 ${updatingImage ? "animate-spin" : ""}`}
+                          aria-hidden
+                        />
+                        Ersätt Bild {currentImageSlot}
+                      </button>
+                    </form>
+                  )}
+                </section>
               )}
-          </div>
 
-          <div className="flex flex-col items-center lg:sticky lg:top-36">
-            <PostPreview
-              post={currentPost}
-              orgName={campaign.tenant.name}
-              profile={{
-                ...campaign.tenant,
-                // JSON column, validated by workspaceProfileSchema on save.
-                handles: campaign.tenant.handles as BrandProfileLike["handles"],
-              }}
-              imageUrl={imageUrl}
-              updatingImage={updatingImage}
-            />
-          </div>
+              <section className="space-y-4 p-5" aria-label="Text">
+                <ErrorMessage message={rewriteErrors[currentPost.id]} />
+                <div className="space-y-3">
+                  {renderTextOptions(currentPost)}
+                  <AiRewriteBar
+                    busy={!!rewriting[currentPost.id]}
+                    onRewrite={(mode, text) =>
+                      handleRewrite(currentPost, mode, text)
+                    }
+                    extraActions={
+                      <CopyButton
+                        text={() => buildCopyText(currentPost)}
+                        label="Kopiera text"
+                      />
+                    }
+                  />
+                </div>
+
+                <PostFields
+                  post={currentPost}
+                  disabled={!!rewriting[currentPost.id]}
+                  onChange={(field, value) =>
+                    updateField(currentPost.id, field, value)
+                  }
+                />
+              </section>
+            </div>
+          </aside>
         </div>
       )}
     </div>

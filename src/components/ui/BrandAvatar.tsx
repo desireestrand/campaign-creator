@@ -1,8 +1,4 @@
-import {
-  avatarColor,
-  textOn,
-  type BrandProfileLike,
-} from "@/lib/brandProfile";
+import { avatarColor, textOn, type BrandProfileLike } from "@/lib/brandProfile";
 
 export default function BrandAvatar({
   name,

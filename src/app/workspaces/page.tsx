@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import WorkspacePicker from "@/components/workspace/WorkspacePicker";
@@ -7,12 +8,11 @@ import { getTenantBranding } from "@/database/tenants";
 import { tenantUrl } from "@/lib/domain";
 import { CAMPAIGNS_PATH } from "@/lib/navigation";
 
-export const metadata: Metadata = { title: "Välj arbetsyta · Flöda" };
+export const metadata: Metadata = { title: "Välj arbetsyta" };
 
-// Session data is read inside Suspense so the page shell can render instantly.
 export default function WorkspacesPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<LoadingSpinner />}>
       <Workspaces />
     </Suspense>
   );

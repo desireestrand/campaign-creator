@@ -71,26 +71,22 @@ export async function GET(
     const files: ZipEntry[] = [];
     const imageFor: Partial<Record<Platform, string>> = {};
 
-    const main = await loadImage(campaign.imageUrl);
-    const mainName = main
-      ? `bilder/${base}-kampanjbild.${EXT[main.contentType]}`
-      : null;
-    if (main && mainName) files.push({ name: mainName, data: main.data });
-
     const posts = (PLATFORMS as Platform[])
       .map((p) => campaign.posts.find((post) => post.platform === p))
       .filter((post): post is ExportPost => !!post);
 
-    for (const post of posts) {
-      if (post.platform === "SMS" || post.platform === "GOOGLE_ADS") continue;
-      const edited = await loadImage(post.editedImageUrl);
-      if (edited) {
-        const name = `bilder/${base}-${slug(PLATFORM_LABELS[post.platform])}.${EXT[edited.contentType]}`;
-        files.push({ name, data: edited.data });
-        imageFor[post.platform] = name;
-      } else if (mainName) {
-        imageFor[post.platform] = mainName;
-      }
+    const imagePosts = posts.filter((p) => p.platform !== "SMS");
+    for (const slot of ["A", "B"] as const) {
+      const url = slot === "A" ? campaign.imageUrl : campaign.imageUrlB;
+      const pick = (p: ExportPost) =>
+        p.imageVariant === "B" && campaign.imageUrlB ? "B" : "A";
+      const users = imagePosts.filter((p) => pick(p) === slot);
+      if (!url || !users.length) continue;
+      const image = await loadImage(url);
+      if (!image) continue;
+      const name = `bilder/${base}-bild-${slot.toLowerCase()}.${EXT[image.contentType]}`;
+      files.push({ name, data: image.data });
+      for (const post of users) imageFor[post.platform] = name;
     }
 
     const link = (post: ExportPost) =>
@@ -142,7 +138,7 @@ export async function GET(
 
     files.unshift(
       { name: `${base}-inlagg.csv`, data: csv },
-      { name: `${base}-inlagg.txt`, data: `﻿${txt}\n` },
+      { name: `${base}-inlagg.txt`, data: `${txt}\n` },
     );
 
     const email = posts.find((post) => post.platform === "EMAIL");

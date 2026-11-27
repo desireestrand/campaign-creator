@@ -22,6 +22,10 @@ export async function PATCH(req: NextRequest) {
     const settings = toAiSettingsView(await getPlatformAiSettings());
     return NextResponse.json({ settings });
   } catch (error) {
-    return handleRouteError(req, error, "Det gick inte att spara AI-inställningarna");
+    return handleRouteError(
+      req,
+      error,
+      "Det gick inte att spara AI-inställningarna",
+    );
   }
 }

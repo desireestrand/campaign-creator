@@ -24,9 +24,14 @@ export async function PATCH(req: NextRequest) {
 
     await updateTenantAiSettings(tenantId, toStoredAiSettings(input));
     const stored = await getTenantAiSettings(tenantId);
-    if (!stored) throw notFound("Arbetsytan hittades inte", "WORKSPACE_NOT_FOUND");
+    if (!stored)
+      throw notFound("Arbetsytan hittades inte", "WORKSPACE_NOT_FOUND");
     return NextResponse.json({ settings: toAiSettingsView(stored) });
   } catch (error) {
-    return handleRouteError(req, error, "Det gick inte att spara AI-inställningarna");
+    return handleRouteError(
+      req,
+      error,
+      "Det gick inte att spara AI-inställningarna",
+    );
   }
 }

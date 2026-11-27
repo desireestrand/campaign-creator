@@ -5,9 +5,9 @@ import { Megaphone } from "lucide-react";
 import CampaignCard, {
   type CampaignCardData,
 } from "@/components/campaigns/CampaignCard";
-import SectionTitle from "@/components/ui/SectionTitle";
 import SearchInput from "@/components/ui/SearchInput";
-import { cardClass, inputClass, subtleText } from "@/utils/styles";
+import Select from "@/components/ui/Select";
+import { cardClass, iconTile, mutedText } from "@/utils/styles";
 
 type SortKey = "newest" | "oldest" | "name";
 
@@ -18,9 +18,9 @@ const SORTS: { key: SortKey; label: string }[] = [
 ];
 
 const SORT_VALUES: Record<SortKey, (c: CampaignCardData) => number | string> = {
-  newest: (campaign) => new Date(campaign.createdAt).getTime(),
-  oldest: (campaign) => new Date(campaign.createdAt).getTime(),
-  name: (campaign) => campaign.title,
+  newest: (c) => new Date(c.createdAt).getTime(),
+  oldest: (c) => new Date(c.createdAt).getTime(),
+  name: (c) => c.title,
 };
 
 export default function CampaignList({
@@ -33,20 +33,18 @@ export default function CampaignList({
 
   const visibleCampaigns = useMemo(() => {
     const q = query.trim().toLocaleLowerCase("sv");
-    const matches = campaigns.filter((campaign) => {
-      const searchable = [
-        campaign.title,
-        campaign.prompt,
-      ]
-        .join(" ")
-        .toLocaleLowerCase("sv");
-
-      return !q || searchable.includes(q);
+    const matches = campaigns.filter((c) => {
+      if (!q) return true;
+      return (
+        c.title.toLocaleLowerCase("sv").includes(q) ||
+        c.prompt.toLocaleLowerCase("sv").includes(q)
+      );
     });
 
     const valueFor = SORT_VALUES[sortBy];
     const direction = sortBy === "oldest" || sortBy === "name" ? 1 : -1;
     const collator = new Intl.Collator("sv");
+
     return [...matches].sort((a, b) => {
       const left = valueFor(a);
       const right = valueFor(b);
@@ -58,55 +56,47 @@ export default function CampaignList({
     });
   }, [campaigns, query, sortBy]);
 
+  if (campaigns.length === 0) {
+    return (
+      <div
+        className={`${cardClass} flex flex-col items-center gap-3 border-dashed px-6 py-16 text-center`}
+      >
+        <div className={iconTile}>
+          <Megaphone className="h-5 w-5" aria-hidden />
+        </div>
+        <p className="text-sm font-semibold text-gray-900">Inga kampanjer än</p>
+      </div>
+    );
+  }
+
   return (
-    <section className="space-y-4" aria-labelledby="campaigns-heading">
-      <div id="campaigns-heading">
-        <SectionTitle count={visibleCampaigns.length}>
-          Dina kampanjer
-        </SectionTitle>
+    <section className="space-y-4 text-xs" aria-label="Dina kampanjer">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <SearchInput
+          value={query}
+          onChange={setQuery}
+          placeholder="Sök kampanj…"
+        />
+        <Select
+          aria-label="Sortera kampanjer"
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value as SortKey)}
+          className="self-start sm:w-44 sm:self-auto"
+        >
+          {SORTS.map((sort) => (
+            <option key={sort.key} value={sort.key}>
+              {sort.label}
+            </option>
+          ))}
+        </Select>
       </div>
 
-      {campaigns.length > 0 && (
-        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          <SearchInput
-            label="Sök på kampanj, målgrupp eller ton"
-            value={query}
-            onChange={setQuery}
-            className="sm:w-80"
-          />
-          <label className="flex items-center gap-2 text-sm text-gray-600">
-            <span>Sortera</span>
-            <select
-              aria-label="Sortera kampanjer"
-              value={sortBy}
-              onChange={(event) => setSortBy(event.target.value as SortKey)}
-              className={`${inputClass} w-auto bg-white`}
-            >
-              {SORTS.map((sort) => (
-                <option key={sort.key} value={sort.key}>
-                  {sort.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-      )}
-
-      {campaigns.length === 0 ? (
-        <div
-          className={`${cardClass} flex flex-col items-center gap-3 border-dashed px-6 py-14 text-center sm:py-16`}
-        >
-          <Megaphone className={`h-8 w-8 ${subtleText}`} />
-          <p className="font-medium">Inga kampanjer än</p>
-        </div>
-      ) : visibleCampaigns.length === 0 ? (
-        <div
-          className={`${cardClass} px-6 py-14 text-center text-sm ${subtleText}`}
-        >
-          Inga kampanjer matchar din sökning.
+      {visibleCampaigns.length === 0 ? (
+        <div className={`${cardClass} px-6 py-12 text-center ${mutedText}`}>
+          Inga kampanjer matchar sökningen.
         </div>
       ) : (
-        <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:gap-6">
+        <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:gap-5">
           {visibleCampaigns.map((campaign) => (
             <CampaignCard key={campaign.id} campaign={campaign} />
           ))}

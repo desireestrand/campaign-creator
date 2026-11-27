@@ -15,10 +15,11 @@ import ErrorMessage from "@/components/ui/ErrorMessage";
 import PasswordInput from "@/components/ui/PasswordInput";
 import { deleteMyAccount } from "@/utils/campaignService";
 import { ROOT_DOMAIN, rootUrl } from "@/lib/domain";
-import { labelClass } from "@/utils/styles";
+import Field from "@/components/ui/Field";
+import { mutedText } from "@/utils/styles";
 
 const ITEM =
-  "flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm transition disabled:opacity-60";
+  "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium transition disabled:opacity-60";
 
 export default function UserMenu({
   email,
@@ -29,7 +30,6 @@ export default function UserMenu({
   email?: string | null;
   canSwitchWorkspace?: boolean;
   canDeleteAccount?: boolean;
-  /** Link to the admin panel; shown for super admins. */
   adminHref?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -92,11 +92,11 @@ export default function UserMenu({
         aria-expanded={open}
         aria-controls={menuId}
         title={email ?? undefined}
-        className="flex items-center gap-2 rounded-full border border-gray-200 bg-white py-1 pl-1 pr-2 text-sm text-gray-700 transition hover:border-gray-300 hover:bg-gray-50"
+        className="flex h-9 items-center gap-2 rounded-lg border border-gray-200 bg-white pr-2.5 pl-1.5 text-sm font-medium text-gray-700 transition hover:border-gray-300 hover:bg-gray-50"
       >
         <span
           aria-hidden
-          className="flex h-7 w-7 items-center justify-center rounded-full bg-gray-900 text-xs font-semibold uppercase text-white"
+          className="flex h-6 w-6 items-center justify-center rounded-md border border-pink-100 bg-pink-50 text-xs font-semibold uppercase text-pink-700"
         >
           {initial}
         </span>
@@ -114,20 +114,20 @@ export default function UserMenu({
           role="menu"
           className="absolute right-0 top-full z-30 mt-2 w-64 rounded-xl border border-gray-200 bg-white p-1.5 shadow-lg"
         >
-          <div className="border-b border-gray-100 px-3 pb-2.5 pt-1.5">
-            <div className="text-xs text-gray-500">Inloggad som</div>
+          <div className="border-b border-gray-100 px-3 py-2">
+            <div className={`text-xs ${mutedText}`}>Inloggad som</div>
             <div className="truncate text-sm font-medium text-gray-900">
               {email}
             </div>
           </div>
-          <div className="pt-1.5">
+          <div className="space-y-0.5 pt-1.5">
             {canSwitchWorkspace && (
               <a
                 role="menuitem"
                 href={rootUrl("/workspaces")}
-                className={`${ITEM} text-gray-700 hover:bg-gray-50 hover:text-black`}
+                className={`${ITEM} text-gray-700 hover:bg-gray-100 hover:text-gray-900`}
               >
-                <ArrowLeftRight className="h-4 w-4" aria-hidden />
+                <ArrowLeftRight className="h-4 w-4 text-gray-400" aria-hidden />
                 Byt arbetsyta
               </a>
             )}
@@ -135,9 +135,9 @@ export default function UserMenu({
               <a
                 role="menuitem"
                 href={adminHref}
-                className={`${ITEM} text-gray-700 hover:bg-gray-50 hover:text-black`}
+                className={`${ITEM} text-gray-700 hover:bg-gray-100 hover:text-gray-900`}
               >
-                <ShieldCheck className="h-4 w-4" aria-hidden />
+                <ShieldCheck className="h-4 w-4 text-gray-400" aria-hidden />
                 Adminpanel
               </a>
             )}
@@ -146,7 +146,7 @@ export default function UserMenu({
               role="menuitem"
               onClick={handleSignOut}
               disabled={pending}
-              className={`${ITEM} text-gray-700 hover:bg-gray-50 hover:text-black`}
+              className={`${ITEM} text-red-700 hover:bg-red-50`}
             >
               {pending ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -189,22 +189,21 @@ export default function UserMenu({
           setDeleteError("");
         }}
       >
-        <div className="space-y-2">
+        <div className="space-y-3">
           <ErrorMessage message={deleteError} />
-          <label htmlFor={`${menuId}-password`} className={labelClass}>
-            Bekräfta med ditt lösenord
-          </label>
-          <PasswordInput
-            id={`${menuId}-password`}
-            autoComplete="current-password"
-            autoFocus
-            disabled={deleting}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && password) handleDeleteAccount();
-            }}
-          />
+          <Field label="Ditt lösenord" htmlFor={`${menuId}-password`}>
+            <PasswordInput
+              id={`${menuId}-password`}
+              autoComplete="current-password"
+              autoFocus
+              disabled={deleting}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && password) handleDeleteAccount();
+              }}
+            />
+          </Field>
         </div>
       </ConfirmModal>
     </div>

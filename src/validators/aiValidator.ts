@@ -26,4 +26,7 @@ export interface AiSettingsView {
   keyHint: string | null;
 }
 
-export const aiTestSchema = aiSettingsSchema.pick({ model: true, apiKey: true });
+export const aiTestSchema = aiSettingsSchema.pick({
+  model: true,
+  apiKey: true,
+});

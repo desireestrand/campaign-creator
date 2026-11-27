@@ -2,7 +2,7 @@
 
 import { RotateCcw, TriangleAlert } from "lucide-react";
 import StatusCard from "@/components/ui/StatusCard";
-import { buttonPrimary } from "@/utils/styles";
+import { buttonLg, buttonPrimary } from "@/utils/styles";
 
 type ErrorPageProps = {
   error: Error & { digest?: string };
@@ -15,7 +15,11 @@ export default function ErrorPage({ error, reset }: ErrorPageProps) {
       icon={TriangleAlert}
       title="Något gick fel"
       action={
-        <button type="button" onClick={reset} className={buttonPrimary}>
+        <button
+          type="button"
+          onClick={reset}
+          className={`${buttonPrimary} ${buttonLg}`}
+        >
           <RotateCcw className="h-4 w-4" />
           Försök igen
         </button>

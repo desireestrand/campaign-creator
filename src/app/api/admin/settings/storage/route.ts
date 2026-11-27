@@ -19,6 +19,10 @@ export async function PATCH(req: NextRequest) {
     await updateStorageSettings(toStoredStorageSettings(input));
     return NextResponse.json({ settings: await getStorageSettingsView() });
   } catch (error) {
-    return handleRouteError(req, error, "Det gick inte att spara bildlagringen");
+    return handleRouteError(
+      req,
+      error,
+      "Det gick inte att spara bildlagringen",
+    );
   }
 }

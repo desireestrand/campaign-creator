@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Flöda",
+  title: { default: "Flöda", template: "%s · Flöda" },
   description: "AI-driven kampanjgenerator för flera plattformar",
 };
 

@@ -51,6 +51,11 @@ enum Awareness {
   WARM
 }
 
+enum Variant {
+  A
+  B
+}
+
 model Tenant {
   id                String       @id @default(cuid())
   name              String
@@ -119,6 +124,7 @@ model Campaign {
   imageStyle  String?
   ctaLink     String?
   imageUrl    String?
+  imageUrlB   String?
   posts       Post[]
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -127,22 +133,22 @@ model Campaign {
 }
 
 model Post {
-  id             String   @id @default(cuid())
-  campaignId     String
-  campaign       Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  platform       Platform
-  headline       String?
-  preheader      String?
-  bodyText       String   @db.Text
-  hashtags       String?
-  cta            String?
-  link           String?
-  editedImageUrl String?
-  editorState    Json?
-  updatedAt      DateTime @updatedAt
+  id           String   @id @default(cuid())
+  campaignId   String
+  campaign     Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  platform     Platform
+  variant      Variant
+  chosen       Boolean  @default(false)
+  headline     String?
+  preheader    String?
+  bodyText     String   @db.Text
+  hashtags     String?
+  cta          String?
+  link         String?
+  imageVariant Variant  @default(A)
+  updatedAt    DateTime @updatedAt
 
-  @@unique([campaignId, platform])
-  @@index([campaignId])
+  @@unique([campaignId, platform, variant])
 }
 
 model AppSettings {

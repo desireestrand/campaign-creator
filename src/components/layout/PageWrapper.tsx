@@ -1,15 +1,25 @@
 import type { ReactNode } from "react";
-import { containerClass, mainSpacing } from "@/utils/styles";
+import { mainSpacing } from "@/utils/styles";
+
+const WIDTHS = {
+  narrow: "max-w-2xl",
+  default: "max-w-4xl",
+  wide: "max-w-5xl",
+} as const;
+
+export type PageWidth = keyof typeof WIDTHS;
 
 export default function PageWrapper({
+  width = "default",
   children,
-  className = "",
 }: {
+  width?: PageWidth;
   children: ReactNode;
-  className?: string;
 }) {
   return (
-    <main className={`${containerClass} ${mainSpacing} flex-1 ${className}`}>
+    <main
+      className={`mx-auto w-full flex-1 px-4 sm:px-6 ${WIDTHS[width]} ${mainSpacing}`}
+    >
       {children}
     </main>
   );

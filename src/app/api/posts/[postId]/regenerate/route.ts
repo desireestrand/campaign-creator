@@ -29,13 +29,21 @@ export async function POST(
 
     const { tenant, ...campaign } = post.campaign;
     try {
-      const fields = await rewritePost({
-        platform: post.platform,
-        current: { ...post, ...current },
-        mode,
-        instruction,
-        ctx: { ...campaign, ...tenant, brandName: tenant.name, promptKeywords },
-      }, aiConfig);
+      const fields = await rewritePost(
+        {
+          platform: post.platform,
+          current: { ...post, ...current },
+          mode,
+          instruction,
+          ctx: {
+            ...campaign,
+            ...tenant,
+            brandName: tenant.name,
+            promptKeywords,
+          },
+        },
+        aiConfig,
+      );
       return NextResponse.json({ fields });
     } catch (aiError) {
       if (isRetryableAiError(aiError)) {

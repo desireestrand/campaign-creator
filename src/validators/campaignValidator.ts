@@ -23,16 +23,30 @@ export const campaignCreateSchema = z.object({
     .transform((v) => v ?? null),
 });
 
-export const postUpdateSchema = z.object({
+export const variantSchema = z.enum(["A", "B"]);
+
+const postVersionSchema = z.object({
   headline: z.string().max(150).optional().nullable(),
   preheader: z.string().max(200).optional().nullable(),
-  bodyText: z.string().min(1, "Inläggstext krävs").max(5000).optional(),
+  bodyText: z.string().min(1, "Inläggstext krävs").max(5000),
   hashtags: z.string().max(2000).optional().nullable(),
   cta: z.string().max(100).optional().nullable(),
-  link: z.string().trim().max(300).optional().nullable(),
-  editorState: z.record(z.string(), z.unknown()).optional().nullable(),
-  exportedImageDataUrl: z.string().optional(),
 });
+
+export const postSaveSchema = z
+  .object({
+    link: z.string().trim().max(300).optional().nullable(),
+    textVariant: variantSchema,
+    imageVariant: variantSchema,
+    versions: z.object({
+      A: postVersionSchema,
+      B: postVersionSchema.optional(),
+    }),
+  })
+  .refine((v) => v.textVariant === "A" || v.versions.B, {
+    message: "Text B saknas",
+    path: ["textVariant"],
+  });
 
 const rewriteText = z.string().max(5000).optional().nullable();
 
@@ -58,11 +72,9 @@ export const postRewriteSchema = z
 
 export const regenerateImageSchema = z.object({
   prompt: z.string().trim().max(1000).optional(),
+  slot: variantSchema.default("B"),
 });
 
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
-export type CampaignCreateInput = z.infer<typeof campaignCreateSchema>;
-export type PostUpdateInput = z.infer<typeof postUpdateSchema>;
-export type PostRewriteInput = z.infer<typeof postRewriteSchema>;
-export type RegenerateImageInput = z.infer<typeof regenerateImageSchema>;
+export type PostSaveInput = z.input<typeof postSaveSchema>;

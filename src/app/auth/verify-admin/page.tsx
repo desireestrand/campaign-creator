@@ -1,8 +1,9 @@
 import { Suspense } from "react";
+import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import type { Metadata } from "next";
 import VerifyAdminForm from "@/components/auth/VerifyAdminForm";
 
-export const metadata: Metadata = { title: "Verifiera admin-e-post · Flöda" };
+export const metadata: Metadata = { title: "Verifiera admin-e-post" };
 
 type VerifyAdminSearchParams = Promise<{ token?: string | string[] }>;
 
@@ -22,7 +23,7 @@ export default function VerifyAdminPage({
   searchParams: VerifyAdminSearchParams;
 }) {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<LoadingSpinner />}>
       <VerifyAdmin searchParams={searchParams} />
     </Suspense>
   );

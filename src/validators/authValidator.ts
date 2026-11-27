@@ -29,8 +29,3 @@ export const verifyAdminSchema = z.object({
   token: z.string().regex(/^[A-Za-z0-9_-]{43}$/, "Ogiltig verifieringstoken"),
   password: z.string().min(6, "Lösenordet måste vara minst 6 tecken").max(128),
 });
-
-export type RegisterInput = z.infer<typeof registerSchema>;
-export type DeleteAccountInput = z.infer<typeof deleteAccountSchema>;
-export type AdminSetupInput = z.infer<typeof adminSetupSchema>;
-export type VerifyAdminInput = z.infer<typeof verifyAdminSchema>;

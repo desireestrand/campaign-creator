@@ -30,8 +30,9 @@ export interface CampaignBrief {
   promptKeywords: string[];
 }
 
-export interface GeneratedPost {
-  platform: Platform;
+export type Variant = "A" | "B";
+
+export interface GeneratedCopy {
   headline: string;
   preheader?: string;
   bodyText: string;
@@ -39,10 +40,25 @@ export interface GeneratedPost {
   cta: string;
 }
 
+/** A platform's two text versions. B is missing if the model skipped it. */
+export interface GeneratedPost {
+  platform: Platform;
+  A: GeneratedCopy;
+  B?: GeneratedCopy;
+}
+
 export interface GeneratedCampaign {
   title: string;
-  imagePrompt: string;
+  /** Two distinct visual concepts, for image A and image B. */
+  imagePrompts: [string, string];
   posts: GeneratedPost[];
+}
+
+interface RawCampaign {
+  title: string;
+  imagePromptA: string;
+  imagePromptB: string;
+  posts: (GeneratedCopy & { platform: Platform; variant: Variant })[];
 }
 
 type RewriteField = "headline" | "preheader" | "bodyText" | "hashtags" | "cta";
@@ -126,8 +142,11 @@ function buildPrompt(b: CampaignBrief) {
     LANGUAGE
     Write all copy (headline, preheader, bodyText, hashtags, cta) in natural, idiomatic Swedish, regardless of the language of the brief. Write like a native Swedish copywriter: no anglicisms or literal translations, Swedish punctuation and capitalisation (only the first word and proper nouns capitalised in headlines). Hashtags in Swedish too, except established brand or English terms.
 
-    PLATFORMS – produce exactly ONE post for each of these ${b.platforms.length} platforms and no others:
+    PLATFORMS – produce exactly TWO posts for each of these ${b.platforms.length} platforms and no others:
     ${platformList}
+
+    TWO VERSIONS
+    For every platform, write version "A" and version "B" (set "variant" accordingly). The user picks one, so make them genuinely different choices: a different hook, angle and framework (e.g. benefit-led vs. curiosity or social proof), not a light rewording. Both versions follow every rule below.
 
     PREHEADER
     Only EMAIL has a preheader; set it to "" for every other platform.
@@ -147,8 +166,8 @@ ${keywordsSection(b.promptKeywords)}
     - Never invent facts, statistics, prices, dates, or customer names not in the brief.
     - Each platform must read differently; do not reuse identical sentences across platforms.
 
-    IMAGE
-    Also write an English "imagePrompt" (max 40 words) for one campaign visual:
+    IMAGES
+    Also write two English image prompts (max 40 words each), "imagePromptA" and "imagePromptB", for two campaign visuals with clearly different concepts (e.g. product close-up vs. people/lifestyle scene). Both prompts follow these rules:
     - Style: ${b.imageStyle || "Choose the photographic style that best fits the brand and goal."}
     - Colour palette: ${
       b.brandColors?.length
@@ -164,24 +183,33 @@ const responseSchema = (platforms: Platform[]): JsonSchema => ({
   type: "object",
   properties: {
     title: { type: "string" },
-    imagePrompt: { type: "string" },
+    imagePromptA: { type: "string" },
+    imagePromptB: { type: "string" },
     posts: {
       type: "array",
       items: {
         type: "object",
         properties: {
           platform: { type: "string", enum: platforms },
+          variant: { type: "string", enum: ["A", "B"] },
           headline: { type: "string" },
           preheader: { type: "string" },
           bodyText: { type: "string" },
           hashtags: { type: "string" },
           cta: { type: "string" },
         },
-        required: ["platform", "headline", "bodyText", "hashtags", "cta"],
+        required: [
+          "platform",
+          "variant",
+          "headline",
+          "bodyText",
+          "hashtags",
+          "cta",
+        ],
       },
     },
   },
-  required: ["title", "imagePrompt", "posts"],
+  required: ["title", "imagePromptA", "imagePromptB", "posts"],
 });
 
 export async function generateCampaignCopy(
@@ -191,17 +219,29 @@ export async function generateCampaignCopy(
   const platforms = PLATFORMS.filter((p) =>
     brief.platforms.includes(p),
   );
-  const result = await getAiProvider(config).generateJson<GeneratedCampaign>(
+  const result = await getAiProvider(config).generateJson<RawCampaign>(
     buildPrompt({ ...brief, platforms }),
     responseSchema(platforms),
   );
-  const seen = new Set<Platform>();
+
+  // Group the flat list into A/B per platform, keeping the first of duplicates.
+  // If the model returned only one version, that one becomes A.
+  const byPlatform = new Map<Platform, Partial<Record<Variant, GeneratedCopy>>>();
+  for (const { platform, variant, ...copy } of result.posts ?? []) {
+    if (!platforms.includes(platform)) continue;
+    const entry = byPlatform.get(platform) ?? {};
+    const slot: Variant = variant === "B" && !entry.B ? "B" : entry.A ? "B" : "A";
+    if (!entry[slot]) entry[slot] = copy;
+    byPlatform.set(platform, entry);
+  }
+
   return {
-    ...result,
-    posts: (result.posts ?? []).filter((p) => {
-      if (!platforms.includes(p.platform) || seen.has(p.platform)) return false;
-      seen.add(p.platform);
-      return true;
+    title: result.title,
+    imagePrompts: [result.imagePromptA ?? "", result.imagePromptB ?? ""],
+    posts: platforms.flatMap((platform) => {
+      const { A, B } = byPlatform.get(platform) ?? {};
+      const first = A ?? B;
+      return first ? [{ platform, A: first, B: A ? B : undefined }] : [];
     }),
   };
 }

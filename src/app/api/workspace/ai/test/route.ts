@@ -17,7 +17,10 @@ export async function POST(req: NextRequest) {
     const { apiKey, model }: z.output<typeof aiTestSchema> =
       await validateJsonBody(req, aiTestSchema);
 
-    const config = await resolveWorkspaceTestConfig(tenantId, { apiKey, model });
+    const config = await resolveWorkspaceTestConfig(tenantId, {
+      apiKey,
+      model,
+    });
     return NextResponse.json(await testAiConfig(config));
   } catch (error) {
     return handleRouteError(req, error, "Det gick inte att testa nyckeln");

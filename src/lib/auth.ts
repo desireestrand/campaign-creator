@@ -74,6 +74,8 @@ export const authOptions: AuthOptions = {
         token.id = user.id;
         token.role = user.role;
         token.sessionVersion = user.sessionVersion;
+        // Set once per login, so UI can reset per-login state (e.g. dismissed notices).
+        token.loginAt = Date.now();
       }
       return token;
     },
@@ -81,6 +83,7 @@ export const authOptions: AuthOptions = {
       session.user.id = token.id ?? "";
       session.user.role = token.role ?? "TENANT_USER";
       session.user.sessionVersion = token.sessionVersion ?? 0;
+      session.user.loginAt = token.loginAt ?? 0;
       return session;
     },
   },

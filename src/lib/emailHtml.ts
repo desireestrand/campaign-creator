@@ -94,14 +94,3 @@ ${button}
 </html>
 `;
 }
-
-export function emailHtmlFilename(title: string) {
-  const base =
-    title
-      .toLowerCase()
-      .replace(/[åä]/g, "a")
-      .replace(/ö/g, "o")
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "") || "kampanj";
-  return `${base}-epost.html`;
-}

@@ -2,7 +2,10 @@ import "server-only";
 import bcrypt from "bcryptjs";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
-import type { WorkspaceProfile } from "@/validators/profileValidator";
+import {
+  parseHandles,
+  type WorkspaceProfile,
+} from "@/validators/profileValidator";
 import { deleteTenantUploads } from "@/lib/storage";
 import { randomReadableSlug } from "@/lib/randomSlug";
 import { parseWorkspaceSlug, slugify } from "@/lib/domain";
@@ -114,6 +117,9 @@ export function getTenantDashboard(slug: string) {
       slug: true,
       requestedSlug: true,
       slugStatus: true,
+      avatarUrl: true,
+      brandColors: true,
+      platforms: true,
       onboardedAt: true,
       website: true,
       brandDescription: true,
@@ -130,7 +136,7 @@ export function getTenantDashboard(slug: string) {
           awareness: true,
           imageUrl: true,
           createdAt: true,
-          _count: { select: { posts: true } },
+          _count: { select: { posts: { where: { chosen: true } } } },
         },
       },
     },
@@ -201,6 +207,8 @@ export async function listTenantsForAdmin() {
       slug: true,
       requestedSlug: true,
       slugStatus: true,
+      aiModel: true,
+      aiApiKeyEncrypted: true,
       createdAt: true,
       memberships: {
         ...memberSelect,
@@ -209,8 +217,9 @@ export async function listTenantsForAdmin() {
       _count: { select: { campaigns: true } },
     },
   });
-  return tenants.map(({ memberships, ...t }) => ({
+  return tenants.map(({ memberships, aiApiKeyEncrypted, ...t }) => ({
     ...t,
+    hasCustomAiKey: Boolean(aiApiKeyEncrypted),
     users: toMembers(memberships),
   }));
 }
@@ -237,7 +246,11 @@ export async function reviewTenantSlug(
   try {
     await prisma.tenant.update({
       where: { id: tenantId },
-      data: { slug: tenant.requestedSlug, slugStatus: "APPROVED" },
+      data: {
+        slug: tenant.requestedSlug,
+        requestedSlug: null,
+        slugStatus: "APPROVED",
+      },
     });
   } catch (error) {
     if (isUniqueConstraintOn(error, "slug")) throw slugTaken();
@@ -251,7 +264,7 @@ export async function assignTenantSlug(tenantId: string, slug: string) {
   try {
     await prisma.tenant.update({
       where: { id: tenantId },
-      data: { slug, slugStatus: "APPROVED" },
+      data: { slug, requestedSlug: null, slugStatus: "APPROVED" },
     });
   } catch (error) {
     if (isUniqueConstraintOn(error, "slug")) throw slugTaken();
@@ -306,8 +319,18 @@ const profileSelect = {
   onboardedAt: true,
 } satisfies Prisma.TenantSelect;
 
-export function getTenantProfile(slug: string) {
-  return prisma.tenant.findUnique({ where: { slug }, select: profileSelect });
+type StoredProfile = Prisma.TenantGetPayload<{ select: typeof profileSelect }>;
+
+function withParsedHandles(profile: StoredProfile) {
+  return { ...profile, handles: parseHandles(profile.handles) };
+}
+
+export async function getTenantProfile(slug: string) {
+  const profile = await prisma.tenant.findUnique({
+    where: { slug },
+    select: profileSelect,
+  });
+  return profile && withParsedHandles(profile);
 }
 
 export async function updateTenantProfile(
@@ -347,7 +370,7 @@ export async function updateTenantProfile(
       select: profileSelect,
     }),
   ]);
-  return profile;
+  return withParsedHandles(profile);
 }
 
 export async function getTenantBranding(tenantIds: string[]) {
@@ -404,6 +427,13 @@ export async function setTenantAvatar(
   });
   await prisma.tenant.update({ where: { id: tenantId }, data: { avatarUrl } });
   return previous?.avatarUrl ?? null;
+}
+
+export function getTenantSlugStatus(slug: string) {
+  return prisma.tenant.findUnique({
+    where: { slug },
+    select: { slug: true, requestedSlug: true, slugStatus: true },
+  });
 }
 
 export async function getTenantIdBySlug(slug: string) {

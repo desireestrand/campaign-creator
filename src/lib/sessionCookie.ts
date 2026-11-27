@@ -16,7 +16,7 @@ export async function sessionCookie(
   if (!secret) throw new Error("NEXTAUTH_SECRET is not set");
   const claims = sessionClaims(user);
   const jwt = await encode({
-    token: { ...claims, sub: claims.id },
+    token: { ...claims, sub: claims.id, loginAt: Date.now() },
     secret,
     maxAge: SESSION_MAX_AGE,
   });

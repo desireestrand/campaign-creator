@@ -42,7 +42,6 @@ export function countUsers() {
   return prisma.user.count({ where: { status: { not: "DELETED" } } });
 }
 
-/** Works both inside and outside a transaction. */
 type Db = Prisma.TransactionClient;
 
 function otherActiveSuperAdmins(db: Db, userId: string) {

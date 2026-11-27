@@ -1,35 +1,60 @@
-export const pageClass = "min-h-screen bg-gray-50";
-export const containerClass = "mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8";
-export const mainSpacing = "space-y-8 py-8 sm:space-y-10 sm:py-12";
-export const cardClass = "rounded-xl border border-gray-200 bg-white";
-export const cardPad = "p-5 sm:p-8";
+export const containerClass = "mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8";
+export const mainSpacing = "space-y-6 py-6 sm:py-8";
 
-export const pageTitle = "text-2xl font-bold tracking-tight text-gray-900";
+export const pageTitle =
+  "text-xl font-bold tracking-tight text-gray-900 sm:text-2xl";
 export const sectionTitle = "text-base font-semibold text-gray-900";
-
-const badgeBase =
-  "inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium";
-export const badgeOwner = `${badgeBase} bg-pink-50 text-pink-700`;
-export const badgeNeutral = `${badgeBase} bg-gray-100 text-gray-600`;
-export const badgeWarn = `${badgeBase} bg-amber-50 text-amber-800`;
-export const badgeDark = `${badgeBase} bg-gray-900 text-white`;
 
 export const mutedText = "text-gray-500";
 export const subtleText = "text-gray-400";
-export const accentText = "text-pink-600";
-export const linkClass = "rounded font-medium text-pink-600 hover:underline";
 
-export const labelClass = "mb-2 block text-sm font-medium text-gray-800";
-export const hintClass = `mt-2 text-xs ${subtleText}`;
+export const textPrimary = "font-semibold text-gray-900";
+export const textData = "tabular-nums text-gray-900";
+export const textMeta = `tabular-nums ${subtleText}`;
+export const accentText = "text-pink-600";
+
+export const activeValue = `font-mono font-medium ${accentText}`;
+export const linkClass =
+  "font-medium text-pink-600 hover:text-pink-700 hover:underline";
+
+export const cardClass = "rounded-xl border border-gray-200 bg-white";
+export const cardHeader =
+  "flex h-14 items-center justify-between gap-4 border-b border-gray-200 px-6";
+export const cardHeaderTitle = "text-sm font-semibold text-gray-900";
+export const cardFooter =
+  "flex items-center justify-between gap-3 border-t border-gray-200 bg-gray-50 px-6 py-3.5";
+
+export const cardIcon =
+  "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-pink-100 bg-pink-50 text-pink-600";
+export const iconTile =
+  "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-pink-100 bg-pink-50 text-pink-600";
+
+export const fieldLabel = "block text-xs font-medium text-gray-700";
+
 export const inputClass =
-  "w-full rounded-lg border border-gray-300 px-3.5 py-2.5 text-sm text-gray-900 focus:border-pink-600 focus:outline-none focus:ring-1 focus:ring-pink-600 disabled:opacity-60";
+  "w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs text-gray-900 placeholder:text-gray-400 transition focus:border-pink-600 focus:outline-none focus:ring-1 focus:ring-pink-600 disabled:bg-gray-50 disabled:text-gray-500";
+export const inputSingleClass = `${inputClass} h-9`;
 
 const buttonBase =
-  "inline-flex select-none items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-medium transition duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0";
+  "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg font-medium transition disabled:pointer-events-none disabled:opacity-50";
 
-export const buttonPrimary = `${buttonBase} border-pink-600 bg-pink-600 text-white hover:border-pink-700 hover:bg-pink-700 active:bg-pink-800`;
-export const buttonSecondary = `${buttonBase} border-gray-300 bg-white text-gray-800 hover:border-gray-400 hover:bg-gray-50 active:bg-gray-100`;
-export const buttonGhost = `${buttonBase} border-transparent bg-gray-100 text-gray-700 hover:bg-gray-200 hover:text-black active:bg-gray-300`;
-export const buttonDanger = `${buttonBase} border-red-600 bg-red-600 text-white hover:border-red-700 hover:bg-red-700 active:bg-red-800`;
-export const buttonDangerSoft = `${buttonBase} border-red-200 bg-red-50 text-red-700 hover:border-red-300 hover:bg-red-100 active:bg-red-200`;
-export const buttonSm = "px-3 py-1.5 text-xs";
+export const buttonPrimary = `${buttonBase} h-9 bg-pink-600 px-3.5 text-xs text-white hover:bg-pink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-600 focus-visible:ring-offset-1`;
+export const buttonSecondary = `${buttonBase} h-9 border border-gray-200 bg-white px-3.5 text-xs text-gray-700 hover:border-gray-300 hover:bg-gray-50 hover:text-gray-900`;
+export const buttonGhost = `${buttonBase} h-9 px-3 text-xs text-gray-600 hover:bg-gray-100 hover:text-gray-900`;
+export const buttonDanger = `${buttonBase} h-9 bg-red-600 px-3.5 text-xs text-white hover:bg-red-700`;
+export const buttonDangerSoft = `${buttonBase} h-9 border border-red-200 bg-red-50 px-3.5 text-xs text-red-700 hover:bg-red-100`;
+export const buttonSm = "!h-8 !px-3 !text-xs";
+export const buttonLg = "!h-10 !px-4 !text-sm";
+export const iconButton = `${buttonBase} h-8 w-8 text-gray-500 hover:bg-gray-100 hover:text-gray-900`;
+
+export const pillBase =
+  "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium";
+export const badgeNeutral = `${pillBase} border border-gray-200 bg-gray-50 text-gray-600`;
+export const badgeOwner = `${pillBase} border border-pink-100 bg-pink-50 text-pink-700`;
+export const badgeSuccess = `${pillBase} border border-green-100 bg-green-50 text-green-700`;
+export const badgeWarn = `${pillBase} border border-amber-100 bg-amber-50 text-amber-800`;
+export const badgeDanger = `${pillBase} border border-red-100 bg-red-50 text-red-700`;
+export const countBadge =
+  "inline-flex items-center justify-center rounded-full bg-pink-600 px-2 py-0.5 text-xs font-medium tabular-nums text-white";
+export const codePillClass =
+  "inline-flex shrink-0 items-center rounded-md border border-pink-100 bg-pink-50 px-2 py-0.5 font-mono text-xs font-semibold text-pink-700";

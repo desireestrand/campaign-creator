@@ -7,12 +7,13 @@ import { signIn } from "next-auth/react";
 import ErrorMessage from "@/components/ui/ErrorMessage";
 import PasswordInput from "@/components/ui/PasswordInput";
 import AuthLayout from "@/components/auth/AuthLayout";
+import Field from "@/components/ui/Field";
 import {
+  buttonLg,
   buttonPrimary,
-  hintClass,
-  inputClass,
-  labelClass,
+  inputSingleClass,
   linkClass,
+  mutedText,
 } from "@/utils/styles";
 import { ROOT_DOMAIN, slugify, workspaceHost } from "@/lib/domain";
 import { registerWorkspace } from "@/utils/campaignService";
@@ -72,8 +73,8 @@ export default function AuthForm({
       if (res?.error) {
         return fail(
           isLogin
-            ? "E-postadressen och lösenordet matchar inte. Försök igen."
-            : "Din arbetsyta har skapats, men vi kunde inte logga in dig. Logga in manuellt.",
+            ? "Fel e-postadress eller lösenord."
+            : "Arbetsytan skapades, men inloggningen misslyckades.",
         );
       }
 
@@ -96,26 +97,24 @@ export default function AuthForm({
       subtitle={isLogin && workspace ? workspaceHost(workspace) : undefined}
       footer={
         isLogin ? (
-          <>
-            {workspace ? (
-              <>
-                Annan arbetsyta?{" "}
-                <Link href="/auth/login" className={linkClass}>
-                  Logga in utan arbetsyta
-                </Link>
-              </>
-            ) : (
-              <>
-                Ny här?{" "}
-                <Link href="/auth/signup" className={linkClass}>
-                  Skapa en arbetsyta
-                </Link>
-              </>
-            )}
-          </>
+          workspace ? (
+            <>
+              Annan arbetsyta?{" "}
+              <Link href="/auth/login" className={linkClass}>
+                Logga in utan arbetsyta
+              </Link>
+            </>
+          ) : (
+            <>
+              Ny här?{" "}
+              <Link href="/auth/signup" className={linkClass}>
+                Skapa arbetsyta
+              </Link>
+            </>
+          )
         ) : (
           <>
-            Har du ett konto?{" "}
+            Har du redan ett konto?{" "}
             <Link href="/auth/login" className={linkClass}>
               Logga in
             </Link>
@@ -123,14 +122,11 @@ export default function AuthForm({
         )
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-5">
+      <form onSubmit={handleSubmit} className="space-y-4">
         <ErrorMessage message={error} />
 
         {!isLogin && (
-          <div>
-            <label htmlFor="orgName" className={labelClass}>
-              Organisationsnamn
-            </label>
+          <Field label="Organisation" htmlFor="orgName">
             <input
               id="orgName"
               type="text"
@@ -140,16 +136,13 @@ export default function AuthForm({
               disabled={loading}
               value={orgName}
               onChange={(e) => setOrgName(e.target.value)}
-              className={inputClass}
+              className={inputSingleClass}
             />
-          </div>
+          </Field>
         )}
 
         {!isLogin && (
-          <div>
-            <label htmlFor="subdomain" className={labelClass}>
-              Subdomän
-            </label>
+          <Field label="Subdomän" htmlFor="subdomain">
             <div className="flex items-center gap-2">
               <input
                 id="subdomain"
@@ -162,23 +155,16 @@ export default function AuthForm({
                 disabled={loading}
                 value={subdomain}
                 onChange={(e) => handleSubdomainChange(e.target.value)}
-                className={`${inputClass} font-mono`}
+                className={`${inputSingleClass} font-mono`}
               />
-              <span className="shrink-0 font-mono text-sm text-gray-500">
+              <span className={`shrink-0 font-mono text-xs ${mutedText}`}>
                 .{ROOT_DOMAIN}
               </span>
             </div>
-            <p className={hintClass}>
-              Vi granskar adressen. Tills den är godkänd får arbetsytan en
-              tillfällig adress, t.ex. happy-dog.{ROOT_DOMAIN}.
-            </p>
-          </div>
+          </Field>
         )}
 
-        <div>
-          <label htmlFor="email" className={labelClass}>
-            E-post
-          </label>
+        <Field label="E-post" htmlFor="email">
           <input
             id="email"
             type="email"
@@ -188,35 +174,34 @@ export default function AuthForm({
             disabled={loading}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className={inputClass}
+            className={inputSingleClass}
           />
-        </div>
+        </Field>
 
-        <div>
-          <label htmlFor="password" className={labelClass}>
-            Lösenord
-          </label>
+        <Field label="Lösenord" htmlFor="password">
           <PasswordInput
             id="password"
             required
             autoComplete={isLogin ? "current-password" : "new-password"}
             disabled={loading}
             value={password}
-            onChange={(e: ChangeEvent<HTMLInputElement>) => setPassword(e.target.value)}
+            onChange={(e: ChangeEvent<HTMLInputElement>) =>
+              setPassword(e.target.value)
+            }
           />
-        </div>
+        </Field>
 
         <button
           type="submit"
           disabled={loading}
-          className={`${buttonPrimary} w-full`}
+          className={`${buttonPrimary} ${buttonLg} mt-2 w-full`}
         >
           {loading ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
           ) : isLogin ? (
-            <LogIn className="h-4 w-4" />
+            <LogIn className="h-4 w-4" aria-hidden />
           ) : (
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4" aria-hidden />
           )}
           {isLogin ? "Logga in" : "Skapa arbetsyta"}
         </button>

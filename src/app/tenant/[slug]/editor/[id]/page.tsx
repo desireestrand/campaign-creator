@@ -1,15 +1,42 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft, SearchX } from "lucide-react";
 import VisualEditor from "@/components/campaigns/VisualEditor";
 import { rootUrl, workspaceLoginUrl } from "@/lib/domain";
 import { canAccessWorkspace, getCurrentUser } from "@/middleware/auth";
-import { getCampaignForEditor } from "@/database/campaigns";
-import { buttonPrimary } from "@/utils/styles";
+import { getCampaignForEditor, getCampaignTitle } from "@/database/campaigns";
+import { buttonLg, buttonPrimary } from "@/utils/styles";
 import { CAMPAIGNS_PATH } from "@/lib/navigation";
 import StatusCard from "@/components/ui/StatusCard";
 
-export default async function EditorPage({
+type EditorParams = { params: Promise<{ slug: string; id: string }> };
+
+export async function generateMetadata({
+  params,
+}: EditorParams): Promise<Metadata> {
+  const { slug, id } = await params;
+  const user = await getCurrentUser();
+  const title =
+    user && canAccessWorkspace(user, slug)
+      ? await getCampaignTitle(slug, id)
+      : null;
+  return { title: title ?? "Kampanj" };
+}
+
+export default function EditorPage(
+  props: Parameters<typeof EditorPageContent>[0],
+) {
+  return (
+    <Suspense fallback={<LoadingSpinner />}>
+      <EditorPageContent {...props} />
+    </Suspense>
+  );
+}
+
+async function EditorPageContent({
   params,
 }: {
   params: Promise<{ slug: string; id: string }>;
@@ -28,7 +55,10 @@ export default async function EditorPage({
         icon={SearchX}
         title="Kampanjen hittades inte"
         action={
-          <Link href={CAMPAIGNS_PATH} className={buttonPrimary}>
+          <Link
+            href={CAMPAIGNS_PATH}
+            className={`${buttonPrimary} ${buttonLg}`}
+          >
             <ArrowLeft className="h-4 w-4" />
             Till kampanjer
           </Link>

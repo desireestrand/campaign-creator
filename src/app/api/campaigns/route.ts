@@ -80,22 +80,26 @@ export async function POST(req: NextRequest) {
       throw aiError;
     }
 
-    let imageUrl: string | null = null;
-    try {
-      const imageBuffer = await generateCampaignImage(
-        withBrandColors(
-          generated.imagePrompt ||
-            `${brand.name} ${data.prompt.slice(0, 300)} marketing photo`,
-          brandColors,
-        ),
-        aiConfig,
-      );
-      if (imageBuffer) {
-        imageUrl = await saveTenantImage(tenantId, imageBuffer, "png");
-      }
-    } catch (imgError) {
-      console.warn("[campaigns] Image generation skipped:", imgError);
-    }
+    const fallbackPrompt = `${brand.name} ${data.prompt.slice(0, 300)} marketing photo`;
+    const [imageUrl, imageUrlB] = await Promise.all(
+      generated.imagePrompts.map(async (prompt, i) => {
+        try {
+          const imageBuffer = await generateCampaignImage(
+            withBrandColors(prompt || fallbackPrompt, brandColors),
+            aiConfig,
+            {
+              seed: i === 0 ? undefined : Math.floor(Math.random() * 1_000_000),
+            },
+          );
+          return imageBuffer
+            ? await saveTenantImage(tenantId, imageBuffer, "png")
+            : null;
+        } catch (imgError) {
+          console.warn(`[campaigns] Image ${i ? "B" : "A"} skipped:`, imgError);
+          return null;
+        }
+      }),
+    );
 
     const campaign = await createCampaign({
       tenantId,
@@ -108,9 +112,12 @@ export async function POST(req: NextRequest) {
       imageStyle: data.imageStyle,
       ctaLink: data.ctaLink,
       imageUrl,
-      posts: generated.posts.map((p) =>
-        p.platform === "SMS" ? { ...p, link: smsLink } : p,
-      ),
+      imageUrlB,
+      posts: generated.posts.map(({ platform, A, B }) => ({
+        platform,
+        link: platform === "SMS" ? smsLink : null,
+        versions: { A, B },
+      })),
     });
 
     return NextResponse.json({ campaign }, { status: 201 });

@@ -1,5 +1,3 @@
-// Browser-side API client. Request bodies are typed by the same zod schemas
-// the API validates with (type-only imports: nothing extra is bundled).
 import type { z } from "zod";
 import type { PostField } from "@/lib/campaignOptions";
 import type {
@@ -10,7 +8,8 @@ import type {
 import type {
   campaignCreateSchema,
   postRewriteSchema,
-  postUpdateSchema,
+  postSaveSchema,
+  variantSchema,
 } from "@/validators/campaignValidator";
 import type {
   WorkspaceProfile,
@@ -104,14 +103,17 @@ export async function deleteCampaign(campaignId: string): Promise<Success> {
   return res.json();
 }
 
+type ImageSlot = z.infer<typeof variantSchema>;
+
 export async function regenerateCampaignImage(
   campaignId: string,
   prompt: string,
+  slot: ImageSlot,
 ): Promise<{ imageUrl: string }> {
   const res = await fetch(`/api/campaigns/${campaignId}/image`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ prompt }),
+    body: JSON.stringify({ prompt, slot }),
   });
   if (!res.ok) {
     throw new Error(
@@ -127,9 +129,11 @@ export async function regenerateCampaignImage(
 export async function uploadCampaignImage(
   campaignId: string,
   file: File,
+  slot: ImageSlot,
 ): Promise<{ imageUrl: string }> {
   const formData = new FormData();
   formData.append("file", file);
+  formData.append("slot", slot);
   const res = await fetch(`/api/campaigns/${campaignId}/image`, {
     method: "POST",
     body: formData,
@@ -190,9 +194,9 @@ export async function removeWorkspaceAvatar(): Promise<Success> {
   return res.json();
 }
 
-export async function updatePost(
+export async function savePost(
   postId: string,
-  updates: z.input<typeof postUpdateSchema>,
+  updates: z.input<typeof postSaveSchema>,
 ): Promise<{ post: unknown }> {
   const res = await fetch(`/api/posts/${postId}`, {
     method: "PATCH",
@@ -227,10 +231,11 @@ export async function rewritePostText(
   return res.json();
 }
 
-/** `token` for a new/pending user, `added` when an existing account was added directly. */
 export async function createTeamInvite(
   email: string,
-): Promise<{ token: string; added?: undefined } | { added: true; token?: undefined }> {
+): Promise<
+  { token: string; added?: undefined } | { added: true; token?: undefined }
+> {
   const res = await fetch("/api/team/invites", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

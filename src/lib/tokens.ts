@@ -1,8 +1,6 @@
 import "server-only";
 import crypto from "crypto";
 
-export const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
-
 /** Only this hash is stored; the token itself goes in the link. */
 export const hashToken = (token: string) =>
   crypto.createHash("sha256").update(token).digest("hex");

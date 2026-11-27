@@ -1,54 +1,65 @@
 "use client";
 
 import { useState, type ChangeEvent, type FormEvent } from "react";
-import {
-  AlertTriangle,
-  Check,
-  HardDrive,
-  Loader2,
-  PlugZap,
-  Save,
-} from "lucide-react";
+import { HardDrive, KeyRound, Loader2, PlugZap, Trash2 } from "lucide-react";
+import ConfirmModal from "@/components/ui/ConfirmModal";
 import ErrorMessage from "@/components/ui/ErrorMessage";
 import PasswordInput from "@/components/ui/PasswordInput";
-import SectionTitle from "@/components/ui/SectionTitle";
+import CardHeader from "@/components/ui/CardHeader";
+import Field from "@/components/ui/Field";
+import Notice from "@/components/ui/Notice";
+import SaveButton from "@/components/ui/SaveButton";
 import type {
   StorageSettingsInput,
   StorageSettingsView,
 } from "@/validators/adminValidator";
 import { parseErrorResponse } from "@/utils/error";
 import {
-  buttonPrimary,
+  badgeSuccess,
+  buttonDangerSoft,
+  buttonLg,
   buttonSecondary,
+  buttonSm,
   cardClass,
-  cardPad,
-  hintClass,
-  inputClass,
-  labelClass,
+  cardFooter,
+  inputSingleClass,
+  activeValue,
   mutedText,
 } from "@/utils/styles";
 
 const ACTIVE_LABEL: Record<StorageSettingsView["active"], string> = {
-  settings: "S3 (inställningarna nedan)",
-  env: "S3 (från .env på servern)",
-  local: "Lokal disk på servern",
+  settings: "S3",
+  env: "S3 (.env)",
+  local: "Lokal disk",
 };
 
 type TestResult = { ok: true; bucket: string } | { ok: false; message: string };
 
 const FIELDS = [
-  { key: "bucket", label: "Bucket", placeholder: "flöda-bilder" },
-  { key: "region", label: "Region", placeholder: "eu-north-1" },
-  { key: "accessKeyId", label: "Access key ID", placeholder: "AKIA…" },
+  {
+    key: "bucket",
+    label: "Bucket",
+    placeholder: "floda-bilder",
+    required: true,
+  },
+  { key: "region", label: "Region", placeholder: "eu-north-1", required: true },
+  {
+    key: "accessKeyId",
+    label: "Access key ID",
+    placeholder: "AKIA…",
+    required: true,
+  },
   {
     key: "endpoint",
-    label: "Endpoint (valfri)",
-    placeholder: "Endast för R2, MinIO m.fl.",
+    label: "Endpoint",
+    placeholder: "https://…",
+    required: false,
   },
   {
     key: "publicUrl",
-    label: "Publik bild-URL (valfri)",
+    label: "Publik bild-URL",
     placeholder: "https://cdn.exempel.se",
+    required: false,
   },
 ] as const;
 
@@ -59,6 +70,7 @@ export default function StorageSettingsForm({
 }: {
   initial: StorageSettingsView;
 }) {
+  const [view, setView] = useState(initial);
   const [values, setValues] = useState<Record<FieldKey, string>>({
     bucket: initial.bucket ?? "",
     region: initial.region ?? "",
@@ -67,11 +79,15 @@ export default function StorageSettingsForm({
     publicUrl: initial.publicUrl ?? "",
   });
   const [secret, setSecret] = useState("");
-  const [view, setView] = useState(initial);
+  const [editingSecret, setEditingSecret] = useState(!initial.secretHint);
   const [busy, setBusy] = useState<"save" | "test" | null>(null);
-  const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
   const [testResult, setTestResult] = useState<TestResult | null>(null);
+  const [confirmClearStorage, setConfirmClearStorage] = useState(false);
+
+  const isDirty =
+    FIELDS.some(({ key }) => values[key] !== (view[key] ?? "")) ||
+    secret.trim().length > 0;
 
   const body = (): StorageSettingsInput => ({
     ...values,
@@ -80,11 +96,14 @@ export default function StorageSettingsForm({
 
   function edit(key: FieldKey, value: string) {
     setValues((v) => ({ ...v, [key]: value }));
-    setSaved(false);
     setTestResult(null);
   }
 
-  async function request<T>(url: string, method: string, data: StorageSettingsInput) {
+  async function request<T>(
+    url: string,
+    method: string,
+    data: StorageSettingsInput,
+  ) {
     const res = await fetch(url, {
       method,
       headers: { "Content-Type": "application/json" },
@@ -99,7 +118,6 @@ export default function StorageSettingsForm({
   async function save(data: StorageSettingsInput) {
     setBusy("save");
     setError("");
-    setSaved(false);
     try {
       const { settings } = await request<{ settings: StorageSettingsView }>(
         "/api/admin/settings/storage",
@@ -115,7 +133,8 @@ export default function StorageSettingsForm({
         publicUrl: settings.publicUrl ?? "",
       });
       setSecret("");
-      setSaved(true);
+      setEditingSecret(!settings.secretHint);
+      setConfirmClearStorage(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Kunde inte spara");
     } finally {
@@ -128,7 +147,11 @@ export default function StorageSettingsForm({
     setTestResult(null);
     try {
       setTestResult(
-        await request<TestResult>("/api/admin/settings/storage/test", "POST", body()),
+        await request<TestResult>(
+          "/api/admin/settings/storage/test",
+          "POST",
+          body(),
+        ),
       );
     } catch (err) {
       setTestResult({
@@ -146,127 +169,150 @@ export default function StorageSettingsForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className={`${cardClass} ${cardPad} space-y-5`}>
-      <div className="space-y-1">
-        <SectionTitle>Bildlagring</SectionTitle>
-        <p className={`text-sm ${mutedText}`}>
-          Var kampanjbilder och logotyper sparas. Med S3 blir bilderna publikt
-          nåbara, så de syns även i utskick som e-post.
-        </p>
-      </div>
+    <>
+      <form
+        onSubmit={handleSubmit}
+        className={`${cardClass} flex h-full flex-col overflow-hidden text-xs`}
+      >
+        <CardHeader
+          title="Lagring"
+          icon={HardDrive}
+          action={
+            <>
+              <span className={mutedText}>Aktiv:</span>
+              <span className={activeValue}>{ACTIVE_LABEL[view.active]}</span>
+              {view.active === "settings" && (
+                <button
+                  type="button"
+                  disabled={!!busy}
+                  onClick={() => setConfirmClearStorage(true)}
+                  className={`${buttonDangerSoft} ${buttonSm}`}
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                  Återställ
+                </button>
+              )}
+            </>
+          }
+        />
 
-      <p className="flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm">
-        <HardDrive className="h-4 w-4 shrink-0 text-gray-500" aria-hidden />
-        Nya bilder sparas just nu i:{" "}
-        <span className="font-medium">{ACTIVE_LABEL[view.active]}</span>
-      </p>
-
-      <ErrorMessage message={error} />
-
-      <fieldset disabled={!!busy} className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          {FIELDS.map(({ key, label, placeholder }) => (
-            <div key={key}>
-              <label htmlFor={`s3-${key}`} className={labelClass}>
-                {label}
-              </label>
-              <input
-                id={`s3-${key}`}
-                type="text"
-                autoComplete="off"
-                spellCheck={false}
-                placeholder={placeholder}
-                value={values[key]}
-                onChange={(e) => edit(key, e.target.value)}
-                className={`${inputClass} font-mono text-sm`}
-              />
+        <div className="flex-1 divide-y divide-gray-200">
+          {error && (
+            <div className="px-6 py-4">
+              <ErrorMessage message={error} />
             </div>
-          ))}
-          <div>
-            <label htmlFor="s3-secret" className={labelClass}>
-              Secret access key
-            </label>
-            <PasswordInput
-              id="s3-secret"
-              autoComplete="off"
-              placeholder={
-                view.secretHint ? `Sparad: ${view.secretHint}` : "Klistra in secret"
-              }
-              value={secret}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => {
-                setSecret(e.target.value);
-                setSaved(false);
-                setTestResult(null);
-              }}
-            />
-          </div>
-        </div>
-        <p className={hintClass}>
-          Bucketen måste tillåta publik läsning (bucket policy) eller ligga bakom
-          en CDN-adress. Secret lagras krypterat. Lämna tomt för att behålla.
-          Utan bucket här används S3_* i .env, annars lokal disk.
-        </p>
-      </fieldset>
+          )}
 
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" disabled={!!busy} className={buttonPrimary}>
-            {busy === "save" ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Save className="h-4 w-4" />
-            )}
-            Spara
-          </button>
+          <fieldset disabled={!!busy} className="divide-y divide-gray-200">
+            <div className="grid gap-4 p-6 sm:grid-cols-2">
+              {FIELDS.map(({ key, label, placeholder, required }) => (
+                <Field
+                  key={key}
+                  label={label}
+                  htmlFor={`s3-${key}`}
+                  optional={!required}
+                  className={key === "publicUrl" ? "sm:col-span-2" : ""}
+                >
+                  <input
+                    id={`s3-${key}`}
+                    type="text"
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder={placeholder}
+                    value={values[key]}
+                    onChange={(e) => edit(key, e.target.value)}
+                    className={`${inputSingleClass} font-mono`}
+                  />
+                </Field>
+              ))}
+            </div>
+
+            <Field
+              label="Secret access key"
+              htmlFor="s3-secret"
+              className="p-6"
+              aside={
+                view.secretHint ? (
+                  <>
+                    <span className={badgeSuccess}>
+                      <KeyRound className="h-3 w-3" aria-hidden />
+                      Sparad
+                    </span>
+                    <span className="font-mono">{view.secretHint}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingSecret((v) => !v);
+                        setSecret("");
+                      }}
+                      className={`${buttonSecondary} ${buttonSm}`}
+                    >
+                      {editingSecret ? "Avbryt" : "Byt nyckel"}
+                    </button>
+                  </>
+                ) : undefined
+              }
+            >
+              {editingSecret && (
+                <PasswordInput
+                  id="s3-secret"
+                  autoComplete="off"
+                  placeholder="Secret access key..."
+                  value={secret}
+                  onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                    setSecret(e.target.value);
+                    setTestResult(null);
+                  }}
+                />
+              )}
+            </Field>
+          </fieldset>
+
+          {testResult && (
+            <div aria-live="polite" className="px-6 py-4">
+              {testResult.ok ? (
+                <Notice tone="success">
+                  <span className="font-mono">{testResult.bucket}</span>
+                </Notice>
+              ) : (
+                <Notice tone="error">{testResult.message}</Notice>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className={`mt-auto ${cardFooter}`}>
           <button
             type="button"
             onClick={handleTest}
             disabled={!!busy}
-            title="Kontrollerar att bucketen nås med nycklarna, utan att spara"
-            className={buttonSecondary}
+            className={`${buttonSecondary} ${buttonLg}`}
           >
             {busy === "test" ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
             ) : (
-              <PlugZap className="h-4 w-4" />
+              <PlugZap className="h-4 w-4" aria-hidden />
             )}
-            Testa anslutning
+            Testa
           </button>
-          {view.active === "settings" && (
-            <button
-              type="button"
-              onClick={() => save({})}
-              disabled={!!busy}
-              className={buttonSecondary}
-            >
-              Sluta använda S3 här
-            </button>
-          )}
-          {saved && (
-            <span
-              aria-live="polite"
-              className="inline-flex items-center gap-1.5 text-sm text-green-700"
-            >
-              <Check className="h-4 w-4" />
-              Sparat
-            </span>
-          )}
+
+          <SaveButton
+            saving={busy === "save"}
+            dirty={isDirty}
+            disabled={busy === "test"}
+          />
         </div>
-        <div aria-live="polite">
-          {testResult?.ok && (
-            <p className="inline-flex items-center gap-1.5 text-sm text-green-700">
-              <Check className="h-4 w-4 shrink-0" />
-              Anslutningen till {testResult.bucket} fungerar.
-            </p>
-          )}
-          {testResult && !testResult.ok && (
-            <p className="inline-flex items-start gap-1.5 text-sm text-red-700">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-              {testResult.message}
-            </p>
-          )}
-        </div>
-      </div>
-    </form>
+      </form>
+
+      <ConfirmModal
+        isOpen={confirmClearStorage}
+        title="Återställ S3-inställningar?"
+        description="Sparade S3-uppgifter tas bort."
+        confirmText="Återställ"
+        pending={busy === "save"}
+        onConfirm={() => save({})}
+        onClose={() => setConfirmClearStorage(false)}
+      />
+    </>
   );
 }

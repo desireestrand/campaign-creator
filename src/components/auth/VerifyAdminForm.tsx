@@ -6,7 +6,8 @@ import ErrorMessage from "@/components/ui/ErrorMessage";
 import PasswordInput from "@/components/ui/PasswordInput";
 import AuthLayout from "@/components/auth/AuthLayout";
 import { verifyAdminAccount } from "@/utils/campaignService";
-import { buttonPrimary, labelClass, mutedText } from "@/utils/styles";
+import Field from "@/components/ui/Field";
+import { buttonLg, buttonPrimary, mutedText } from "@/utils/styles";
 
 export default function VerifyAdminForm({ token }: { token: string }) {
   const [loading, setLoading] = useState(false);
@@ -30,16 +31,15 @@ export default function VerifyAdminForm({ token }: { token: string }) {
   return (
     <AuthLayout title="Verifiera admin-e-post">
       {!token ? (
-        <p className={`text-sm ${mutedText}`}>
-          Verifieringslänken saknar en giltig token.
-        </p>
+        <p className={mutedText}>Ogiltig eller saknad verifieringslänk.</p>
       ) : (
-        <form onSubmit={handleVerify} className="space-y-5">
+        <form onSubmit={handleVerify} className="space-y-4">
           <ErrorMessage message={error} />
-          <div>
-            <label htmlFor="admin-password" className={labelClass}>
-              Välj lösenord
-            </label>
+          <Field
+            label="Välj lösenord"
+            htmlFor="admin-password"
+            aside="Minst 6 tecken"
+          >
             <PasswordInput
               id="admin-password"
               minLength={6}
@@ -50,18 +50,18 @@ export default function VerifyAdminForm({ token }: { token: string }) {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
-          </div>
+          </Field>
           <button
             type="submit"
             disabled={loading || password.length < 6}
-            className={`${buttonPrimary} w-full`}
+            className={`${buttonPrimary} ${buttonLg} w-full`}
           >
             {loading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
             ) : (
-              <ShieldCheck className="h-4 w-4" />
+              <ShieldCheck className="h-4 w-4" aria-hidden />
             )}
-            Verifiera och öppna adminpanelen
+            Verifiera
           </button>
         </form>
       )}

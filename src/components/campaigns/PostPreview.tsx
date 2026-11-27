@@ -32,7 +32,6 @@ import {
 } from "@/lib/brandProfile";
 import BrandAvatar from "@/components/ui/BrandAvatar";
 
-/** The post fields the previews show (saved or still being edited). */
 export interface PreviewPost {
   platform: Platform;
   headline?: string | null;
@@ -45,14 +44,12 @@ export interface PreviewPost {
 
 export interface PreviewProps {
   post: PreviewPost;
-  /** Brand name shown as the sender/account. */
   orgName: string;
   profile: BrandProfileLike | null;
   imageUrl?: string | null;
   updatingImage?: boolean;
 }
 
-/** Mock-up of how the post looks on its platform. */
 export default function PostPreview(props: PreviewProps) {
   switch (props.post.platform) {
     case "INSTAGRAM":
@@ -86,7 +83,6 @@ function PostImage({
   imageUrl?: string | null;
   orgName: string;
   updatingImage?: boolean;
-  /** Tailwind aspect class, e.g. "aspect-square". */
   aspect: string;
   dark?: boolean;
 }) {
@@ -131,7 +127,6 @@ function Caption({
   moreClass = "text-gray-500",
 }: {
   children: ReactNode;
-  /** Lines shown before "… mer". */
   lines?: 2 | 3;
   moreLabel?: string;
   moreClass?: string;
@@ -303,10 +298,10 @@ function FacebookPost({
       <div className="mx-4 grid grid-cols-3 border-t py-1 text-[15px] font-semibold text-[#65676b]">
         {(
           [
-          [ThumbsUp, "Gilla"],
-          [MessageCircle, "Kommentera"],
-          [Share2, "Dela"],
-        ] as [LucideIcon, string][]
+            [ThumbsUp, "Gilla"],
+            [MessageCircle, "Kommentera"],
+            [Share2, "Dela"],
+          ] as [LucideIcon, string][]
         ).map(([Icon, label]) => (
           <span
             key={label}
@@ -386,11 +381,11 @@ function LinkedInPost({
       <div className="mx-3 grid grid-cols-4 border-t py-1 text-[14px] font-semibold text-[rgba(0,0,0,0.6)]">
         {(
           [
-          [ThumbsUp, "Gilla"],
-          [MessageCircle, "Kommentera"],
-          [Repeat2, "Reposta"],
-          [Send, "Skicka"],
-        ] as [LucideIcon, string][]
+            [ThumbsUp, "Gilla"],
+            [MessageCircle, "Kommentera"],
+            [Repeat2, "Reposta"],
+            [Send, "Skicka"],
+          ] as [LucideIcon, string][]
         ).map(([Icon, label]) => (
           <span
             key={label}
@@ -464,7 +459,13 @@ function TikTokPost({
   );
 }
 
-function GoogleAd({ post, orgName, profile }: PreviewProps) {
+function GoogleAd({
+  post,
+  orgName,
+  profile,
+  imageUrl,
+  updatingImage,
+}: PreviewProps) {
   const domain = domainFor(profile, orgName);
   const title = [post.headline || orgName, post.cta]
     .filter(Boolean)
@@ -473,19 +474,7 @@ function GoogleAd({ post, orgName, profile }: PreviewProps) {
     <article
       className={`${frame} max-w-150 rounded-lg border border-gray-200 px-5 py-4 font-[arial,sans-serif] text-[14px] leading-5.5 text-[#4d5156]`}
     >
-      <div
-        className="mb-1 inline-flex rounded px-1.5 py-0.5 text-[14px] font-bold"
-        style={
-          profile?.brandColors?.[0]
-            ? {
-                backgroundColor: profile.brandColors[0],
-                color: textOn(profile.brandColors[0]),
-              }
-            : { backgroundColor: "#f3f4f6", color: "#202124" }
-        }
-      >
-        Sponsrad
-      </div>
+      <div className="mb-2 text-[14px] font-bold text-[#202124]">Sponsrad</div>
       <div className="flex items-center gap-3">
         <BrandAvatar
           name={orgName}
@@ -500,10 +489,24 @@ function GoogleAd({ post, orgName, profile }: PreviewProps) {
           </div>
         </div>
       </div>
-      <h3 className="mt-2 line-clamp-2 text-[20px] leading-6.5 text-[#1a0dab] hover:underline">
-        {title}
-      </h3>
-      <p className="mt-1 line-clamp-2 wrap-break-word">{post.bodyText}</p>
+      <div className="mt-2 flex items-start gap-4">
+        <div className="min-w-0 flex-1">
+          <h3 className="line-clamp-2 text-[20px] leading-6.5 text-[#1a0dab] hover:underline">
+            {title}
+          </h3>
+          <p className="mt-1 line-clamp-3 wrap-break-word">{post.bodyText}</p>
+        </div>
+        {imageUrl && (
+          <div className="w-23 shrink-0 overflow-hidden rounded-lg sm:w-26">
+            <PostImage
+              imageUrl={imageUrl}
+              orgName={orgName}
+              updatingImage={updatingImage}
+              aspect="aspect-square"
+            />
+          </div>
+        )}
+      </div>
     </article>
   );
 }

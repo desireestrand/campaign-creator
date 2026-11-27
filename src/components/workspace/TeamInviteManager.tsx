@@ -3,25 +3,21 @@
 import { useState, type FormEvent } from "react";
 import type { MemberRole } from "@prisma/client";
 import { useRouter } from "next/navigation";
-import {
-  Check,
-  Copy,
-  Crown,
-  Link2,
-  Loader2,
-  Mail,
-  Trash2,
-  X,
-} from "lucide-react";
+import { Crown, Link2, Loader2, Mail, Trash2, UserPlus } from "lucide-react";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import ErrorMessage from "@/components/ui/ErrorMessage";
-import SectionTitle from "@/components/ui/SectionTitle";
+import CardHeader from "@/components/ui/CardHeader";
+import CopyButton from "@/components/ui/CopyButton";
+import Field from "@/components/ui/Field";
+import Notice from "@/components/ui/Notice";
+import UserRow, { userListClass } from "@/components/ui/UserRow";
 import {
   createTeamInvite,
   removeTeamMember,
   revokeTeamInvite,
   transferWorkspaceOwnership,
 } from "@/utils/campaignService";
+import { formatDate } from "@/utils/format";
 import { tenantUrl } from "@/lib/domain";
 import {
   badgeNeutral,
@@ -31,10 +27,8 @@ import {
   buttonSecondary,
   buttonSm,
   cardClass,
-  cardPad,
-  inputClass,
+  inputSingleClass,
 } from "@/utils/styles";
-import UserRow, { formatDate, userListClass } from "@/components/ui/UserRow";
 
 export interface TeamMember {
   id: string;
@@ -43,7 +37,6 @@ export interface TeamMember {
   createdAt: string;
 }
 
-/** `id` is the invited user's id. */
 export interface PendingInvite {
   id: string;
   email: string;
@@ -53,6 +46,14 @@ export interface PendingInvite {
 type Generated =
   | { email: string; added: true; url?: undefined }
   | { email: string; url: string; added?: undefined };
+
+type PendingAction =
+  | { kind: "revoke"; invite: PendingInvite }
+  | { kind: "remove"; member: TeamMember }
+  | { kind: "transfer"; member: TeamMember };
+
+const errorText = (err: unknown, fallback: string) =>
+  err instanceof Error ? err.message : fallback;
 
 export default function TeamInviteManager({
   slug,
@@ -72,29 +73,22 @@ export default function TeamInviteManager({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [generated, setGenerated] = useState<Generated | null>(null);
-  const [copied, setCopied] = useState<string | null>(null);
-  const [inviteToRevoke, setInviteToRevoke] = useState<PendingInvite | null>(
-    null,
-  );
-  const [revoking, setRevoking] = useState(false);
-  const [memberToRemove, setMemberToRemove] = useState<TeamMember | null>(
-    null,
-  );
-  const [removing, setRemoving] = useState(false);
-  const [newOwner, setNewOwner] = useState<TeamMember | null>(null);
-  const [transferring, setTransferring] = useState(false);
+  const [pending, setPending] = useState<PendingAction | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
+  const [actionError, setActionError] = useState("");
 
   const currentOwner = members.find((m) => m.role === "OWNER");
   const youAreOwner = currentOwner?.email === currentUserEmail;
-
-  const inviteUrl = (token: string) => tenantUrl(slug, `/invite/${token}`);
 
   async function sendInvite(inviteEmail: string) {
     const result = await createTeamInvite(inviteEmail);
     setGenerated(
       result.added
         ? { email: inviteEmail, added: true }
-        : { email: inviteEmail, url: inviteUrl(result.token) },
+        : {
+            email: inviteEmail,
+            url: tenantUrl(slug, `/invite/${result.token}`),
+          },
     );
     router.refresh();
   }
@@ -104,9 +98,7 @@ export default function TeamInviteManager({
     try {
       await sendInvite(inv.email);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Kunde inte skapa en ny länk",
-      );
+      setError(errorText(err, "Kunde inte skapa en ny länk"));
     }
   }
 
@@ -115,175 +107,147 @@ export default function TeamInviteManager({
     setLoading(true);
     setError("");
     setGenerated(null);
-
     try {
       await sendInvite(email);
       setEmail("");
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Vi kunde inte skapa inbjudan. Försök igen.",
-      );
+      setError(errorText(err, "Kunde inte skapa inbjudan"));
     } finally {
       setLoading(false);
     }
   }
 
-  async function handleConfirmRevoke() {
-    if (!inviteToRevoke) return;
-    setRevoking(true);
+  function openAction(action: PendingAction) {
+    setActionError("");
+    setPending(action);
+  }
+
+  async function handleConfirm() {
+    if (!pending) return;
+    setActionBusy(true);
+    setActionError("");
     try {
-      await revokeTeamInvite(inviteToRevoke.id);
-      setInviteToRevoke(null);
+      if (pending.kind === "revoke") {
+        await revokeTeamInvite(pending.invite.id);
+      } else if (pending.kind === "remove") {
+        await removeTeamMember(pending.member.id);
+      } else {
+        await transferWorkspaceOwnership(pending.member.id);
+      }
+      setPending(null);
       router.refresh();
     } catch (err) {
-      alert(
-        err instanceof Error ? err.message : "Kunde inte återkalla inbjudan",
-      );
+      setActionError(errorText(err, "Åtgärden misslyckades"));
     } finally {
-      setRevoking(false);
+      setActionBusy(false);
     }
   }
 
-  async function handleConfirmRemove() {
-    if (!memberToRemove) return;
-    setRemoving(true);
-    try {
-      await removeTeamMember(memberToRemove.id);
-      setMemberToRemove(null);
-      router.refresh();
-    } catch (err) {
-      alert(
-        err instanceof Error ? err.message : "Kunde inte ta bort medlemmen",
-      );
-    } finally {
-      setRemoving(false);
-    }
-  }
-
-  async function handleConfirmTransfer() {
-    if (!newOwner) return;
-    setTransferring(true);
-    try {
-      await transferWorkspaceOwnership(newOwner.id);
-      setNewOwner(null);
-      router.refresh();
-    } catch (err) {
-      alert(
-        err instanceof Error ? err.message : "Kunde inte överlåta ägarskapet",
-      );
-    } finally {
-      setTransferring(false);
-    }
-  }
-
-  async function copyLink(url: string, key: string) {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(key);
-    } catch {
-      setCopied(`${key}:error`);
-    }
-    setTimeout(() => setCopied(null), 2000);
-  }
-
-  function renderCopyButton(url: string, id: string, primary = false) {
-    const state =
-      copied === id ? "ok" : copied === `${id}:error` ? "error" : "idle";
-    const Icon = state === "ok" ? Check : state === "error" ? X : Copy;
-    return (
-      <button
-        type="button"
-        onClick={() => copyLink(url, id)}
-        className={`${primary ? buttonPrimary : buttonSecondary} ${buttonSm} shrink-0`}
-      >
-        <Icon className="h-3.5 w-3.5" />
-        Kopiera länk
-        <span aria-live="polite" className="sr-only">
-          {state === "ok"
-            ? "Kopierad"
-            : state === "error"
-              ? "Kopieringen misslyckades"
-              : ""}
-        </span>
-      </button>
-    );
-  }
+  const modal = !pending
+    ? null
+    : pending.kind === "revoke"
+      ? {
+          title: "Återkalla inbjudan?",
+          description: `Inbjudan till ${pending.invite.email} tas bort.`,
+          confirmText: "Återkalla",
+          variant: "danger" as const,
+        }
+      : pending.kind === "remove"
+        ? {
+            title: "Ta bort medlem?",
+            description: `${pending.member.email} förlorar åtkomsten till arbetsytan.`,
+            confirmText: "Ta bort",
+            variant: "danger" as const,
+          }
+        : {
+            title: "Överlåta ägarskapet?",
+            description: youAreOwner
+              ? `${pending.member.email} blir ny ägare och du blir medlem.`
+              : `${pending.member.email} blir ny ägare${currentOwner ? ` och ${currentOwner.email} blir medlem` : ""}.`,
+            confirmText: "Gör till ägare",
+            variant: "primary" as const,
+          };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 text-xs">
       {canManageTeam && (
-        <section className={`${cardClass} ${cardPad} space-y-4`}>
-          <SectionTitle>Bjud in</SectionTitle>
-          <ErrorMessage message={error} />
+        <section className={`${cardClass} overflow-hidden`}>
+          <CardHeader title="Bjud in" icon={UserPlus} />
 
-          <form
-            onSubmit={handleInvite}
-            className="flex flex-col gap-3 sm:flex-row"
-          >
-            <input
-              id="invite-email"
-              type="email"
-              required
-              aria-label="E-post"
-              placeholder="kollega@foretag.se"
-              disabled={loading}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className={`${inputClass} sm:flex-1`}
-            />
-            <button type="submit" disabled={loading} className={buttonPrimary}>
-              {loading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Link2 className="h-4 w-4" />
-              )}
-              Skapa länk
-            </button>
-          </form>
+          <div className="space-y-4 p-6">
+            <ErrorMessage message={error} />
 
-          {generated?.added && (
-            <p
-              role="status"
-              className="rounded-lg border border-pink-200 bg-pink-50 p-4 text-sm text-pink-900"
-            >
-              <span className="font-medium">{generated.email}</span> har redan
-              ett konto och har lagts till i arbetsytan.
-            </p>
-          )}
+            <form onSubmit={handleInvite}>
+              <Field label="E-post" htmlFor="invite-email">
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <input
+                    id="invite-email"
+                    type="email"
+                    required
+                    placeholder="kollega@foretag.se"
+                    disabled={loading}
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className={`${inputSingleClass} sm:flex-1`}
+                  />
+                  <button
+                    type="submit"
+                    disabled={loading || !email.trim()}
+                    className={buttonPrimary}
+                  >
+                    {loading ? (
+                      <Loader2
+                        className="h-3.5 w-3.5 animate-spin"
+                        aria-hidden
+                      />
+                    ) : (
+                      <Link2 className="h-3.5 w-3.5" aria-hidden />
+                    )}
+                    Bjud in
+                  </button>
+                </div>
+              </Field>
+            </form>
 
-          {generated?.url && (
-            <div
-              role="status"
-              className="space-y-3 rounded-lg border border-pink-200 bg-pink-50 p-4"
-            >
-              <p className="text-sm text-pink-900">
-                Skicka länken till{" "}
-                <span className="font-medium">{generated.email}</span>:
-              </p>
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                <code className="min-w-0 flex-1 truncate rounded-md bg-white px-3 py-2 font-mono text-xs">
-                  {generated.url}
-                </code>
-                {renderCopyButton(generated.url, "new", true)}
-              </div>
-            </div>
-          )}
+            {generated?.added && (
+              <Notice tone="success">
+                {generated.email} har lagts till i arbetsytan.
+              </Notice>
+            )}
+
+            {generated?.url && (
+              <Notice tone="info">
+                <div className="space-y-2">
+                  <div>Inbjudningslänk för {generated.email}</div>
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <code className="min-w-0 flex-1 truncate rounded-md border border-pink-100 bg-white px-2.5 py-1.5 font-mono font-normal text-gray-900">
+                      {generated.url}
+                    </code>
+                    <CopyButton
+                      text={generated.url}
+                      label="Kopiera länk"
+                      primary
+                    />
+                  </div>
+                </div>
+              </Notice>
+            )}
+          </div>
         </section>
       )}
 
       {canManageTeam && pendingInvites.length > 0 && (
-        <section className={`${cardClass} ${cardPad} space-y-2`}>
-          <SectionTitle count={pendingInvites.length}>
-            Väntande inbjudningar
-          </SectionTitle>
+        <section className={`${cardClass} overflow-hidden`}>
+          <CardHeader
+            title="Väntande inbjudningar"
+            count={pendingInvites.length}
+          />
           <ul className={userListClass}>
             {pendingInvites.map((inv) => (
               <UserRow
                 key={inv.id}
                 email={inv.email}
-                icon={<Mail className="h-4 w-4" />}
+                icon={<Mail className="h-3.5 w-3.5" />}
                 meta={`Går ut ${formatDate(inv.expiresAt)}`}
                 actions={
                   <>
@@ -292,15 +256,17 @@ export default function TeamInviteManager({
                       onClick={() => handleNewLink(inv)}
                       className={`${buttonSecondary} ${buttonSm}`}
                     >
-                      <Link2 className="h-3.5 w-3.5" />
+                      <Link2 className="h-3.5 w-3.5" aria-hidden />
                       Ny länk
                     </button>
                     <button
                       type="button"
-                      onClick={() => setInviteToRevoke(inv)}
+                      onClick={() =>
+                        openAction({ kind: "revoke", invite: inv })
+                      }
                       className={`${buttonDangerSoft} ${buttonSm}`}
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden />
                       Återkalla
                     </button>
                   </>
@@ -311,8 +277,8 @@ export default function TeamInviteManager({
         </section>
       )}
 
-      <section className={`${cardClass} ${cardPad} space-y-2`}>
-        <SectionTitle count={members.length}>Medlemmar</SectionTitle>
+      <section className={`${cardClass} overflow-hidden`}>
+        <CardHeader title="Medlemmar" count={members.length} />
         <ul className={userListClass}>
           {members.map((m) => (
             <UserRow
@@ -335,18 +301,20 @@ export default function TeamInviteManager({
                   <>
                     <button
                       type="button"
-                      onClick={() => setNewOwner(m)}
+                      onClick={() =>
+                        openAction({ kind: "transfer", member: m })
+                      }
                       className={`${buttonSecondary} ${buttonSm}`}
                     >
-                      <Crown className="h-3.5 w-3.5" />
+                      <Crown className="h-3.5 w-3.5" aria-hidden />
                       Gör till ägare
                     </button>
                     <button
                       type="button"
-                      onClick={() => setMemberToRemove(m)}
+                      onClick={() => openAction({ kind: "remove", member: m })}
                       className={`${buttonDangerSoft} ${buttonSm}`}
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden />
                       Ta bort
                     </button>
                   </>
@@ -358,49 +326,17 @@ export default function TeamInviteManager({
       </section>
 
       <ConfirmModal
-        isOpen={!!inviteToRevoke}
-        title="Återkalla inbjudan?"
-        description={
-          inviteToRevoke
-            ? `Länken till ${inviteToRevoke.email} slutar fungera och personen tas bort från arbetsytan.`
-            : ""
-        }
-        confirmText="Återkalla"
-        pending={revoking}
-        onConfirm={handleConfirmRevoke}
-        onClose={() => setInviteToRevoke(null)}
-      />
-
-      <ConfirmModal
-        isOpen={!!memberToRemove}
-        title="Ta bort medlem?"
-        description={
-          memberToRemove
-            ? `${memberToRemove.email} förlorar åtkomsten till arbetsytan.`
-            : ""
-        }
-        confirmText="Ta bort"
-        pending={removing}
-        onConfirm={handleConfirmRemove}
-        onClose={() => setMemberToRemove(null)}
-      />
-
-      <ConfirmModal
-        isOpen={!!newOwner}
-        variant="primary"
-        title="Överlåta ägarskapet?"
-        description={
-          !newOwner
-            ? ""
-            : youAreOwner
-              ? `${newOwner.email} blir ägare och du blir medlem.`
-              : `${newOwner.email} blir ägare${currentOwner ? ` och ${currentOwner.email} blir medlem` : ""}.`
-        }
-        confirmText="Gör till ägare"
-        pending={transferring}
-        onConfirm={handleConfirmTransfer}
-        onClose={() => setNewOwner(null)}
-      />
+        isOpen={!!modal}
+        title={modal?.title ?? ""}
+        description={modal?.description}
+        confirmText={modal?.confirmText}
+        variant={modal?.variant}
+        pending={actionBusy}
+        onConfirm={handleConfirm}
+        onClose={() => setPending(null)}
+      >
+        <ErrorMessage message={actionError} />
+      </ConfirmModal>
     </div>
   );
 }

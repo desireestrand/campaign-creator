@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { rootUrl } from "@/lib/domain";
 import type { ReactNode } from "react";
-import { cardClass, pageTitle } from "@/utils/styles";
+import { cardClass, mutedText } from "@/utils/styles";
 
 export default function AuthLayout({
   title,
@@ -15,35 +15,35 @@ export default function AuthLayout({
   footer?: ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-gray-50 px-4 py-10 sm:gap-8 sm:py-16">
+    <div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-gray-50 px-4 py-12 text-xs">
       <a
         href={rootUrl("/")}
-        className="flex items-center gap-2.5 rounded-md text-lg font-bold"
+        className="flex items-center gap-2.5 rounded-lg text-base font-bold tracking-tight text-gray-900"
       >
         <Image
           src="/floda-logo.png"
           alt=""
-          width={32}
-          height={32}
-          className="h-8 w-8 shrink-0"
-          preload
+          width={28}
+          height={28}
+          className="h-7 w-7 shrink-0"
+          priority
         />
         Flöda
       </a>
 
-      <div className={`${cardClass} w-full max-w-md space-y-6 p-6 sm:p-8`}>
-        <div className="space-y-1.5">
-          <h1 className={pageTitle}>{title}</h1>
+      <div className={`${cardClass} w-full max-w-md overflow-hidden`}>
+        <div className="border-b border-gray-200 px-6 py-4">
+          <h1 className="text-base font-semibold text-gray-900">{title}</h1>
           {subtitle && (
-            <p className="truncate font-mono text-sm text-gray-500">
+            <p className={`mt-0.5 truncate font-mono text-xs ${mutedText}`}>
               {subtitle}
             </p>
           )}
         </div>
-        {children}
+        <div className="p-6">{children}</div>
       </div>
 
-      {footer && <div className="text-sm text-gray-500">{footer}</div>}
+      {footer && <div className={`text-xs ${mutedText}`}>{footer}</div>}
     </div>
   );
 }

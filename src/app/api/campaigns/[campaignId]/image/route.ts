@@ -2,9 +2,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { z } from "zod";
 import { requireTenantUser } from "@/middleware/auth";
 import { validateJsonBody } from "@/validators/validate";
+import type { Variant } from "@prisma/client";
 import {
   MAX_UPLOAD_BYTES,
   regenerateImageSchema,
+  variantSchema,
 } from "@/validators/campaignValidator";
 import { generateCampaignImage } from "@/lib/ai/campaignAi";
 import { resolveAiConfig } from "@/lib/ai/config";
@@ -27,6 +29,7 @@ export async function POST(
     if (!campaign) throw notFound("Kampanjen hittades inte");
 
     let imageUrl: string;
+    let slot: Variant;
     const contentType = req.headers.get("content-type") ?? "";
 
     if (contentType.includes("multipart/form-data")) {
@@ -36,6 +39,10 @@ export async function POST(
       } catch {
         throw badRequest("Ogiltig formulärförfrågan");
       }
+
+      const parsedSlot = variantSchema.safeParse(formData.get("slot") ?? "A");
+      if (!parsedSlot.success) throw badRequest("Ogiltigt bildalternativ");
+      slot = parsedSlot.data;
 
       const file = formData.get("file");
       if (!(file instanceof File)) {
@@ -53,8 +60,10 @@ export async function POST(
       const buffer = Buffer.from(await file.arrayBuffer());
       imageUrl = await saveTenantImage(tenantId, buffer, ext);
     } else if (contentType.includes("application/json")) {
-      const { prompt: customPrompt }: z.output<typeof regenerateImageSchema> =
+      const body: z.output<typeof regenerateImageSchema> =
         await validateJsonBody(req, regenerateImageSchema);
+      const customPrompt = body.prompt;
+      slot = body.slot;
       const prompt =
         customPrompt ||
         `${campaign.title}. ${campaign.prompt.slice(0, 300)}. ${campaign.imageStyle ?? "Clean modern marketing photograph"}`;
@@ -81,8 +90,8 @@ export async function POST(
       throw badRequest("Content-Type stöds inte");
     }
 
-    const updated = await replaceCampaignImage(campaign, imageUrl);
-    return NextResponse.json({ imageUrl: updated.imageUrl });
+    const saved = await replaceCampaignImage(campaign, imageUrl, slot);
+    return NextResponse.json({ imageUrl: saved, slot });
   } catch (error) {
     return handleRouteError(
       req,

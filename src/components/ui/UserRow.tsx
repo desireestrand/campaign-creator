@@ -1,20 +1,13 @@
 import type { ReactNode } from "react";
-import { subtleText } from "@/utils/styles";
+import { mutedText, textMeta, textPrimary } from "@/utils/styles";
 
-export const userListClass = "divide-y";
-
-export function formatDate(iso: string | Date) {
-  return new Date(iso).toLocaleDateString("sv-SE", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
+export const userListClass = "divide-y divide-gray-200";
 
 export default function UserRow({
   email,
   icon,
   badges,
+  detail,
   meta,
   actions,
   className = "",
@@ -22,37 +15,44 @@ export default function UserRow({
   email: string;
   icon?: ReactNode;
   badges?: ReactNode;
+  detail?: ReactNode;
   meta?: ReactNode;
   actions?: ReactNode;
   className?: string;
 }) {
   return (
     <li
-      className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-3 py-3.5 text-sm ${className}`}
+      className={`flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-2.5 text-xs ${className}`}
     >
       <div className="flex min-w-0 items-center gap-3">
         <span
           aria-hidden
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-semibold uppercase text-gray-600"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-gray-50 text-xs font-semibold uppercase text-gray-600"
         >
           {icon ?? email?.[0]}
         </span>
         <div className="min-w-0">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="truncate font-medium">{email}</span>
+            <span className={`truncate ${textPrimary}`}>{email}</span>
             {badges}
           </div>
-          {meta && (
-            <div
-              className={`mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs ${subtleText}`}
-            >
-              {meta}
+          {(detail || meta) && (
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+              {detail && (
+                <span className={`truncate ${mutedText}`}>{detail}</span>
+              )}
+              {detail && meta && (
+                <span aria-hidden className="text-gray-300">
+                  ·
+                </span>
+              )}
+              {meta && <span className={textMeta}>{meta}</span>}
             </div>
           )}
         </div>
       </div>
       {actions && (
-        <div className="flex flex-wrap items-center gap-2">{actions}</div>
+        <div className="flex flex-wrap items-center gap-1.5">{actions}</div>
       )}
     </li>
   );

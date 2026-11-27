@@ -2,8 +2,12 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { Sparkles, Loader2 } from "lucide-react";
+import {
+  ChevronDown,
+  Loader2,
+  SlidersHorizontal,
+  Sparkles,
+} from "lucide-react";
 import type { Awareness } from "@prisma/client";
 import {
   AWARENESS,
@@ -12,66 +16,34 @@ import {
 } from "@/lib/campaignOptions";
 import { generateCampaign } from "@/utils/campaignService";
 import ErrorMessage from "@/components/ui/ErrorMessage";
-import SectionTitle from "@/components/ui/SectionTitle";
+import Field, { CharCount } from "@/components/ui/Field";
+import SegmentedControl from "@/components/ui/SegmentedControl";
 import {
+  badgeOwner,
+  buttonLg,
   buttonPrimary,
   cardClass,
-  cardPad,
+  cardFooter,
   inputClass,
-  labelClass,
+  inputSingleClass,
   mutedText,
 } from "@/utils/styles";
 
-function AwarenessToggle({
-  value,
-  onChange,
-}: {
-  value: Awareness;
-  onChange: (value: Awareness) => void;
-}) {
-  return (
-    <div>
-      <span id="awareness-label" className={labelClass}>
-        Målgruppens kännedom
-      </span>
-      <div
-        role="radiogroup"
-        aria-labelledby="awareness-label"
-        className="grid grid-cols-2 gap-1 rounded-lg border bg-gray-100 p-1"
-      >
-        {(Object.entries(AWARENESS) as [Awareness, AwarenessOption][]).map(([id, option]) => {
-          const active = value === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              title={option.hint}
-              onClick={() => onChange(id)}
-              className={`rounded-md px-3 py-2 text-sm font-medium transition ${
-                active
-                  ? "bg-white text-gray-900 shadow-sm"
-                  : "text-gray-500 hover:text-gray-900"
-              }`}
-            >
-              {option.label}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
+const AWARENESS_OPTIONS = (
+  Object.entries(AWARENESS) as [Awareness, AwarenessOption][]
+).map(([value, option]) => ({ value, label: option.label }));
 
 export default function CampaignForm() {
   const router = useRouter();
   const [prompt, setPrompt] = useState("");
   const [awareness, setAwareness] = useState<Awareness>("COLD");
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [imageStyle, setImageStyle] = useState("");
   const [ctaLink, setCtaLink] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  const hasAdvancedValues = Boolean(imageStyle.trim() || ctaLink.trim());
 
   async function handleGenerate(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -101,95 +73,121 @@ export default function CampaignForm() {
     <form
       onSubmit={handleGenerate}
       aria-busy={loading}
-      className={`${cardClass} ${cardPad} space-y-6`}
+      className={`${cardClass} flex flex-col overflow-hidden text-xs`}
     >
-      <SectionTitle>Ny kampanj</SectionTitle>
-
-      <ErrorMessage message={error} />
-
-      <fieldset disabled={loading} className="space-y-5">
-        <div>
-          <label htmlFor="prompt" className={labelClass}>
-            Beskriv kampanjen
-          </label>
-          <textarea
-            id="prompt"
-            required
-            rows={7}
-            maxLength={CAMPAIGN_PROMPT_MAX}
-            placeholder="Vad handlar kampanjen om, vad vill ni uppnå, vem riktar den sig till och vilken ton ska den ha? T.ex. Vi lanserar vår nya ekologiska cold brew med havremjölk i Stockholm. Målet är att driva onlineförsäljning under lanseringsveckan med 20 % rabatt på första beställningen. Målgrupp: miljömedvetna 25–40-åringar. Ton: kvick och personlig."
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            className={inputClass}
-          />
-          <div
-            className={`mt-1 flex justify-between gap-4 text-xs ${mutedText}`}
-          >
-            <span>
-              Varumärke, ton och ord att undvika hämtas från{" "}
-              <Link href="/profile" className="underline hover:text-gray-900">
-                varumärkesprofilen
-              </Link>
-              .
-            </span>
-            <span className="shrink-0 tabular-nums">
-              {prompt.length} / {CAMPAIGN_PROMPT_MAX}
-            </span>
+      <fieldset disabled={loading} className="divide-y divide-gray-200">
+        {error && (
+          <div className="px-6 py-4">
+            <ErrorMessage message={error} />
           </div>
+        )}
+
+        <div className="p-6">
+          <Field
+            label="Vad handlar kampanjen om?"
+            htmlFor="prompt"
+            aside={
+              <CharCount value={prompt.length} max={CAMPAIGN_PROMPT_MAX} />
+            }
+          >
+            <textarea
+              id="prompt"
+              required
+              autoFocus
+              rows={5}
+              maxLength={CAMPAIGN_PROMPT_MAX}
+              placeholder="Beskriv erbjudande, mål och målgrupp. T.ex. Lansering av ekologisk cold brew med 20 % rabatt första veckan…"
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              className={`${inputClass} resize-y text-sm leading-relaxed`}
+            />
+          </Field>
         </div>
 
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-3 md:gap-6">
-          <AwarenessToggle value={awareness} onChange={setAwareness} />
+        <div className="p-6">
+          <Field label="Målgrupp">
+            <div className="flex flex-wrap items-center gap-3">
+              <SegmentedControl
+                label="Målgrupp"
+                options={AWARENESS_OPTIONS}
+                value={awareness}
+                onChange={setAwareness}
+              />
+              <span className={mutedText}>{AWARENESS[awareness].hint}</span>
+            </div>
+          </Field>
+        </div>
 
-          <div>
-            <label htmlFor="imageStyle" className={labelClass}>
-              Bildstil
-            </label>
-            <input
-              id="imageStyle"
-              type="text"
-              maxLength={200}
-              placeholder="t.ex. Livsstilsfoto i naturligt ljus"
-              value={imageStyle}
-              onChange={(e) => setImageStyle(e.target.value)}
-              className={inputClass}
+        <div>
+          <button
+            type="button"
+            onClick={() => setShowAdvanced((v) => !v)}
+            aria-expanded={showAdvanced}
+            className="flex w-full items-center justify-between px-6 py-3.5 text-left font-medium text-gray-700 transition hover:bg-gray-50"
+          >
+            <span className="flex items-center gap-2">
+              <SlidersHorizontal
+                className="h-3.5 w-3.5 text-gray-400"
+                aria-hidden
+              />
+              Kampanjinställningar
+              {hasAdvancedValues && !showAdvanced && (
+                <span className={badgeOwner}>Anpassad</span>
+              )}
+            </span>
+            <ChevronDown
+              className={`h-4 w-4 text-gray-400 transition-transform ${
+                showAdvanced ? "rotate-180" : ""
+              }`}
+              aria-hidden
             />
-          </div>
+          </button>
 
-          <div>
-            <label htmlFor="ctaLink" className={labelClass}>
-              CTA-länk
-            </label>
-            <input
-              id="ctaLink"
-              type="text"
-              inputMode="url"
-              autoComplete="url"
-              maxLength={300}
-              placeholder="t.ex. blacafe.se/kampanj"
-              value={ctaLink}
-              onChange={(e) => setCtaLink(e.target.value)}
-              className={inputClass}
-            />
-          </div>
+          {showAdvanced && (
+            <div className="grid gap-4 border-t border-gray-100 bg-gray-50/40 p-6 sm:grid-cols-2">
+              <Field label="Bildstil" htmlFor="imageStyle">
+                <input
+                  id="imageStyle"
+                  type="text"
+                  maxLength={200}
+                  placeholder="t.ex. Livsstilsfoto i naturligt ljus"
+                  value={imageStyle}
+                  onChange={(e) => setImageStyle(e.target.value)}
+                  className={inputSingleClass}
+                />
+              </Field>
+
+              <Field label="CTA-länk" htmlFor="ctaLink">
+                <input
+                  id="ctaLink"
+                  type="text"
+                  inputMode="url"
+                  autoComplete="url"
+                  maxLength={300}
+                  placeholder="t.ex. blacafe.se/kampanj"
+                  value={ctaLink}
+                  onChange={(e) => setCtaLink(e.target.value)}
+                  className={`${inputSingleClass} font-mono`}
+                />
+              </Field>
+            </div>
+          )}
         </div>
       </fieldset>
 
-      <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:gap-4">
-        <button type="submit" disabled={loading} className={buttonPrimary}>
-          {loading ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Sparkles className="h-4 w-4" />
-          )}
-          Generera kampanj
-        </button>
-        <p
-          role="status"
-          className={`text-xs ${mutedText} ${loading ? "" : "invisible"}`}
+      <div className={cardFooter}>
+        <button
+          type="submit"
+          disabled={loading || !prompt.trim()}
+          className={`${buttonPrimary} ${buttonLg} ml-auto`}
         >
-          Det kan ta en liten stund.
-        </p>
+          {loading ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+          ) : (
+            <Sparkles className="h-4 w-4" aria-hidden />
+          )}
+          <span aria-live="polite">{loading ? "Genererar…" : "Generera"}</span>
+        </button>
       </div>
     </form>
   );

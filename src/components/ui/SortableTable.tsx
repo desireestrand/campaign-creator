@@ -11,6 +11,7 @@ export interface Column<Row> {
   firstDir?: SortDir;
   alignRight?: boolean;
   srOnly?: boolean;
+  className?: string;
 }
 
 export interface SortState {
@@ -61,7 +62,7 @@ export function SortableTableHead<Row>({
   onSort: (col: Column<Row>) => void;
 }) {
   return (
-    <thead className="border-b bg-gray-50 text-gray-600">
+    <thead className="border-b border-gray-200 bg-gray-50 text-gray-600">
       <tr>
         {columns.map((col) => {
           const active = sort.label === col.label;
@@ -81,9 +82,9 @@ export function SortableTableHead<Row>({
                     : "descending"
                   : undefined
               }
-              className={`px-5 py-4 font-medium ${
+              className={`px-4 py-3.5 font-medium ${
                 col.alignRight ? "text-right" : ""
-              }`}
+              } ${col.className ?? ""}`}
             >
               {col.srOnly ? (
                 <span className="sr-only">{col.label}</span>

@@ -9,9 +9,15 @@ import { handleRouteError } from "@/utils/handleRouteError";
 
 export async function POST(req: NextRequest) {
   try {
-    const { orgName, subdomain, email, password }: z.output<
-      typeof registerSchema
-    > = await validateJsonBody(req, registerSchema);
+    const {
+      orgName,
+      subdomain,
+      email,
+      password,
+    }: z.output<typeof registerSchema> = await validateJsonBody(
+      req,
+      registerSchema,
+    );
 
     const adminEmail = process.env.ADMIN_EMAIL;
     const isAdminEmail = !!adminEmail && email === normalizeEmail(adminEmail);

@@ -12,6 +12,18 @@ export const HANDLE_PLATFORMS = [
 
 export type HandlePlatform = (typeof HANDLE_PLATFORMS)[number];
 
+const storedHandlesSchema = z.partialRecord(
+  z.enum(HANDLE_PLATFORMS),
+  z.string().nullable(),
+);
+
+export type Handles = z.infer<typeof storedHandlesSchema>;
+
+export function parseHandles(value: unknown): Handles {
+  const result = storedHandlesSchema.safeParse(value);
+  return result.success ? result.data : {};
+}
+
 export const MAX_BRAND_COLORS = 6;
 
 export const BRAND_DESCRIPTION_MAX = 5000;

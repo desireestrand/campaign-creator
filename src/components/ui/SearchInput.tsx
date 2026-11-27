@@ -1,32 +1,32 @@
-"use client";
-
 import { Search } from "lucide-react";
-import { inputClass, subtleText } from "@/utils/styles";
+import { inputSingleClass } from "@/utils/styles";
 
 export default function SearchInput({
-  label,
   value,
   onChange,
-  className = "",
+  placeholder,
+  label,
+  className = "sm:w-72",
 }: {
-  label: string;
   value: string;
   onChange: (value: string) => void;
+  placeholder: string;
+  label?: string;
   className?: string;
 }) {
   return (
     <div className={`relative ${className}`}>
       <Search
-        className={`pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${subtleText}`}
+        className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-gray-400"
         aria-hidden
       />
       <input
         type="search"
-        aria-label={label}
-        placeholder={label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={`${inputClass} pl-9`}
+        placeholder={placeholder}
+        aria-label={label ?? placeholder}
+        className={`${inputSingleClass} pl-8.5`}
       />
     </div>
   );

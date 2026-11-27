@@ -6,12 +6,8 @@ import ErrorMessage from "@/components/ui/ErrorMessage";
 import PasswordInput from "@/components/ui/PasswordInput";
 import AuthLayout from "@/components/auth/AuthLayout";
 import { acceptTeamInvite } from "@/utils/campaignService";
-import {
-  buttonPrimary,
-  hintClass,
-  inputClass,
-  labelClass,
-} from "@/utils/styles";
+import Field from "@/components/ui/Field";
+import { buttonLg, buttonPrimary, inputSingleClass } from "@/utils/styles";
 
 export default function AcceptInviteForm({
   token,
@@ -22,7 +18,6 @@ export default function AcceptInviteForm({
   token: string;
   email: string;
   tenantName: string;
-  /** Ask for the existing password instead of a new one. */
   hasAccount?: boolean;
 }) {
   const [password, setPassword] = useState("");
@@ -44,28 +39,27 @@ export default function AcceptInviteForm({
       setLoading(false);
     }
   }
+
   return (
     <AuthLayout title={`Gå med i ${tenantName}`}>
-      <form onSubmit={handleSubmit} className="space-y-5">
+      <form onSubmit={handleSubmit} className="space-y-4">
         <ErrorMessage message={error} />
 
-        <div>
-          <label htmlFor="invite-email" className={labelClass}>
-            E-post
-          </label>
+        <Field label="E-post" htmlFor="invite-email">
           <input
             id="invite-email"
             type="email"
             value={email}
             readOnly
-            className={`${inputClass} bg-gray-50 text-gray-500`}
+            className={`${inputSingleClass} bg-gray-50 text-gray-500`}
           />
-        </div>
+        </Field>
 
-        <div>
-          <label htmlFor="password" className={labelClass}>
-            {hasAccount ? "Ditt lösenord" : "Välj lösenord"}
-          </label>
+        <Field
+          label={hasAccount ? "Ditt lösenord" : "Välj lösenord"}
+          htmlFor="password"
+          aside={hasAccount ? undefined : "Minst 6 tecken"}
+        >
           <PasswordInput
             id="password"
             required
@@ -76,22 +70,17 @@ export default function AcceptInviteForm({
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
-          <p className={hintClass}>
-            {hasAccount
-              ? "Arbetsytan läggs till på ditt befintliga konto."
-              : "Minst 6 tecken."}
-          </p>
-        </div>
+        </Field>
 
         <button
           type="submit"
           disabled={loading}
-          className={`${buttonPrimary} w-full`}
+          className={`${buttonPrimary} ${buttonLg} w-full`}
         >
           {loading ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
           ) : (
-            <LogIn className="h-4 w-4" />
+            <LogIn className="h-4 w-4" aria-hidden />
           )}
           Gå med
         </button>

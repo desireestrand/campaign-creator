@@ -1,24 +1,28 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import { redirect } from "next/navigation";
-import { canDeleteOwnAccount } from "@/database/users";
-import { CAMPAIGNS_PATH, WORKSPACE_NAV_ITEMS } from "@/lib/navigation";
-import Header from "@/components/layout/Header";
-import Footer from "@/components/layout/Footer";
+import WorkspaceShell from "@/components/layout/WorkspaceShell";
 import PageHeader from "@/components/layout/PageHeader";
-import PageWrapper from "@/components/layout/PageWrapper";
-import SlugStatusNotice from "@/components/workspace/SlugStatusNotice";
 import WorkspaceProfileForm from "@/components/workspace/WorkspaceProfileForm";
 import { rootUrl, workspaceLoginUrl } from "@/lib/domain";
 import { toProfileFormValues } from "@/lib/profileFormValues";
-import {
-  canAccessWorkspace,
-  getCurrentUser,
-  isSuperAdmin,
-} from "@/middleware/auth";
+import { canAccessWorkspace, getCurrentUser } from "@/middleware/auth";
 import { getTenantProfile } from "@/database/tenants";
 
-export const metadata = { title: "Varumärkesprofil · Flöda" };
+export const metadata: Metadata = { title: "Varumärkesprofil" };
 
-export default async function ProfilePage({
+export default function ProfilePage(
+  props: Parameters<typeof ProfilePageContent>[0],
+) {
+  return (
+    <Suspense fallback={<LoadingSpinner />}>
+      <ProfilePageContent {...props} />
+    </Suspense>
+  );
+}
+
+async function ProfilePageContent({
   params,
 }: {
   params: Promise<{ slug: string }>;
@@ -34,33 +38,22 @@ export default async function ProfilePage({
   if (!tenant) redirect(rootUrl("/workspaces"));
 
   return (
-    <div className="flex min-h-screen flex-col bg-gray-50">
-      <Header
-        title={tenant.name}
-        subtitle="Arbetsyta"
-        homeHref={CAMPAIGNS_PATH}
-        navItems={WORKSPACE_NAV_ITEMS}
-        email={user.email}
-        canSwitchWorkspace={user.memberships.length > 1}
-        canDeleteAccount={await canDeleteOwnAccount(user)}
-        adminHref={isSuperAdmin(user) ? rootUrl("/admin") : undefined}
+    <WorkspaceShell
+      user={user}
+      workspace={{
+        tenantId: tenant.id,
+        slug: tenant.slug,
+        name: tenant.name,
+        avatarUrl: tenant.avatarUrl,
+        brandColors: tenant.brandColors,
+      }}
+      width="wide"
+    >
+      <PageHeader title="Varumärkesprofil" />
+      <WorkspaceProfileForm
+        name={tenant.name}
+        initialProfile={toProfileFormValues(tenant)}
       />
-
-      <PageWrapper className="max-w-3xl">
-        <PageHeader title="Varumärkesprofil" />
-        <SlugStatusNotice
-          slug={tenant.slug}
-          requestedSlug={tenant.requestedSlug}
-          slugStatus={tenant.slugStatus}
-        />
-
-        <WorkspaceProfileForm
-          name={tenant.name}
-          initialProfile={toProfileFormValues(tenant)}
-        />
-      </PageWrapper>
-
-      <Footer />
-    </div>
+    </WorkspaceShell>
   );
 }

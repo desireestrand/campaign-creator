@@ -1,6 +1,5 @@
 import type { getTenantProfile } from "@/database/tenants";
 import type { ProfileFormValues } from "@/components/workspace/WorkspaceProfileForm";
-import type { HandlePlatform } from "@/validators/profileValidator";
 
 type TenantProfile = NonNullable<Awaited<ReturnType<typeof getTenantProfile>>>;
 
@@ -11,9 +10,7 @@ export function toProfileFormValues(
     avatarUrl: tenant.avatarUrl,
     website: tenant.website ?? "",
     senderEmail: tenant.senderEmail ?? "",
-    handles: (tenant.handles ?? {}) as Partial<
-      Record<HandlePlatform, string | null>
-    >,
+    handles: tenant.handles,
     brandColors: tenant.brandColors,
     brandDescription: tenant.brandDescription ?? "",
     targetAudience: tenant.targetAudience ?? "",

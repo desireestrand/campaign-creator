@@ -1,4 +1,3 @@
-// Adds our session fields to NextAuth's types (see sessionClaims in lib/auth).
 import type { Role } from "@prisma/client";
 import "next-auth";
 import "next-auth/jwt";
@@ -16,6 +15,7 @@ declare module "next-auth" {
       email?: string | null;
       role: Role;
       sessionVersion: number;
+      loginAt: number;
     };
   }
 }
@@ -25,5 +25,6 @@ declare module "next-auth/jwt" {
     id?: string;
     role?: Role;
     sessionVersion?: number;
+    loginAt?: number;
   }
 }

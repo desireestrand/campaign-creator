@@ -27,7 +27,15 @@ export const getCurrentUser = cache(async () => {
         orderBy: { createdAt: "asc" },
         select: {
           role: true,
-          tenant: { select: { id: true, slug: true, name: true } },
+          tenant: {
+            select: {
+              id: true,
+              slug: true,
+              name: true,
+              avatarUrl: true,
+              brandColors: true,
+            },
+          },
         },
       },
     },
@@ -46,17 +54,21 @@ export const getCurrentUser = cache(async () => {
     email: user.email,
     role: user.role,
     sessionVersion: user.sessionVersion,
+    loginAt: sessionUser.loginAt,
     memberships: user.memberships.map((m) => ({
       tenantId: m.tenant.id,
       slug: m.tenant.slug,
       name: m.tenant.name,
+      avatarUrl: m.tenant.avatarUrl,
+      brandColors: m.tenant.brandColors,
       role: m.role,
     })),
   };
 });
 
-/** The signed-in, active user with their workspace memberships. */
-export type CurrentUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
+export type CurrentUser = NonNullable<
+  Awaited<ReturnType<typeof getCurrentUser>>
+>;
 type MaybeUser = CurrentUser | null | undefined;
 
 export function isSuperAdmin(user: MaybeUser) {
@@ -78,7 +90,6 @@ export function canAccessWorkspace(user: MaybeUser, slug: string) {
   return isSuperAdmin(user) || !!findMembership(user, { slug });
 }
 
-/** Owner of the workspace, or a super admin. */
 export function canManageMembers(user: MaybeUser, tenantId: string) {
   return (
     isSuperAdmin(user) || findMembership(user, { tenantId })?.role === "OWNER"

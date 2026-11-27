@@ -1,11 +1,16 @@
-import { Clock, Info } from "lucide-react";
+"use client";
+
+import { useState } from "react";
 import type { SlugStatus } from "@prisma/client";
+import Notice from "@/components/ui/Notice";
 import { ROOT_DOMAIN } from "@/lib/domain";
+import { SLUG_NOTICE_COOKIE } from "@/lib/slugNotice";
 
 interface Props {
   slug: string;
   requestedSlug: string | null;
   slugStatus: SlugStatus;
+  dismissKey: string;
 }
 
 const host = (slug: string) => `${slug}.${ROOT_DOMAIN}`;
@@ -14,45 +19,29 @@ export default function SlugStatusNotice({
   slug,
   requestedSlug,
   slugStatus,
+  dismissKey,
 }: Props) {
-  if (slugStatus === "APPROVED" || !requestedSlug) return null;
+  const [dismissed, setDismissed] = useState(false);
+  if (dismissed || slugStatus === "APPROVED" || !requestedSlug) return null;
+
+  function dismiss() {
+    document.cookie = `${SLUG_NOTICE_COOKIE}=${encodeURIComponent(dismissKey)}; path=/; SameSite=Lax`;
+    setDismissed(true);
+  }
 
   const pending = slugStatus === "PENDING";
-  const Icon = pending ? Clock : Info;
 
   return (
-    <div
-      role="status"
-      className={`flex items-start gap-3 rounded-lg border p-4 text-sm ${
-        pending
-          ? "border-amber-200 bg-amber-50 text-amber-900"
-          : "border-gray-200 bg-white text-gray-700"
-      }`}
+    <Notice
+      tone={pending ? "warning" : "error"}
+      className="mx-auto w-full max-w-156"
+      onDismiss={dismiss}
     >
-      <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-      <p>
-        {pending ? (
-          <>
-            Er adress{" "}
-            <span className="break-all font-mono font-medium">
-              {host(requestedSlug)}
-            </span>{" "}
-            väntar på godkännande. Tills dess når ni arbetsytan på{" "}
-            <span className="break-all font-mono font-medium">{host(slug)}</span>
-            .
-          </>
-        ) : (
-          <>
-            Adressen{" "}
-            <span className="break-all font-mono font-medium">
-              {host(requestedSlug)}
-            </span>{" "}
-            kunde inte godkännas. Arbetsytan nås på{" "}
-            <span className="break-all font-mono font-medium">{host(slug)}</span>
-            . Kontakta oss om ni vill byta adress.
-          </>
-        )}
-      </p>
-    </div>
+      <span className="font-mono font-semibold">{host(requestedSlug)}</span>{" "}
+      {pending ? "väntar på godkännande." : "nekades."}{" "}
+      <span className="font-normal opacity-80">
+        Aktiv adress: <span className="font-mono">{host(slug)}</span>
+      </span>
+    </Notice>
   );
 }

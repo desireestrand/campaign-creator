@@ -10,8 +10,6 @@ export async function proxy(req: NextRequest) {
   const url = req.nextUrl;
   const host = req.headers.get("host");
 
-  // Dev: the session cookie is scoped to ROOT_DOMAIN (e.g. lvh.me), so a login
-  // on localhost would silently lose it. Move the visitor to the right host.
   if (
     process.env.NODE_ENV === "development" &&
     host &&

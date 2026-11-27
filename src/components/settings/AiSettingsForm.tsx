@@ -1,64 +1,77 @@
 "use client";
 
 import { useState, type ChangeEvent, type FormEvent } from "react";
-import {
-  AlertTriangle,
-  Check,
-  KeyRound,
-  Loader2,
-  PlugZap,
-  Save,
-  Trash2,
-} from "lucide-react";
+import { Loader2, PlugZap, Sparkles, Trash2 } from "lucide-react";
+import ConfirmModal from "@/components/ui/ConfirmModal";
 import ErrorMessage from "@/components/ui/ErrorMessage";
 import PasswordInput from "@/components/ui/PasswordInput";
-import SectionTitle from "@/components/ui/SectionTitle";
+import CardHeader from "@/components/ui/CardHeader";
+import Field from "@/components/ui/Field";
+import Notice from "@/components/ui/Notice";
+import SaveButton from "@/components/ui/SaveButton";
+import Select from "@/components/ui/Select";
+import TagInput from "@/components/ui/TagInput";
 import { GEMINI_TEXT_MODELS } from "@/lib/ai/models";
 import type { AiSettingsInput, AiSettingsView } from "@/validators/aiValidator";
 import type { AiTestResult } from "@/lib/ai/provider";
+import { MAX_PROMPT_KEYWORDS } from "@/validators/adminValidator";
+import { savePromptKeywords } from "@/utils/adminService";
 import { parseErrorResponse } from "@/utils/error";
 import {
   buttonDangerSoft,
+  buttonLg,
   buttonSecondary,
-  buttonPrimary,
   buttonSm,
   cardClass,
-  cardPad,
-  hintClass,
-  inputClass,
-  labelClass,
+  cardFooter,
+  inputSingleClass,
+  activeValue,
   mutedText,
 } from "@/utils/styles";
 
 interface Props {
   endpoint: string;
   initial: AiSettingsView;
-  description: string;
   defaultModelLabel: string;
   noKeyHint: string;
   canEdit?: boolean;
+  initialPromptKeywords?: string[];
 }
 
 export default function AiSettingsForm({
   endpoint,
   initial,
-  description,
   defaultModelLabel,
   noKeyHint,
   canEdit = true,
+  initialPromptKeywords,
 }: Props) {
+  const [savedModel, setSavedModel] = useState(initial.model ?? "");
   const [model, setModel] = useState(initial.model ?? "");
   const [keyHint, setKeyHint] = useState(initial.keyHint);
+  const [editingKey, setEditingKey] = useState(!initial.keyHint);
   const [apiKey, setApiKey] = useState("");
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<AiTestResult | null>(null);
+  const [confirmClearKey, setConfirmClearKey] = useState(false);
+
+  const hasKeywords = initialPromptKeywords !== undefined;
+  const [keywords, setKeywords] = useState<string[]>(
+    initialPromptKeywords ?? [],
+  );
+  const [savedKeywords, setSavedKeywords] = useState<string[]>(
+    initialPromptKeywords ?? [],
+  );
+  const keywordsDirty =
+    hasKeywords && JSON.stringify(keywords) !== JSON.stringify(savedKeywords);
+
+  const isDirty =
+    model !== savedModel || apiKey.trim().length > 0 || keywordsDirty;
 
   async function save(input: AiSettingsInput) {
     setSaving(true);
-    setSaved(false);
     setError("");
     try {
       const res = await fetch(endpoint, {
@@ -72,10 +85,20 @@ export default function AiSettingsForm({
         );
       }
       const { settings }: { settings: AiSettingsView } = await res.json();
-      setModel(settings.model ?? "");
+
+      if (hasKeywords && keywordsDirty) {
+        const kwRes = await savePromptKeywords(keywords);
+        setKeywords(kwRes.settings.promptKeywords);
+        setSavedKeywords(kwRes.settings.promptKeywords);
+      }
+
+      const nextModel = settings.model ?? "";
+      setSavedModel(nextModel);
+      setModel(nextModel);
       setKeyHint(settings.keyHint);
+      setEditingKey(!settings.keyHint);
       setApiKey("");
-      setSaved(true);
+      setConfirmClearKey(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Kunde inte spara");
     } finally {
@@ -117,151 +140,170 @@ export default function AiSettingsForm({
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className={`${cardClass} ${cardPad} space-y-5`}
-    >
-      <div className="space-y-1">
-        <SectionTitle>AI</SectionTitle>
-        <p className={`text-sm ${mutedText}`}>{description}</p>
-      </div>
-
-      <ErrorMessage message={error} />
-
-      <fieldset disabled={!canEdit || saving} className="space-y-5">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="ai-provider" className={labelClass}>
-              Leverantör
-            </label>
-            <select
-              id="ai-provider"
-              disabled
-              className={`${inputClass} bg-gray-50`}
-            >
-              <option>Google Gemini</option>
-            </select>
-            <p className={hintClass}>Fler leverantörer kommer.</p>
-          </div>
-          <div>
-            <label htmlFor="ai-model" className={labelClass}>
-              Textmodell
-            </label>
-            <select
-              id="ai-model"
-              value={model}
-              onChange={(e) => {
-                setModel(e.target.value);
-                setSaved(false);
-                setTestResult(null);
-              }}
-              className={`${inputClass} bg-white`}
-            >
-              <option value="">{defaultModelLabel}</option>
-              {GEMINI_TEXT_MODELS.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div>
-          <label htmlFor="ai-key" className={labelClass}>
-            API-nyckel
-          </label>
-          {keyHint ? (
-            <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm">
-              <KeyRound className="h-4 w-4 text-gray-500" aria-hidden />
-              <span>
-                Sparad nyckel:{" "}
-                <span className="font-mono">{keyHint}</span>
+    <>
+      <form
+        onSubmit={handleSubmit}
+        className={`${cardClass} flex h-full flex-col overflow-hidden text-xs`}
+      >
+        <CardHeader
+          title="AI"
+          icon={Sparkles}
+          action={
+            <>
+              <span className={mutedText}>Aktiv:</span>
+              <span className={activeValue}>
+                {keyHint ? `Egen nyckel ${keyHint}` : noKeyHint}
               </span>
-              {canEdit && (
-                <button
-                  type="button"
-                  onClick={() => save({ model: model || null, clearKey: true })}
-                  className={`${buttonDangerSoft} ${buttonSm} ml-auto`}
+            </>
+          }
+        />
+
+        <div className="flex-1 divide-y divide-gray-200">
+          {error && (
+            <div className="px-6 py-4">
+              <ErrorMessage message={error} />
+            </div>
+          )}
+
+          <fieldset
+            disabled={!canEdit || saving}
+            className="divide-y divide-gray-200"
+          >
+            <div className="grid gap-4 p-6 sm:grid-cols-2">
+              <Field label="Leverantör" htmlFor="ai-provider">
+                <input
+                  id="ai-provider"
+                  type="text"
+                  disabled
+                  value="Google Gemini"
+                  className={inputSingleClass}
+                />
+              </Field>
+
+              <Field label="Textmodell" htmlFor="ai-model">
+                <Select
+                  id="ai-model"
+                  value={model}
+                  onChange={(e) => {
+                    setModel(e.target.value);
+                    setTestResult(null);
+                  }}
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Ta bort
-                </button>
+                  <option value="">{defaultModelLabel}</option>
+                  {GEMINI_TEXT_MODELS.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </div>
+
+            <Field
+              label="API-nyckel"
+              htmlFor="ai-key"
+              className="p-6"
+              aside={
+                keyHint && canEdit ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingKey((v) => !v);
+                        setApiKey("");
+                      }}
+                      className={`${buttonSecondary} ${buttonSm}`}
+                    >
+                      {editingKey ? "Avbryt" : "Byt nyckel"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmClearKey(true)}
+                      className={`${buttonDangerSoft} ${buttonSm}`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                      Ta bort
+                    </button>
+                  </>
+                ) : undefined
+              }
+            >
+              {editingKey && (
+                <PasswordInput
+                  id="ai-key"
+                  autoComplete="off"
+                  placeholder="Gemini API-nyckel..."
+                  value={apiKey}
+                  onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                    setApiKey(e.target.value);
+                    setTestResult(null);
+                  }}
+                />
+              )}
+            </Field>
+
+            {hasKeywords && (
+              <Field
+                label="Dolda nyckelord"
+                htmlFor="prompt-keyword-input"
+                className="p-6"
+                aside={`${keywords.length}/${MAX_PROMPT_KEYWORDS}`}
+              >
+                <TagInput
+                  id="prompt-keyword-input"
+                  tags={keywords}
+                  onChange={setKeywords}
+                  max={MAX_PROMPT_KEYWORDS}
+                  placeholder="t.ex. hållbarhet, lokalt..."
+                  listLabel="Nyckelord"
+                />
+              </Field>
+            )}
+          </fieldset>
+
+          {testResult && (
+            <div aria-live="polite" className="px-6 py-4">
+              {testResult.ok ? (
+                <Notice tone="success">
+                  <span className="font-mono">{testResult.model}</span>
+                </Notice>
+              ) : (
+                <Notice tone="error">{testResult.message}</Notice>
               )}
             </div>
-          ) : (
-            <p className={`mb-3 text-sm ${mutedText}`}>{noKeyHint}</p>
           )}
-          <PasswordInput
-            id="ai-key"
-            autoComplete="off"
-            placeholder={keyHint ? "Ny nyckel ersätter den sparade" : "Klistra in en Gemini API-nyckel"}
-            value={apiKey}
-            onChange={(e: ChangeEvent<HTMLInputElement>) => {
-              setApiKey(e.target.value);
-              setSaved(false);
-              setTestResult(null);
-            }}
-          />
-          <p className={hintClass}>
-            Lagras krypterat och visas aldrig igen. Lämna tomt för att behålla
-            nuvarande.
-          </p>
         </div>
-      </fieldset>
 
-      {canEdit && (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <button type="submit" disabled={saving} className={buttonPrimary}>
-              {saving ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Save className="h-4 w-4" />
-              )}
-              Spara
-            </button>
+        {canEdit && (
+          <div className={`mt-auto ${cardFooter}`}>
             <button
               type="button"
               onClick={handleTest}
               disabled={testing || saving}
-              title="Kontrollerar nyckel och modell utan att spara"
-              className={buttonSecondary}
+              className={`${buttonSecondary} ${buttonLg}`}
             >
               {testing ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
               ) : (
-                <PlugZap className="h-4 w-4" />
+                <PlugZap className="h-4 w-4" aria-hidden />
               )}
-              Testa nyckel
+              Testa
             </button>
-            {saved && (
-              <span
-                aria-live="polite"
-                className="inline-flex items-center gap-1.5 text-sm text-green-700"
-              >
-                <Check className="h-4 w-4" />
-                Sparat
-              </span>
-            )}
+
+            <SaveButton saving={saving} dirty={isDirty} />
           </div>
-          <div aria-live="polite">
-            {testResult?.ok && (
-              <p className="inline-flex items-center gap-1.5 text-sm text-green-700">
-                <Check className="h-4 w-4 shrink-0" />
-                Nyckeln fungerar med {testResult.model}.
-                {apiKey && " Glöm inte att spara."}
-              </p>
-            )}
-            {testResult && !testResult.ok && (
-              <p className="inline-flex items-start gap-1.5 text-sm text-red-700">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                {testResult.message}
-              </p>
-            )}
-          </div>
-        </div>
-      )}
-    </form>
+        )}
+      </form>
+
+      <ConfirmModal
+        isOpen={confirmClearKey}
+        title="Ta bort sparad API-nyckel?"
+        description="Plattformen återgår till serverns GEMINI_API_KEY."
+        confirmText="Ta bort"
+        pending={saving}
+        onConfirm={() => save({ model: model || null, clearKey: true })}
+        onClose={() => setConfirmClearKey(false)}
+      />
+    </>
   );
 }
