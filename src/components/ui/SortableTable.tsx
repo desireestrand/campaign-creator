@@ -11,6 +11,8 @@ export interface Column<Row> {
   firstDir?: SortDir;
   alignRight?: boolean;
   srOnly?: boolean;
+  /** Pin the column to the right edge (pair with `cellActions` on the body cells). */
+  pinned?: boolean;
   className?: string;
 }
 
@@ -84,7 +86,9 @@ export function SortableTableHead<Row>({
               }
               className={`px-4 py-3.5 font-medium ${
                 col.alignRight ? "text-right" : ""
-              } ${col.className ?? ""}`}
+              } ${col.pinned ? "sticky right-0 z-10 bg-gray-50" : ""} ${
+                col.className ?? ""
+              }`}
             >
               {col.srOnly ? (
                 <span className="sr-only">{col.label}</span>

@@ -1,24 +1,26 @@
 import { z } from "zod";
 import { emailSchema } from "./emailValidator";
+import { requiredWebAddressSchema } from "./profileValidator";
 
 export const registerSchema = z.object({
-  orgName: z.string().trim().min(1, "Organisationsnamn krävs").max(120),
+  orgName: z.string().trim().min(2, "Ange ett organisationsnamn").max(100),
   subdomain: z
     .string()
     .trim()
     .toLowerCase()
-    .max(63, "Adressen får vara högst 63 tecken")
+    .min(2, "Subdomänen måste vara minst 2 tecken")
+    .max(63)
     .regex(
-      /^([a-z0-9]+(?:-[a-z0-9]+)*)?$/,
-      "Adressen får bara innehålla a–z, 0–9 och bindestreck",
-    )
-    .optional(),
+      /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/,
+      "Endast små bokstäver, siffror och bindestreck",
+    ),
+  website: requiredWebAddressSchema(300, "Ange organisationens webbplats"),
   email: emailSchema,
   password: z.string().min(6, "Lösenordet måste vara minst 6 tecken").max(128),
 });
 
 export const deleteAccountSchema = z.object({
-  password: z.string().min(1, "Ange ditt lösenord").max(128),
+  password: z.string().min(1, "Ange ditt lösenord"),
 });
 
 export const adminSetupSchema = z.object({
@@ -26,6 +28,6 @@ export const adminSetupSchema = z.object({
 });
 
 export const verifyAdminSchema = z.object({
-  token: z.string().regex(/^[A-Za-z0-9_-]{43}$/, "Ogiltig verifieringstoken"),
+  token: z.string().min(1, "Ogiltig token"),
   password: z.string().min(6, "Lösenordet måste vara minst 6 tecken").max(128),
 });

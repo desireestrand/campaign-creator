@@ -66,3 +66,27 @@ export interface StorageSettingsView {
   secretHint: string | null;
   active: "settings" | "env" | "local";
 }
+
+export const publishingSettingsSchema = z.object({
+  metaAppId: optional(40),
+  /** Omitted = keep the stored secret. */
+  metaAppSecret: optional(128),
+  threadsAppId: optional(40),
+  threadsAppSecret: optional(128),
+});
+
+export type PublishingSettingsInput = z.input<typeof publishingSettingsSchema>;
+
+export interface PublishingAppView {
+  appId: string | null;
+  secretHint: string | null;
+  /** Where the active credentials come from; "demo" = publishing is simulated. */
+  active: "settings" | "env" | "demo";
+  /** OAuth redirect URI to register in the app's settings at Meta. */
+  callbackUrl: string;
+}
+
+export interface PublishingSettingsView {
+  meta: PublishingAppView;
+  threads: PublishingAppView;
+}

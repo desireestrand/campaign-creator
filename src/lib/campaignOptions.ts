@@ -5,10 +5,12 @@ import type { Awareness, Platform } from "@prisma/client";
 export const PLATFORMS: Platform[] = [
   "INSTAGRAM",
   "FACEBOOK",
-  "X",
-  "TIKTOK",
+  "THREADS",
   "LINKEDIN",
+  "TIKTOK",
+  "YOUTUBE",
   "GOOGLE_ADS",
+  "META_ADS",
   "EMAIL",
   "SMS",
 ];
@@ -16,10 +18,12 @@ export const PLATFORMS: Platform[] = [
 export const PLATFORM_LABELS: Record<Platform, string> = {
   INSTAGRAM: "Instagram",
   FACEBOOK: "Facebook",
+  THREADS: "Threads",
   LINKEDIN: "LinkedIn",
-  GOOGLE_ADS: "Google Ads",
   TIKTOK: "TikTok",
-  X: "X",
+  YOUTUBE: "YouTube",
+  GOOGLE_ADS: "Google Ads",
+  META_ADS: "Meta Ads",
   EMAIL: "E-post",
   SMS: "SMS",
 };
@@ -28,17 +32,22 @@ export const PLATFORM_LABELS: Record<Platform, string> = {
 export interface CharLimits {
   headline?: number;
   preheader?: number;
+  description?: number;
   body?: number;
   cta?: number;
 }
 
 export const CHAR_LIMITS: Record<Platform, CharLimits> = {
-  INSTAGRAM: { headline: 100, body: 2200, cta: 20 },
-  FACEBOOK: { headline: 120, body: 5000, cta: 20 },
-  LINKEDIN: { headline: 150, body: 3000, cta: 20 },
+  // Organic posts: caption only. Instagram's 2,200 includes the hashtags.
+  INSTAGRAM: { body: 2200 },
+  FACEBOOK: { body: 5000 },
+  THREADS: { body: 500 },
+  LINKEDIN: { body: 3000 },
+  TIKTOK: { body: 2200 },
+  YOUTUBE: { body: 1500 },
+  // Ads.
   GOOGLE_ADS: { headline: 30, body: 90, cta: 30 },
-  TIKTOK: { headline: 100, body: 2200, cta: 20 },
-  X: { headline: 60, body: 280, cta: 30 },
+  META_ADS: { headline: 40, description: 30, body: 125, cta: 20 },
   EMAIL: { headline: 60, preheader: 100, body: 5000, cta: 30 },
   SMS: { body: 160 },
 };
@@ -51,21 +60,26 @@ export function smsBodyLimit(link: string | null | undefined) {
 export type PostField =
   | "headline"
   | "preheader"
+  | "description"
   | "bodyText"
   | "hashtags"
   | "cta"
   | "link";
 
-const SOCIAL_FIELDS: PostField[] = ["headline", "bodyText", "cta", "hashtags"];
+/** Organic posts: the caption and its hashtags. */
+const POST_TEXT: PostField[] = ["bodyText", "hashtags"];
 
 /** Editable fields per platform, in form order. */
 export const POST_FIELDS: Record<Platform, PostField[]> = {
-  INSTAGRAM: SOCIAL_FIELDS,
-  FACEBOOK: SOCIAL_FIELDS,
-  LINKEDIN: SOCIAL_FIELDS,
-  TIKTOK: SOCIAL_FIELDS,
-  X: SOCIAL_FIELDS,
+  INSTAGRAM: POST_TEXT,
+  FACEBOOK: POST_TEXT,
+  THREADS: POST_TEXT,
+  LINKEDIN: POST_TEXT,
+  TIKTOK: POST_TEXT,
+  YOUTUBE: POST_TEXT,
   GOOGLE_ADS: ["headline", "bodyText", "cta"],
+  // Meta's ad form order: primary text, headline, description, CTA button.
+  META_ADS: ["bodyText", "headline", "description", "cta"],
   EMAIL: ["headline", "preheader", "bodyText", "cta"],
   SMS: ["bodyText", "link"],
 };

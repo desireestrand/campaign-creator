@@ -28,6 +28,7 @@ export default function AuthForm({
 }) {
   const isLogin = mode === "login";
   const [orgName, setOrgName] = useState("");
+  const [website, setWebsite] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -59,6 +60,7 @@ export default function AuthForm({
         await registerWorkspace({
           orgName,
           subdomain: subdomain.replace(/^-+|-+$/g, ""),
+          website: website.trim(),
           email,
           password,
         });
@@ -132,7 +134,7 @@ export default function AuthForm({
               type="text"
               required
               autoFocus
-              placeholder="Acme Studio"
+              placeholder="t.ex. Exempel AB"
               disabled={loading}
               value={orgName}
               onChange={(e) => setOrgName(e.target.value)}
@@ -151,7 +153,7 @@ export default function AuthForm({
                 maxLength={63}
                 spellCheck={false}
                 autoCapitalize="off"
-                placeholder="din-org"
+                placeholder="t.ex. exempel"
                 disabled={loading}
                 value={subdomain}
                 onChange={(e) => handleSubdomainChange(e.target.value)}
@@ -164,6 +166,22 @@ export default function AuthForm({
           </Field>
         )}
 
+        {!isLogin && (
+          <Field label="Webbplats" htmlFor="website">
+            <input
+              id="website"
+              type="text"
+              required
+              inputMode="url"
+              placeholder="t.ex. exempel.se"
+              disabled={loading}
+              value={website}
+              onChange={(e) => setWebsite(e.target.value)}
+              className={`${inputSingleClass} font-mono`}
+            />
+          </Field>
+        )}
+
         <Field label="E-post" htmlFor="email">
           <input
             id="email"
@@ -171,6 +189,7 @@ export default function AuthForm({
             required
             autoFocus={isLogin}
             autoComplete="email"
+            placeholder="t.ex. namn@foretag.se"
             disabled={loading}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -183,6 +202,7 @@ export default function AuthForm({
             id="password"
             required
             autoComplete={isLogin ? "current-password" : "new-password"}
+            placeholder={isLogin ? "Ditt lösenord" : "Minst 6 tecken"}
             disabled={loading}
             value={password}
             onChange={(e: ChangeEvent<HTMLInputElement>) =>
@@ -203,7 +223,11 @@ export default function AuthForm({
           ) : (
             <Plus className="h-4 w-4" aria-hidden />
           )}
-          {isLogin ? "Logga in" : "Skapa arbetsyta"}
+          {loading && !isLogin
+            ? "Skapar och analyserar varumärke…"
+            : isLogin
+              ? "Logga in"
+              : "Skapa arbetsyta"}
         </button>
       </form>
     </AuthLayout>

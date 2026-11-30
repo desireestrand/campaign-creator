@@ -62,11 +62,11 @@ export default function CampaignCard({
   return (
     <>
       <li
-        className={`${cardClass} flex flex-col overflow-hidden text-xs transition-colors hover:border-pink-600`}
+        className={`${cardClass} group flex flex-col overflow-hidden text-xs transition-colors hover:border-pink-600`}
       >
         <Link
           href={editHref}
-          className="flex flex-1 items-start gap-4 p-6 transition-colors hover:bg-pink-50/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pink-600"
+          className="flex flex-1 items-start gap-4 p-6 transition-colors group-hover:bg-pink-50/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pink-600"
         >
           {campaign.imageUrl ? (
             <span className="relative block h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-gray-200 bg-gray-100">

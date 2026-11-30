@@ -59,4 +59,14 @@ export const cellPrimary = `${cellClass} ${textPrimary}`;
 export const cellData = `${cellClass} ${textData}`;
 export const cellMuted = `${cellClass} ${mutedText}`;
 export const cellMeta = `${cellClass} ${textMeta}`;
-export const rowClass = "h-14 transition hover:bg-gray-50";
+/** Action cell pinned to the right edge so its buttons stay visible when the table scrolls sideways. */
+export const cellActions = `${cellClass} sticky right-0 z-10 bg-inherit text-right`;
+
+// Row backgrounds are opaque so the pinned action cell (bg-inherit) covers content scrolling under it.
+export const rowClass = "h-14 bg-white transition hover:bg-gray-50";
+const rowSelectedClass =
+  "h-14 bg-[color-mix(in_oklab,var(--color-pink-50)_50%,white)] transition";
+
+export function rowClassFor(selected: boolean): string {
+  return selected ? rowSelectedClass : rowClass;
+}

@@ -10,6 +10,7 @@ import { deleteTenantUploads } from "@/lib/storage";
 import { randomReadableSlug } from "@/lib/randomSlug";
 import { parseWorkspaceSlug, slugify } from "@/lib/domain";
 import { normalizeEmail } from "@/utils/email";
+import { PLATFORMS } from "@/lib/campaignOptions";
 import { badRequest, conflict, isUniqueConstraintOn } from "@/utils/error";
 
 export async function isEmailRegistered(email: string) {
@@ -58,11 +59,14 @@ const slugTaken = () =>
 export async function createTenantWithOwner({
   orgName,
   subdomain,
+  website,
   email,
   password,
 }: {
   orgName: string;
   subdomain?: string | null;
+  /** Full URL; stored without protocol and trailing slash, like the auto-populated value. */
+  website: string;
   email: string;
   password: string;
 }) {
@@ -90,9 +94,11 @@ export async function createTenantWithOwner({
       return tx.tenant.create({
         data: {
           name: orgName,
+          website: website.replace(/^https?:\/\//i, "").replace(/\/$/, ""),
           slug: await generateRandomSlug(tx),
           requestedSlug,
           slugStatus: requestedSlug ? "PENDING" : "DECLINED",
+          platforms: PLATFORMS,
           memberships: { create: { role: "OWNER", userId: user.id } },
         },
       });

@@ -9,6 +9,7 @@ function OptionCard({
   label,
   selected,
   empty,
+  selectableWhenEmpty = false,
   busy,
   disabled,
   onSelect,
@@ -19,6 +20,7 @@ function OptionCard({
   label: string;
   selected: boolean;
   empty: boolean;
+  selectableWhenEmpty?: boolean;
   busy: boolean;
   disabled?: boolean;
   onSelect: () => void;
@@ -26,39 +28,64 @@ function OptionCard({
   regenerateLabel: string;
   children: ReactNode;
 }) {
+  const canSelectEmpty = empty && selectableWhenEmpty;
+
   return (
     <div
-      className={`relative overflow-hidden rounded-lg border transition ${
+      className={`relative overflow-hidden rounded-lg border bg-white transition-colors ${
         selected
-          ? "border-pink-200 bg-pink-50"
+          ? "border-pink-600 ring-1 ring-pink-600"
           : empty
-            ? "border-dashed border-gray-300 bg-white hover:border-pink-200 hover:bg-pink-50/40"
-            : "border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50"
+            ? "border-dashed border-gray-300 hover:border-pink-300"
+            : "border-gray-200 hover:border-gray-300"
       }`}
     >
-      <button
-        type="button"
-        onClick={empty ? onCreate : onSelect}
-        disabled={busy || disabled || (empty && !onCreate)}
-        aria-pressed={empty ? undefined : selected}
-        className="flex h-full w-full flex-col rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-600 disabled:cursor-not-allowed"
-      >
-        <div className="flex-1">{children}</div>
-        <div
-          className={`flex h-8 items-center justify-between gap-2 border-t px-2.5 ${
-            selected ? "border-pink-200" : "border-gray-100"
-          }`}
-        >
-          <span
-            className={`text-xs font-semibold ${selected ? "text-pink-700" : "text-gray-900"}`}
+      <div className="flex h-full w-full flex-col">
+        {empty && !canSelectEmpty ? (
+          <button
+            type="button"
+            onClick={onCreate}
+            disabled={busy || disabled || !onCreate}
+            className="flex flex-1 flex-col items-stretch justify-start text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-600 disabled:cursor-not-allowed"
           >
-            {label}
-          </span>
-          {selected && (
-            <Check className="h-3.5 w-3.5 text-pink-600" aria-hidden />
-          )}
-        </div>
-      </button>
+            <div className="w-full flex-1">{children}</div>
+            <div className="flex h-8 w-full shrink-0 items-center justify-between gap-2 border-t border-gray-100 bg-white px-2.5">
+              <span className="text-xs font-semibold text-gray-900">
+                {label}
+              </span>
+            </div>
+          </button>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={empty ? onCreate : onSelect}
+              disabled={busy || disabled || (empty && !onCreate)}
+              aria-pressed={empty ? undefined : selected}
+              className="flex w-full flex-1 flex-col items-stretch justify-start text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-600 disabled:cursor-not-allowed"
+            >
+              {children}
+            </button>
+
+            <button
+              type="button"
+              onClick={onSelect}
+              disabled={busy || disabled}
+              aria-pressed={selected}
+              className={`flex h-8 w-full shrink-0 items-center justify-between gap-2 border-t px-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-600 disabled:cursor-not-allowed ${
+                selected
+                  ? "border-pink-200 bg-pink-50 text-pink-700"
+                  : "border-gray-100 bg-white text-gray-900 hover:bg-gray-50"
+              }`}
+            >
+              <span className="text-xs font-semibold">{label}</span>
+              {selected && (
+                <Check className="h-3.5 w-3.5 text-pink-600" aria-hidden />
+              )}
+            </button>
+          </>
+        )}
+      </div>
 
       {!empty && onCreate && (
         <button
@@ -82,7 +109,7 @@ function OptionCard({
 
 function CreatePrompt({ busy, label }: { busy: boolean; label: string }) {
   return (
-    <span className="flex h-full min-h-20 flex-col items-center justify-center gap-1 p-3 text-center text-xs font-medium text-pink-600">
+    <span className="flex h-full min-h-20 w-full flex-col items-center justify-center gap-1 p-3 text-center text-xs font-medium text-pink-600">
       {busy ? (
         <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
       ) : (
@@ -135,7 +162,7 @@ export function TextOptions({
             regenerateLabel={`Skriv en ny Text ${key} med AI`}
           >
             {option ? (
-              <span className="line-clamp-4 block min-h-20 p-2.5 text-xs leading-relaxed text-gray-700">
+              <span className="line-clamp-4 block min-h-20 w-full p-2.5 text-left text-xs leading-relaxed text-gray-700">
                 {option.headline && (
                   <strong className="font-semibold text-gray-900">
                     {option.headline}{" "}
@@ -181,8 +208,9 @@ export function ImageOptions({
           <OptionCard
             key={key}
             label={`Bild ${key}`}
-            selected={value === key && !!url}
+            selected={value === key}
             empty={!url}
+            selectableWhenEmpty
             busy={busy}
             disabled={disabled || busyKey !== null}
             onSelect={() => onSelect(key)}

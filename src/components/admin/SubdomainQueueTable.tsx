@@ -6,8 +6,8 @@ import { Check, Pencil, X } from "lucide-react";
 import type { SlugStatus } from "@prisma/client";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import DataTable, {
+  cellActions,
   cellClass,
-  cellData,
   cellMeta,
   cellMuted,
   cellPrimary,
@@ -17,6 +17,7 @@ import ErrorMessage from "@/components/ui/ErrorMessage";
 import Field from "@/components/ui/Field";
 import SearchInput from "@/components/ui/SearchInput";
 import SegmentedControl from "@/components/ui/SegmentedControl";
+import TruncatedText from "@/components/ui/TruncatedText";
 import { useSortedRows, type Column } from "@/components/ui/SortableTable";
 import type { AdminTenant } from "@/components/admin/TenantTable";
 import { updateTenantSlug } from "@/utils/adminService";
@@ -75,7 +76,7 @@ const COLUMNS: Column<AdminTenant>[] = [
     sort: (t) => new Date(t.createdAt).getTime(),
     firstDir: "desc",
   },
-  { label: "Åtgärder", alignRight: true, srOnly: true },
+  { label: "Åtgärder", alignRight: true, srOnly: true, pinned: true },
 ];
 
 export default function SubdomainQueueTable({
@@ -209,29 +210,45 @@ export default function SubdomainQueueTable({
 
           return (
             <tr key={t.id} className={rowClass}>
-              <td className={cellPrimary}>{t.name}</td>
+              <td className={cellPrimary}>
+                <TruncatedText text={t.name} className="max-w-32" />
+              </td>
               <td className={cellClass}>
                 <span className={badge.className}>{badge.label}</span>
               </td>
               <td className={`${cellMuted} font-mono`}>
-                {t.slug}.{ROOT_DOMAIN}
+                <TruncatedText
+                  text={`${t.slug}.${ROOT_DOMAIN}`}
+                  className="max-w-36"
+                />
               </td>
               {canReview ? (
                 <td className={cellClass}>
-                  <span className={codePillClass}>
-                    {visibleRequestedSlug}.{ROOT_DOMAIN}
+                  <span className={`${codePillClass} inline-block max-w-36`}>
+                    <TruncatedText
+                      text={`${visibleRequestedSlug}.${ROOT_DOMAIN}`}
+                    />
                   </span>
                 </td>
               ) : visibleRequestedSlug ? (
                 <td className={`${cellMeta} font-mono line-through`}>
-                  {visibleRequestedSlug}.{ROOT_DOMAIN}
+                  <TruncatedText
+                    text={`${visibleRequestedSlug}.${ROOT_DOMAIN}`}
+                    className="max-w-36"
+                  />
                 </td>
               ) : (
                 <td className={cellMeta}>—</td>
               )}
-              <td className={cellMuted}>{getOwnerEmail(t) || "—"}</td>
+              <td className={cellMuted}>
+                {getOwnerEmail(t) ? (
+                  <TruncatedText text={getOwnerEmail(t)} className="max-w-36" />
+                ) : (
+                  "—"
+                )}
+              </td>
               <td className={cellMeta}>{formatDate(t.createdAt)}</td>
-              <td className={`${cellClass} text-right`}>
+              <td className={cellActions}>
                 {canReview ? (
                   <div className="inline-flex items-center gap-1.5">
                     <button

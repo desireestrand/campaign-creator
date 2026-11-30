@@ -20,14 +20,16 @@ export const IMAGE_TYPES = {
   "image/jpeg": "jpg",
   "image/png": "png",
   "image/webp": "webp",
+  "image/svg+xml": "svg",
 } as const;
 
 export type ImageExt = (typeof IMAGE_TYPES)[keyof typeof IMAGE_TYPES];
 
-const CONTENT_TYPES: Record<string, string> = {
+const CONTENT_TYPES: Record<ImageExt, string> = {
   jpg: "image/jpeg",
   png: "image/png",
   webp: "image/webp",
+  svg: "image/svg+xml",
 };
 
 export interface StoredFile {
@@ -87,13 +89,17 @@ export async function deleteTenantUploads(tenantId: string) {
   }
 }
 
-export async function readUpload(segments: string[]): Promise<StoredFile | null> {
+export async function readUpload(
+  segments: string[],
+): Promise<StoredFile | null> {
   const file = resolveInRoot(...segments);
   const ext = path
     .extname(file ?? "")
     .slice(1)
     .toLowerCase();
-  const contentType = CONTENT_TYPES[ext];
+  const contentType = Object.hasOwn(CONTENT_TYPES, ext)
+    ? CONTENT_TYPES[ext as ImageExt]
+    : undefined;
   if (!file || !contentType) return null;
 
   try {

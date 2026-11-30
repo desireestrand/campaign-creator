@@ -8,6 +8,11 @@ import VisualEditor from "@/components/campaigns/VisualEditor";
 import { rootUrl, workspaceLoginUrl } from "@/lib/domain";
 import { canAccessWorkspace, getCurrentUser } from "@/middleware/auth";
 import { getCampaignForEditor, getCampaignTitle } from "@/database/campaigns";
+import { getTenantIdBySlug } from "@/database/tenants";
+import {
+  getLatestPublications,
+  getSocialAccountViews,
+} from "@/database/socialAccounts";
 import { buttonLg, buttonPrimary } from "@/utils/styles";
 import { CAMPAIGNS_PATH } from "@/lib/navigation";
 import StatusCard from "@/components/ui/StatusCard";
@@ -69,5 +74,17 @@ async function EditorPageContent({
     );
   }
 
-  return <VisualEditor campaign={campaign} />;
+  const tenantId = await getTenantIdBySlug(slug);
+  const [socialAccounts, publications] = await Promise.all([
+    tenantId ? getSocialAccountViews(tenantId) : [],
+    getLatestPublications(campaign.id),
+  ]);
+
+  return (
+    <VisualEditor
+      campaign={campaign}
+      socialAccounts={socialAccounts}
+      initialPublications={publications}
+    />
+  );
 }

@@ -99,7 +99,7 @@ export default function CampaignForm() {
               placeholder="Beskriv erbjudande, mål och målgrupp. T.ex. Lansering av ekologisk cold brew med 20 % rabatt första veckan…"
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
-              className={`${inputClass} resize-y text-sm leading-relaxed`}
+              className={`${inputClass} resize-y leading-relaxed`}
             />
           </Field>
         </div>

@@ -184,7 +184,7 @@ export default function TeamInviteManager({
                     id="invite-email"
                     type="email"
                     required
-                    placeholder="kollega@foretag.se"
+                    placeholder="t.ex. kollega@foretag.se"
                     disabled={loading}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}

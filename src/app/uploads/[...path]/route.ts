@@ -12,6 +12,9 @@ export async function GET(_req: NextRequest, { params }: Context) {
     headers: {
       "Content-Type": file.contentType,
       "Cache-Control": "public, max-age=31536000, immutable",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy":
+        "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox",
     },
   });
 }

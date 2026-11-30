@@ -39,26 +39,26 @@ const FIELDS = [
   {
     key: "bucket",
     label: "Bucket",
-    placeholder: "floda-bilder",
+    placeholder: "t.ex. floda-bilder",
     required: true,
   },
-  { key: "region", label: "Region", placeholder: "eu-north-1", required: true },
+  { key: "region", label: "Region", placeholder: "t.ex. eu-north-1", required: true },
   {
     key: "accessKeyId",
     label: "Access key ID",
-    placeholder: "AKIA…",
+    placeholder: "t.ex. AKIA…",
     required: true,
   },
   {
     key: "endpoint",
     label: "Endpoint",
-    placeholder: "https://…",
+    placeholder: "t.ex. https://fra1.digitaloceanspaces.com",
     required: false,
   },
   {
     key: "publicUrl",
     label: "Publik bild-URL",
-    placeholder: "https://cdn.exempel.se",
+    placeholder: "t.ex. https://cdn.exempel.se",
     required: false,
   },
 ] as const;
@@ -257,7 +257,7 @@ export default function StorageSettingsForm({
                 <PasswordInput
                   id="s3-secret"
                   autoComplete="off"
-                  placeholder="Secret access key..."
+                  placeholder="Klistra in secret access key"
                   value={secret}
                   onChange={(e: ChangeEvent<HTMLInputElement>) => {
                     setSecret(e.target.value);

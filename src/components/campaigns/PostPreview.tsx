@@ -4,20 +4,24 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Platform } from "@prisma/client";
 import {
   Bookmark,
-  ChartNoAxesColumn,
+  Camera,
   ChevronRight,
+  ChevronUp,
   Globe,
   Heart,
   ImageIcon,
+  Link,
   Loader2,
   MessageCircle,
+  MessageSquareText,
   MoreHorizontal,
   MoreVertical,
+  Music2,
   Plus,
   Repeat2,
   Send,
   Share2,
-  Share,
+  ThumbsDown,
   ThumbsUp,
   X,
   type LucideIcon,
@@ -36,6 +40,7 @@ export interface PreviewPost {
   platform: Platform;
   headline?: string | null;
   preheader?: string | null;
+  description?: string | null;
   bodyText: string;
   hashtags?: string | null;
   cta?: string | null;
@@ -56,14 +61,18 @@ export default function PostPreview(props: PreviewProps) {
       return <InstagramPost {...props} />;
     case "FACEBOOK":
       return <FacebookPost {...props} />;
+    case "THREADS":
+      return <ThreadsPost {...props} />;
     case "LINKEDIN":
       return <LinkedInPost {...props} />;
     case "TIKTOK":
       return <TikTokPost {...props} />;
+    case "YOUTUBE":
+      return <YouTubeCommunityPost {...props} />;
     case "GOOGLE_ADS":
       return <GoogleAd {...props} />;
-    case "X":
-      return <XPost {...props} />;
+    case "META_ADS":
+      return <MetaAd {...props} />;
     case "EMAIL":
       return <EmailPreview {...props} />;
     case "SMS":
@@ -168,6 +177,21 @@ function Caption({
   );
 }
 
+const URL_PATTERN = /((?:https?:\/\/|www\.)[^\s]+|\b[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\/[^\s]*)/gi;
+
+/** Text with web addresses styled as links, as Facebook renders them. */
+function Linkified({ text, className }: { text: string; className: string }) {
+  return text.split(URL_PATTERN).map((part, i) =>
+    i % 2 === 1 ? (
+      <span key={i} className={className}>
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  );
+}
+
 const frame =
   "w-full overflow-hidden bg-white text-left font-[system-ui,-apple-system,BlinkMacSystemFont,'Segoe_UI',Roboto,Helvetica,Arial,sans-serif] antialiased";
 
@@ -193,9 +217,8 @@ function InstagramPost({
             />
           </span>
         </span>
-        <div className="min-w-0 flex-1 leading-tight">
-          <div className="truncate text-[14px] font-semibold">{handle}</div>
-          <div className="text-[12px]">Sponsrad</div>
+        <div className="min-w-0 flex-1 truncate text-[14px] font-semibold leading-tight">
+          {handle}
         </div>
         <MoreHorizontal className="h-5 w-5" />
       </header>
@@ -207,13 +230,6 @@ function InstagramPost({
         aspect="aspect-[4/5]"
       />
 
-      {post.cta && (
-        <div className="flex items-center justify-between border-b bg-[#0095f6] px-3 py-2.5 text-[14px] font-semibold text-white">
-          {post.cta}
-          <ChevronRight className="h-4 w-4" />
-        </div>
-      )}
-
       <div className="space-y-1.5 px-3 pb-4 pt-2.5">
         <div className="flex items-center gap-4">
           <Heart className="h-6 w-6" />
@@ -223,7 +239,6 @@ function InstagramPost({
         </div>
         <Caption>
           <span className="mr-1 font-semibold">{handle}</span>
-          {post.headline && `${post.headline}\n`}
           {post.bodyText}
           {post.hashtags && (
             <>
@@ -253,7 +268,7 @@ function FacebookPost({
         <div className="min-w-0 flex-1">
           <div className="truncate text-[15px] font-semibold">{orgName}</div>
           <div className="flex items-center gap-1 text-[13px] text-[#65676b]">
-            Sponsrad · <Globe className="h-3 w-3" />
+            <Globe className="h-3 w-3" />
           </div>
         </div>
         <MoreHorizontal className="h-5 w-5 text-[#65676b]" />
@@ -262,7 +277,7 @@ function FacebookPost({
 
       <div className="px-4 pb-3 pt-2">
         <Caption moreLabel="Visa mer" moreClass="text-[#050505] font-semibold">
-          {post.bodyText}
+          <Linkified text={post.bodyText} className="text-[#0064d1]" />
           {post.hashtags && (
             <>
               {"\n"}
@@ -278,22 +293,6 @@ function FacebookPost({
         updatingImage={updatingImage}
         aspect="aspect-square"
       />
-
-      <div className="flex items-center gap-3 border-b bg-[#f0f2f5] px-4 py-3">
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-[13px] uppercase text-[#65676b]">
-            {domainFor(profile, orgName)}
-          </div>
-          <div className="line-clamp-2 text-[16px] font-semibold leading-5">
-            {post.headline || orgName}
-          </div>
-        </div>
-        {post.cta && (
-          <span className="shrink-0 rounded-md bg-[#e4e6eb] px-3 py-2 text-[15px] font-semibold">
-            {post.cta}
-          </span>
-        )}
-      </div>
 
       <div className="mx-4 grid grid-cols-3 border-t py-1 text-[15px] font-semibold text-[#65676b]">
         {(
@@ -336,14 +335,17 @@ function LinkedInPost({
         />
         <div className="min-w-0 flex-1 leading-tight">
           <div className="truncate text-[14px] font-semibold">{orgName}</div>
-          <div className="text-[12px] text-[rgba(0,0,0,0.6)]">Marknadsfört</div>
+          <div className="text-[12px] text-[rgba(0,0,0,0.6)]">Följare</div>
+          <div className="flex items-center gap-1 text-[12px] text-[rgba(0,0,0,0.6)]">
+            <Globe className="h-3 w-3" />
+          </div>
         </div>
         <MoreHorizontal className="h-5 w-5 text-[rgba(0,0,0,0.6)]" />
       </header>
 
       <div className="px-4 pb-2 pt-3">
         <Caption moreLabel="mer" moreClass="text-[rgba(0,0,0,0.6)]">
-          {post.bodyText}
+          <Linkified text={post.bodyText} className="font-semibold text-[#0a66c2]" />
           {post.hashtags && (
             <>
               {"\n\n"}
@@ -361,22 +363,6 @@ function LinkedInPost({
         updatingImage={updatingImage}
         aspect="aspect-[1.91/1]"
       />
-
-      <div className="flex items-center gap-3 bg-[#eef3f8] px-4 py-3">
-        <div className="min-w-0 flex-1">
-          <div className="line-clamp-2 text-[14px] font-semibold">
-            {post.headline || orgName}
-          </div>
-          <div className="text-[12px] text-[rgba(0,0,0,0.6)]">
-            {domainFor(profile, orgName)}
-          </div>
-        </div>
-        {post.cta && (
-          <span className="shrink-0 rounded-full border border-[#0a66c2] px-4 py-1.5 text-[14px] font-semibold text-[#0a66c2]">
-            {post.cta}
-          </span>
-        )}
-      </div>
 
       <div className="mx-3 grid grid-cols-4 border-t py-1 text-[14px] font-semibold text-[rgba(0,0,0,0.6)]">
         {(
@@ -438,22 +424,14 @@ function TikTokPost({
 
       <div className="absolute inset-x-0 bottom-0 space-y-2 bg-linear-to-t from-black/80 via-black/50 to-transparent px-3 pb-3 pt-16 text-[14px] leading-4.5">
         <div className="pr-14">
-          <div className="font-semibold">@{handle}</div>
-          <div className="mb-1 text-[12px] text-white/80">Sponsrad</div>
+          <div className="mb-1 font-semibold">@{handle}</div>
           <Caption lines={2} moreClass="text-white/90 font-semibold">
-            {post.headline && `${post.headline} `}
             {post.bodyText}
             {post.hashtags && (
               <span className="font-semibold"> {post.hashtags}</span>
             )}
           </Caption>
         </div>
-        {post.cta && (
-          <div className="flex items-center justify-between rounded-md bg-[#fe2c55] px-3 py-2.5 text-[14px] font-semibold">
-            {post.cta}
-            <ChevronRight className="h-4 w-4" />
-          </div>
-        )}
       </div>
     </article>
   );
@@ -511,67 +489,421 @@ function GoogleAd({
   );
 }
 
-function XPost({
+function ThreadsPost({
   post,
   orgName,
   profile,
   imageUrl,
   updatingImage,
 }: PreviewProps) {
-  const handle = handleFor(profile, "x", orgName);
-  const actions = [MessageCircle, Repeat2, Heart, ChartNoAxesColumn];
+  const handle = handleFor(profile, "threads", orgName);
+  const actions = [Heart, MessageCircle, Repeat2, Send];
   return (
     <article
-      className={`${frame} max-w-150 rounded-2xl border border-gray-200 px-4 py-3 text-[15px] leading-5 text-[#0f1419]`}
+      className={`${frame} max-w-150 rounded-2xl border border-gray-200 px-4 py-3 text-[15px] leading-5 text-black`}
     >
       <div className="flex gap-3">
-        <BrandAvatar name={orgName} profile={profile} className="h-10 w-10" />
+        <BrandAvatar name={orgName} profile={profile} className="h-9 w-9" />
         <div className="min-w-0 flex-1">
-          <header className="flex items-center gap-1 text-[15px]">
-            <span className="truncate font-bold">{orgName}</span>
-            <span className="truncate text-[#536471]">@{handle}</span>
-            <span className="ml-auto shrink-0 text-[13px] text-[#536471]">
-              Annons
-            </span>
-            <MoreHorizontal className="h-4 w-4 shrink-0 text-[#536471]" />
+          <header className="flex items-center gap-1.5 text-[15px]">
+            <span className="truncate font-semibold">{handle}</span>
+            <MoreHorizontal className="ml-auto h-5 w-5 shrink-0" />
           </header>
 
           <div className="mt-0.5 whitespace-pre-line wrap-break-word">
             {post.bodyText}
-            {post.hashtags && (
-              <span className="text-[#1d9bf0]"> {post.hashtags}</span>
-            )}
+          </div>
+          {post.hashtags && (
+            <div className="mt-1 text-[#999]">{post.hashtags}</div>
+          )}
+
+          <div className="mt-2.5 overflow-hidden rounded-lg border border-gray-200">
+            <PostImage
+              imageUrl={imageUrl}
+              orgName={orgName}
+              updatingImage={updatingImage}
+              aspect="aspect-[4/5]"
+            />
           </div>
 
-          <div className="mt-3 overflow-hidden rounded-2xl border">
-            <div className="relative">
-              <PostImage
-                imageUrl={imageUrl}
-                orgName={orgName}
-                updatingImage={updatingImage}
-                aspect="aspect-[1.91/1]"
-              />
-              <span className="absolute bottom-3 left-3 max-w-[85%] truncate rounded bg-black/75 px-1.5 py-0.5 text-[13px] text-white">
-                {post.headline || post.cta || orgName}
-              </span>
-            </div>
-          </div>
-          <div className="mt-1 text-[13px] text-[#536471]">
-            Från {domainFor(profile, orgName)}
-          </div>
-
-          <div className="mt-3 flex items-center justify-between text-[13px] text-[#536471]">
+          <div className="mt-3 flex items-center gap-5">
             {actions.map((Icon, i) => (
-              <Icon key={i} className="h-4 w-4" />
+              <Icon key={i} className="h-5 w-5" />
             ))}
-            <span className="flex items-center gap-3">
-              <Bookmark className="h-4 w-4" />
-              <Share className="h-4 w-4" />
-            </span>
           </div>
         </div>
       </div>
     </article>
+  );
+}
+
+function YouTubeCommunityPost({
+  post,
+  orgName,
+  profile,
+  imageUrl,
+  updatingImage,
+}: PreviewProps) {
+  return (
+    <article
+      className={`${frame} max-w-150 rounded-xl border border-gray-200 p-4 font-[Roboto,Arial,sans-serif] text-[14px] leading-5 text-[#0f0f0f]`}
+    >
+      <div className="flex gap-3">
+        <BrandAvatar name={orgName} profile={profile} className="h-10 w-10" />
+        <div className="min-w-0 flex-1">
+          <header className="flex items-center gap-1.5 text-[13px]">
+            <span className="truncate font-medium">{orgName}</span>
+            <MoreVertical className="ml-auto h-5 w-5 shrink-0" />
+          </header>
+
+          <div className="mt-1">
+            <Caption moreLabel="Läs mer" moreClass="text-[#606060]">
+              {post.bodyText}
+              {post.hashtags && (
+                <>
+                  {"\n"}
+                  <span className="text-[#065fd4]">{post.hashtags}</span>
+                </>
+              )}
+            </Caption>
+          </div>
+
+          <div className="mt-3 overflow-hidden rounded-xl">
+            <PostImage
+              imageUrl={imageUrl}
+              orgName={orgName}
+              updatingImage={updatingImage}
+              aspect="aspect-square"
+            />
+          </div>
+
+          <div className="mt-2 flex items-center gap-4 text-[12px] text-[#606060]">
+            <ThumbsUp className="h-5 w-5 text-[#0f0f0f]" />
+            <ThumbsDown className="h-5 w-5 text-[#0f0f0f]" />
+            <MessageSquareText className="h-5 w-5 text-[#0f0f0f]" />
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+const META_PLACEMENTS: {
+  label: string;
+  Preview: (props: PreviewProps) => ReactNode;
+}[] = [
+  { label: "Facebook-flöde", Preview: FacebookFeedAd },
+  { label: "Instagram-flöde", Preview: InstagramFeedAd },
+  { label: "Instagram Stories", Preview: InstagramStoryAd },
+  { label: "Instagram Reels", Preview: InstagramReelAd },
+  { label: "Facebook Stories", Preview: FacebookStoryAd },
+];
+
+/** One Meta ad shown in each placement it runs in, stacked vertically. */
+function MetaAd(props: PreviewProps) {
+  return (
+    <div className="flex w-full max-w-125 flex-col items-center gap-10">
+      {META_PLACEMENTS.map(({ label, Preview }) => (
+        <section
+          key={label}
+          aria-label={label}
+          className="flex w-full flex-col items-center gap-2.5"
+        >
+          <h3 className="text-xs font-medium tracking-wide text-gray-500 uppercase">
+            {label}
+          </h3>
+          <Preview {...props} />
+        </section>
+      ))}
+    </div>
+  );
+}
+
+const ctaLabel = (post: PreviewPost) => post.cta || "Läs mer";
+
+function FacebookFeedAd({
+  post,
+  orgName,
+  profile,
+  imageUrl,
+  updatingImage,
+}: PreviewProps) {
+  return (
+    <article
+      className={`${frame} max-w-125 rounded-lg border border-gray-200 text-[15px] leading-5 text-[#050505] shadow-sm`}
+    >
+      <header className="flex items-start gap-2 px-4 pt-3">
+        <BrandAvatar name={orgName} profile={profile} className="h-10 w-10" />
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[15px] font-semibold">{orgName}</div>
+          <div className="flex items-center gap-1 text-[13px] text-[#65676b]">
+            Sponsrad · <Globe className="h-3 w-3" />
+          </div>
+        </div>
+        <MoreHorizontal className="h-5 w-5 text-[#65676b]" />
+        <X className="h-5 w-5 text-[#65676b]" />
+      </header>
+
+      <div className="px-4 pb-3 pt-2">
+        <Caption moreLabel="Visa mer" moreClass="text-[#050505] font-semibold">
+          {post.bodyText}
+        </Caption>
+      </div>
+
+      <PostImage
+        imageUrl={imageUrl}
+        orgName={orgName}
+        updatingImage={updatingImage}
+        aspect="aspect-square"
+      />
+
+      <div className="flex items-center gap-3 bg-[#f0f2f5] px-4 py-3">
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[12px] uppercase text-[#65676b]">
+            {domainFor(profile, orgName)}
+          </div>
+          <div className="line-clamp-2 text-[16px] font-semibold leading-5">
+            {post.headline || orgName}
+          </div>
+          {post.description && (
+            <div className="truncate text-[14px] text-[#65676b]">
+              {post.description}
+            </div>
+          )}
+        </div>
+        <span className="shrink-0 rounded-md bg-[#e4e6eb] px-3 py-2 text-[15px] font-semibold">
+          {ctaLabel(post)}
+        </span>
+      </div>
+
+
+      <div className="mx-4 grid grid-cols-3 border-t border-gray-200 py-1 text-[15px] font-semibold text-[#65676b]">
+        {(
+          [
+            [ThumbsUp, "Gilla"],
+            [MessageCircle, "Kommentera"],
+            [Share2, "Dela"],
+          ] as [LucideIcon, string][]
+        ).map(([Icon, label]) => (
+          <span
+            key={label}
+            className="flex items-center justify-center gap-2 py-1.5"
+          >
+            <Icon className="h-5 w-5" />
+            <span className="max-[380px]:sr-only">{label}</span>
+          </span>
+        ))}
+      </div>
+    </article>
+  );
+}
+
+function InstagramFeedAd({
+  post,
+  orgName,
+  profile,
+  imageUrl,
+  updatingImage,
+}: PreviewProps) {
+  const handle = handleFor(profile, "instagram", orgName);
+  return (
+    <article
+      className={`${frame} max-w-105 rounded-lg border border-gray-200 text-[14px] leading-4.5 text-[#262626] shadow-sm`}
+    >
+      <header className="flex items-center gap-2.5 px-3 py-2.5">
+        <BrandAvatar
+          name={orgName}
+          profile={profile}
+          className="h-8 w-8 text-xs"
+        />
+        <div className="min-w-0 flex-1 leading-tight">
+          <div className="truncate text-[14px] font-semibold">{handle}</div>
+          <div className="text-[12px]">Sponsrad</div>
+        </div>
+        <MoreHorizontal className="h-5 w-5" />
+      </header>
+
+      <PostImage
+        imageUrl={imageUrl}
+        orgName={orgName}
+        updatingImage={updatingImage}
+        aspect="aspect-[4/5]"
+      />
+
+      <div className="flex items-center justify-between bg-[#0095f6] px-3 py-3 text-[14px] font-semibold text-white">
+        {ctaLabel(post)}
+        <ChevronRight className="h-4 w-4" />
+      </div>
+
+      <div className="space-y-2 px-3 pb-4 pt-3">
+        <div className="flex items-center gap-4">
+          <Heart className="h-6 w-6" />
+          <MessageCircle className="h-6 w-6 -scale-x-100" />
+          <Send className="h-6 w-6" />
+          <Bookmark className="ml-auto h-6 w-6" />
+        </div>
+        <Caption>
+          <span className="mr-1 font-semibold">{handle}</span>
+          {post.bodyText}
+        </Caption>
+      </div>
+    </article>
+  );
+}
+
+/** 9:16 full-screen frame shared by Stories and Reels. */
+function FullScreenAd({
+  imageUrl,
+  orgName,
+  updatingImage,
+  children,
+}: Pick<PreviewProps, "imageUrl" | "orgName" | "updatingImage"> & {
+  children: ReactNode;
+}) {
+  return (
+    <article
+      className={`${frame} relative max-w-72 overflow-hidden rounded-[1.25rem] bg-black text-white shadow-md`}
+    >
+      <PostImage
+        imageUrl={imageUrl}
+        orgName={orgName}
+        updatingImage={updatingImage}
+        aspect="aspect-[9/16]"
+        dark
+      />
+      {children}
+    </article>
+  );
+}
+
+function StoryHeader({
+  name,
+  orgName,
+  profile,
+}: {
+  name: string;
+  orgName: string;
+  profile: BrandProfileLike | null;
+}) {
+  return (
+    <div className="absolute inset-x-0 top-0 space-y-3 bg-linear-to-b from-black/45 to-transparent px-2.5 pb-10 pt-2">
+      <div className="flex gap-1">
+        <span className="h-0.5 flex-1 rounded-full bg-white" />
+        <span className="h-0.5 flex-1 rounded-full bg-white/40" />
+      </div>
+      <div className="flex items-center gap-2 text-[13px]">
+        <BrandAvatar
+          name={orgName}
+          profile={profile}
+          className="h-8 w-8 text-xs ring-1 ring-white/60"
+        />
+        <div className="min-w-0 flex-1 leading-tight">
+          <div className="truncate font-semibold">{name}</div>
+          <div className="text-[11px] text-white/85">Sponsrad</div>
+        </div>
+        <MoreHorizontal className="h-5 w-5" />
+        <X className="h-5 w-5" />
+      </div>
+    </div>
+  );
+}
+
+function StoryFooter({
+  post,
+  rounded,
+}: {
+  post: PreviewPost;
+  /** Instagram uses a pill with a link icon, Facebook a rounded button. */
+  rounded: "full" | "lg";
+}) {
+  return (
+    <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 bg-linear-to-t from-black/75 via-black/30 to-transparent px-5 pb-5 pt-16">
+      <p className="line-clamp-3 text-center text-[13px] leading-4.5 drop-shadow">
+        {post.bodyText}
+      </p>
+      <span
+        className={`flex items-center gap-1.5 bg-white px-4 py-2 text-[13px] font-semibold text-[#262626] shadow ${
+          rounded === "full" ? "rounded-full" : "w-full justify-center rounded-lg"
+        }`}
+      >
+        {rounded === "full" ? (
+          <Link className="h-3.5 w-3.5 text-[#0095f6]" />
+        ) : (
+          <ChevronUp className="h-4 w-4" />
+        )}
+        {ctaLabel(post)}
+      </span>
+    </div>
+  );
+}
+
+function InstagramStoryAd(props: PreviewProps) {
+  const { post, orgName, profile } = props;
+  return (
+    <FullScreenAd {...props}>
+      <StoryHeader
+        name={handleFor(profile, "instagram", orgName)}
+        orgName={orgName}
+        profile={profile}
+      />
+      <StoryFooter post={post} rounded="full" />
+    </FullScreenAd>
+  );
+}
+
+function FacebookStoryAd(props: PreviewProps) {
+  const { post, orgName, profile } = props;
+  return (
+    <FullScreenAd {...props}>
+      <StoryHeader name={orgName} orgName={orgName} profile={profile} />
+      <StoryFooter post={post} rounded="lg" />
+    </FullScreenAd>
+  );
+}
+
+function InstagramReelAd(props: PreviewProps) {
+  const { post, orgName, profile } = props;
+  const handle = handleFor(profile, "instagram", orgName);
+  const actions = [Heart, MessageCircle, Send];
+  return (
+    <FullScreenAd {...props}>
+      <div className="absolute inset-x-0 top-0 flex items-center justify-between bg-linear-to-b from-black/40 to-transparent px-3.5 pb-8 pt-3 text-[17px] font-bold">
+        Reels
+        <Camera className="h-5 w-5" />
+      </div>
+
+      <div className="absolute bottom-28 right-2.5 flex flex-col items-center gap-4 text-[11px] font-medium">
+        {actions.map((Icon, i) => (
+          <Icon key={i} className="h-6 w-6" />
+        ))}
+        <MoreHorizontal className="h-5 w-5" />
+      </div>
+
+      <div className="absolute inset-x-0 bottom-0 space-y-2.5 bg-linear-to-t from-black/80 via-black/40 to-transparent px-3 pb-3 pt-20 text-[13px] leading-4.5">
+        <div className="space-y-1.5 pr-12">
+          <div className="flex items-center gap-2">
+            <BrandAvatar
+              name={orgName}
+              profile={profile}
+              className="h-7 w-7 text-[10px]"
+            />
+            <span className="truncate font-semibold">{handle}</span>
+            <span className="rounded-md border border-white/70 px-2 py-0.5 text-[12px] font-semibold">
+              Följ
+            </span>
+          </div>
+          <p className="line-clamp-2">{post.bodyText}</p>
+          <div className="flex items-center gap-1.5 text-[12px] text-white/90">
+            <Music2 className="h-3 w-3" />
+            Sponsrad · Originalljud
+          </div>
+        </div>
+        <div className="flex items-center justify-between rounded-md bg-[#0095f6] px-3 py-2.5 font-semibold">
+          {ctaLabel(post)}
+          <ChevronRight className="h-4 w-4" />
+        </div>
+      </div>
+    </FullScreenAd>
   );
 }
 
@@ -598,7 +930,6 @@ function EmailPreview({
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-3">
             <span className="truncate font-bold">{orgName}</span>
-            <span className="shrink-0 text-[12px] font-bold">09:41</span>
           </div>
           <div className="truncate">
             <span className="font-bold">{subject}</span>
@@ -671,7 +1002,7 @@ function SmsPreview({ post, orgName, profile }: PreviewProps) {
         </span>
       </header>
       <div className="mt-3 text-center text-[11px] text-gray-500">
-        Textmeddelande · Idag 09:41
+        Textmeddelande
       </div>
       <div className="mt-2 max-w-[80%] whitespace-pre-line wrap-break-word rounded-[18px] rounded-bl-sm bg-[#e9e9eb] px-3 py-2">
         {post.bodyText}

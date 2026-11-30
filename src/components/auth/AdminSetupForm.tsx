@@ -73,6 +73,7 @@ export default function AdminSetupForm() {
               required
               autoFocus
               autoComplete="email"
+              placeholder="t.ex. namn@foretag.se"
               disabled={loading}
               value={email}
               onChange={(e) => setEmail(e.target.value)}

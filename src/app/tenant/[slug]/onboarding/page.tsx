@@ -4,14 +4,16 @@ import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import { redirect } from "next/navigation";
 import WorkspaceShell from "@/components/layout/WorkspaceShell";
 import PageHeader from "@/components/layout/PageHeader";
-import WorkspaceProfileForm from "@/components/workspace/WorkspaceProfileForm";
+import OnboardingWizard from "@/components/workspace/OnboardingWizard";
+import { extractFromWebsite } from "@/lib/graphicalProfile/website/extract";
+import type { ExtractedLogoCandidate } from "@/utils/campaignService";
 import { getTenantProfile } from "@/database/tenants";
 import { CAMPAIGNS_PATH } from "@/lib/navigation";
 import { rootUrl, workspaceLoginUrl } from "@/lib/domain";
 import { toProfileFormValues } from "@/lib/profileFormValues";
 import { getCurrentUser } from "@/middleware/auth";
 
-export const metadata: Metadata = { title: "Kom igång" };
+export const metadata: Metadata = { title: "Granska varumärkesprofil" };
 
 export default function OnboardingPage(
   props: Parameters<typeof OnboardingPageContent>[0],
@@ -41,6 +43,9 @@ async function OnboardingPageContent({
     redirect(CAMPAIGNS_PATH);
   }
 
+  const profile = toProfileFormValues(tenant);
+  const logos = await logoOptions(profile.website, profile.avatarUrl);
+
   return (
     <WorkspaceShell
       user={user}
@@ -52,14 +57,26 @@ async function OnboardingPageContent({
         brandColors: tenant.brandColors,
       }}
       showNav={false}
-      width="wide"
+      width="default"
     >
-      <PageHeader title="Kom igång" />
-      <WorkspaceProfileForm
-        name={tenant.name}
-        initialProfile={toProfileFormValues(tenant)}
-        onboarding
-      />
+      <PageHeader title="Granska varumärkesprofil" />
+      <OnboardingWizard name={tenant.name} profile={profile} logos={logos} />
     </WorkspaceShell>
   );
+}
+
+async function logoOptions(
+  website: string,
+  savedLogo: string | null,
+): Promise<ExtractedLogoCandidate[]> {
+  const saved: ExtractedLogoCandidate[] = savedLogo
+    ? [{ url: savedLogo, kind: "img", tone: "unknown" }]
+    : [];
+  if (!website.trim()) return saved;
+
+  const url = /^https?:\/\//i.test(website) ? website : `https://${website}`;
+  const extraction = await extractFromWebsite(url, {
+    signal: AbortSignal.timeout(6_000),
+  }).catch(() => null);
+  return [...saved, ...(extraction?.logos ?? [])];
 }

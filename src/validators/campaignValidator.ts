@@ -28,6 +28,7 @@ export const variantSchema = z.enum(["A", "B"]);
 const postVersionSchema = z.object({
   headline: z.string().max(150).optional().nullable(),
   preheader: z.string().max(200).optional().nullable(),
+  description: z.string().max(200).optional().nullable(),
   bodyText: z.string().min(1, "Inläggstext krävs").max(5000),
   hashtags: z.string().max(2000).optional().nullable(),
   cta: z.string().max(100).optional().nullable(),
@@ -58,6 +59,7 @@ export const postRewriteSchema = z
       .object({
         headline: rewriteText,
         preheader: rewriteText,
+        description: rewriteText,
         bodyText: rewriteText,
         hashtags: rewriteText,
         cta: rewriteText,
@@ -78,3 +80,7 @@ export const regenerateImageSchema = z.object({
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 export type PostSaveInput = z.input<typeof postSaveSchema>;
+
+export const publishSchema = z.object({
+  platform: z.enum(["INSTAGRAM", "FACEBOOK", "THREADS"]),
+});

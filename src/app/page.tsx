@@ -17,7 +17,7 @@ import {
 } from "@/utils/styles";
 
 export const metadata: Metadata = {
-  title: { absolute: "Flöda · Kampanjer för åtta kanaler med AI" },
+  title: { absolute: "Flöda · Kampanjer för tio kanaler med AI" },
 };
 
 export default function LandingPage() {
@@ -35,9 +35,9 @@ async function LandingPageContent() {
   const features = [
     {
       icon: Sparkles,
-      title: "Åtta kanaler från en brief",
+      title: "Tio kanaler från en brief",
       description:
-        "Instagram, Facebook, LinkedIn, Google Ads, TikTok, X, e-post och SMS på en gång.",
+        "Instagram, Facebook, Threads, LinkedIn, TikTok, YouTube, Google Ads, Meta Ads, e-post och SMS på en gång.",
     },
     {
       icon: Layers,
@@ -81,7 +81,7 @@ async function LandingPageContent() {
 
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center px-4 py-16 text-center sm:px-6 sm:py-24 lg:px-8">
         <h1 className="max-w-3xl text-balance text-3xl font-extrabold tracking-tight text-gray-900 sm:text-5xl">
-          Skapa kampanjer för åtta kanaler med AI
+          Skapa kampanjer för tio kanaler med AI
         </h1>
 
         <p

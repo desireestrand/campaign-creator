@@ -232,7 +232,7 @@ export default function AiSettingsForm({
                 <PasswordInput
                   id="ai-key"
                   autoComplete="off"
-                  placeholder="Gemini API-nyckel..."
+                  placeholder="Klistra in din Gemini API-nyckel"
                   value={apiKey}
                   onChange={(e: ChangeEvent<HTMLInputElement>) => {
                     setApiKey(e.target.value);
@@ -254,7 +254,7 @@ export default function AiSettingsForm({
                   tags={keywords}
                   onChange={setKeywords}
                   max={MAX_PROMPT_KEYWORDS}
-                  placeholder="t.ex. hållbarhet, lokalt..."
+                  placeholder="t.ex. hållbarhet, lokalt…"
                   listLabel="Nyckelord"
                 />
               </Field>

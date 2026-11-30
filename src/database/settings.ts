@@ -81,3 +81,36 @@ export async function updateStorageSettings(data: {
     update: data,
   });
 }
+
+const publishingSelect = {
+  metaAppId: true,
+  metaAppSecretEncrypted: true,
+  threadsAppId: true,
+  threadsAppSecretEncrypted: true,
+} as const;
+
+export async function getPublishingSettings() {
+  const settings = await prisma.appSettings.findUnique({
+    where: { id: GLOBAL_ID },
+    select: publishingSelect,
+  });
+  return {
+    metaAppId: settings?.metaAppId ?? null,
+    metaAppSecretEncrypted: settings?.metaAppSecretEncrypted ?? null,
+    threadsAppId: settings?.threadsAppId ?? null,
+    threadsAppSecretEncrypted: settings?.threadsAppSecretEncrypted ?? null,
+  };
+}
+
+export async function updatePublishingSettings(data: {
+  metaAppId: string | null;
+  metaAppSecretEncrypted?: string | null;
+  threadsAppId: string | null;
+  threadsAppSecretEncrypted?: string | null;
+}) {
+  await prisma.appSettings.upsert({
+    where: { id: GLOBAL_ID },
+    create: { id: GLOBAL_ID, ...data },
+    update: data,
+  });
+}

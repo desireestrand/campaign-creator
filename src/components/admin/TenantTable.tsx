@@ -14,17 +14,18 @@ import type { MemberRole, SlugStatus } from "@prisma/client";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import CopyButton from "@/components/ui/CopyButton";
 import DataTable, {
-  cellClass,
+  cellActions,
   cellData,
   cellMeta,
   cellMuted,
   cellPrimary,
-  rowClass,
+  rowClassFor,
 } from "@/components/ui/DataTable";
 import Drawer, { DetailRow, DrawerSection } from "@/components/ui/Drawer";
 import ErrorMessage from "@/components/ui/ErrorMessage";
 import SearchInput from "@/components/ui/SearchInput";
 import SegmentedControl from "@/components/ui/SegmentedControl";
+import TruncatedText from "@/components/ui/TruncatedText";
 import UserRow, { userListClass } from "@/components/ui/UserRow";
 import { useSortedRows, type Column } from "@/components/ui/SortableTable";
 import {
@@ -133,7 +134,7 @@ const COLUMNS: Column<AdminTenant>[] = [
     sort: (t) => new Date(t.createdAt).getTime(),
     firstDir: "desc",
   },
-  { label: "Åtgärder", alignRight: true, srOnly: true },
+  { label: "Åtgärder", alignRight: true, srOnly: true, pinned: true },
 ];
 
 export default function TenantTable({ tenants }: { tenants: AdminTenant[] }) {
@@ -289,11 +290,11 @@ export default function TenantTable({ tenants }: { tenants: AdminTenant[] }) {
           <tr
             key={t.id}
             onClick={() => setSelectedTenantId(t.id)}
-            className={`${rowClass} cursor-pointer ${
-              t.id === selectedTenantId ? "bg-pink-50/50" : ""
-            }`}
+            className={`${rowClassFor(t.id === selectedTenantId)} cursor-pointer`}
           >
-            <td className={cellPrimary}>{t.name}</td>
+            <td className={cellPrimary}>
+              <TruncatedText text={t.name} className="max-w-32" />
+            </td>
             <td
               className={`${cellMuted} font-mono`}
               onClick={(e) => e.stopPropagation()}
@@ -303,15 +304,22 @@ export default function TenantTable({ tenants }: { tenants: AdminTenant[] }) {
                 target="_blank"
                 rel="noreferrer"
                 onClick={(e) => handleOpenWorkspace(e, t.slug)}
-                className="text-pink-600"
+                className="inline-flex items-center gap-1 text-pink-600"
               >
-                <span className="hover:underline">
-                  {t.slug}.{ROOT_DOMAIN}
-                </span>{" "}
-                ↗
+                <TruncatedText
+                  text={`${t.slug}.${ROOT_DOMAIN}`}
+                  className="max-w-36 hover:underline"
+                />
+                <span aria-hidden>↗</span>
               </a>
             </td>
-            <td className={cellMuted}>{getOwnerEmail(t) || "—"}</td>
+            <td className={cellMuted}>
+              {getOwnerEmail(t) ? (
+                <TruncatedText text={getOwnerEmail(t)} className="max-w-36" />
+              ) : (
+                "—"
+              )}
+            </td>
             <td className={`${cellData} text-right`}>{t.users.length}</td>
             <td
               className={`${t._count.campaigns === 0 ? cellMeta : cellData} text-right`}
@@ -319,10 +327,7 @@ export default function TenantTable({ tenants }: { tenants: AdminTenant[] }) {
               {t._count.campaigns}
             </td>
             <td className={cellMeta}>{formatDate(t.createdAt)}</td>
-            <td
-              className={`${cellClass} text-right`}
-              onClick={(e) => e.stopPropagation()}
-            >
+            <td className={cellActions} onClick={(e) => e.stopPropagation()}>
               <button
                 type="button"
                 onClick={() => setSelectedTenantId(t.id)}

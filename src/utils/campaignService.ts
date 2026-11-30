@@ -182,6 +182,22 @@ export async function uploadWorkspaceAvatar(
   return res.json();
 }
 
+export async function importWorkspaceAvatar(
+  url: string,
+): Promise<{ avatarUrl: string }> {
+  const res = await fetch("/api/workspace/profile/avatar", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url }),
+  });
+  if (!res.ok) {
+    throw new Error(
+      await parseErrorResponse(res, "Vi kunde inte spara logotypen."),
+    );
+  }
+  return res.json();
+}
+
 export async function removeWorkspaceAvatar(): Promise<Success> {
   const res = await fetch("/api/workspace/profile/avatar", {
     method: "DELETE",
@@ -356,4 +372,36 @@ export async function deleteTenant(tenantId: string): Promise<Success> {
     );
   }
   return res.json();
+}
+
+export interface ExtractedLogoCandidate {
+  url: string;
+  kind:
+    | "og-image"
+    | "svg-inline"
+    | "apple-touch-icon"
+    | "icon"
+    | "img"
+    | "css-background";
+  tone: "light" | "dark" | "unknown";
+}
+
+export interface ExtractedBrandProfile {
+  website: string;
+  senderEmail: string;
+  handles: {
+    instagram?: string;
+    facebook?: string;
+    threads?: string;
+    linkedin?: string;
+    tiktok?: string;
+    youtube?: string;
+  };
+  brandColors: string[];
+  logos: ExtractedLogoCandidate[];
+  brandDescription: string;
+  targetAudience: string;
+  toneOfVoice: string;
+  forbiddenWords: string[];
+  preferredCtaStyle: string;
 }

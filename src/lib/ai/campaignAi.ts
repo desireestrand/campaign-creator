@@ -3,6 +3,7 @@ import type { Platform } from "@prisma/client";
 import {
   CHAR_LIMITS,
   PLATFORMS,
+  type CharLimits,
   PLATFORM_LABELS,
   POST_FIELDS,
   smsBodyLimit,
@@ -35,6 +36,7 @@ export type Variant = "A" | "B";
 export interface GeneratedCopy {
   headline: string;
   preheader?: string;
+  description?: string;
   bodyText: string;
   hashtags: string;
   cta: string;
@@ -61,7 +63,13 @@ interface RawCampaign {
   posts: (GeneratedCopy & { platform: Platform; variant: Variant })[];
 }
 
-type RewriteField = "headline" | "preheader" | "bodyText" | "hashtags" | "cta";
+type RewriteField =
+  | "headline"
+  | "preheader"
+  | "description"
+  | "bodyText"
+  | "hashtags"
+  | "cta";
 type PostText = Partial<Record<RewriteField | "link", string | null>>;
 
 export interface RewriteArgs {
@@ -82,16 +90,26 @@ export interface RewriteArgs {
 
 function platformInstructions(b: CampaignBrief): Record<Platform, string> {
   return {
-    INSTAGRAM:
-      "Visual, scroll-stopping caption; first line is the hook. 5-8 relevant hashtags.",
-    FACEBOOK:
-      "Conversational, community-focused. Clear headline, engaging body text, 2-3 hashtags.",
-    X: "Punchy and conversational. headline max 60 chars. bodyText + hashtags must fit in 280 chars. 1-2 hashtags.",
-    TIKTOK: "Short, punchy hook spoken to camera. 4-6 hashtags.",
-    LINKEDIN:
-      "Value-driven, structured, credible. Strong hook headline, short paragraphs, 3-5 industry hashtags.",
+    INSTAGRAM: `Organic feed post: the caption is published as-is under the image. Visual, scroll-stopping caption; first line is the hook. Links in captions are not clickable, so ${
+      b.ctaLink ? 'point to "länken i bio" instead of writing the URL' : "never write URLs"
+    }. 5-8 relevant hashtags (max 30). headline and cta must be "".`,
+    FACEBOOK: `Organic Page post: the text is published as-is above the image. Conversational, community-focused, end with a clear call to action in the text. ${
+      b.ctaLink ? `Include the campaign link ${b.ctaLink} once, near the end.` : "Never invent links."
+    } 2-3 hashtags. headline and cta must be "".`,
+    THREADS:
+      'Punchy, conversational text post that invites replies. bodyText strictly max 500 chars. hashtags: at most one topic tag. headline and cta must be "".',
+    LINKEDIN: `Organic company Page post: the text is published as-is above the image. Value-driven, structured, credible. Strong hook in the first line (only ~2 lines show before "mer"), short paragraphs. ${
+      b.ctaLink ? `Include the campaign link ${b.ctaLink} once, near the end.` : "Never invent links."
+    } 3-5 industry hashtags. headline and cta must be "".`,
+    TIKTOK: `Organic video caption: short, punchy hook that matches a video spoken to camera. Links in captions are not clickable, so ${
+      b.ctaLink ? 'point to "länken i bio" instead of writing the URL' : "never write URLs"
+    }. 4-6 hashtags. headline and cta must be "".`,
+    YOUTUBE:
+      'YouTube Community post shown with the image: talks directly to channel subscribers and ends with a question or poll-style prompt that invites them to vote or comment (e.g. "Vilken skulle du välja – A eller B?"). bodyText max 1500 chars, keep it short. 1-3 hashtags. headline and cta must be "".',
     GOOGLE_ADS:
       'Search ad. headline strictly max 30 chars, bodyText strictly max 90 chars. hashtags must be "".',
+    META_ADS:
+      'Paid Meta ad shown in Facebook and Instagram feeds, Stories and Reels, so it must work in every placement. bodyText is the primary text above the image (max 125 chars, hook in the first line). headline is shown under the image (strictly max 40 chars). description is the line under the headline (strictly max 30 chars). cta is the button label (max 20 chars, e.g. "Läs mer", "Handla nu"). hashtags must be "".',
     EMAIL:
       'Newsletter/campaign email. headline is the subject line (max 60 chars, makes people open). preheader is the inbox preview text (max 100 chars) that complements the subject without repeating it. bodyText is the full email in plain text: short greeting and short paragraphs leading up to the button. hashtags must be "".',
     SMS: `One marketing text message. ${
@@ -134,13 +152,13 @@ function buildPrompt(b: CampaignBrief) {
     Read the brief carefully. Use the goal, target group and tone it states; where it says nothing, infer them from the brief and fall back to the brand defaults above.
     - Audience awareness: ${b.awareness.prompt}
     - Campaign link: ${b.ctaLink || "None given; never invent links."}
-    - Copywriting framework: Pick the strongest framework for each platform (e.g. AIDA for Facebook and Google Ads, social proof for LinkedIn, pattern interrupt for TikTok and X).
+    - Copywriting framework: Pick the strongest framework for each platform (e.g. AIDA for Facebook, Google Ads and Meta Ads, social proof for LinkedIn, pattern interrupt for TikTok and Threads).
 
     TITLE
     Also return "title": a short internal campaign name in Swedish (max 60 chars) that summarises the brief, e.g. "Lansering cold brew sommar".
 
     LANGUAGE
-    Write all copy (headline, preheader, bodyText, hashtags, cta) in natural, idiomatic Swedish, regardless of the language of the brief. Write like a native Swedish copywriter: no anglicisms or literal translations, Swedish punctuation and capitalisation (only the first word and proper nouns capitalised in headlines). Hashtags in Swedish too, except established brand or English terms.
+    Write all copy (headline, preheader, description, bodyText, hashtags, cta) in natural, idiomatic Swedish, regardless of the language of the brief. Write like a native Swedish copywriter: no anglicisms or literal translations, Swedish punctuation and capitalisation (only the first word and proper nouns capitalised in headlines). Hashtags in Swedish too, except established brand or English terms.
 
     PLATFORMS – produce exactly TWO posts for each of these ${b.platforms.length} platforms and no others:
     ${platformList}
@@ -151,8 +169,11 @@ function buildPrompt(b: CampaignBrief) {
     PREHEADER
     Only EMAIL has a preheader; set it to "" for every other platform.
 
+    DESCRIPTION
+    Only META_ADS has a description; set it to "" for every other platform.
+
     CTA
-    Short button label matching the goal. Strict limits: max 20 chars for INSTAGRAM, FACEBOOK, TIKTOK, LINKEDIN; max 30 chars for GOOGLE_ADS, X and EMAIL (the email's button). SMS has no button: cta must be "".
+    Short button label matching the goal. Strict limits: max 20 chars for META_ADS; max 30 chars for GOOGLE_ADS and EMAIL (the email's button). INSTAGRAM, FACEBOOK, THREADS, LINKEDIN, TIKTOK, YOUTUBE and SMS have no button: cta must be "".
     Preferred CTA style: ${b.preferredCtaStyle || "Use a clear, natural call to action that fits the platform and campaign goal."}
 
     FORBIDDEN WORDS
@@ -194,6 +215,7 @@ const responseSchema = (platforms: Platform[]): JsonSchema => ({
           variant: { type: "string", enum: ["A", "B"] },
           headline: { type: "string" },
           preheader: { type: "string" },
+          description: { type: "string" },
           bodyText: { type: "string" },
           hashtags: { type: "string" },
           cta: { type: "string" },
@@ -211,6 +233,21 @@ const responseSchema = (platforms: Platform[]): JsonSchema => ({
   },
   required: ["title", "imagePromptA", "imagePromptB", "posts"],
 });
+
+/** Blanks fields the platform doesn't have, in case the model filled them anyway. */
+function platformCopy(platform: Platform, copy: GeneratedCopy): GeneratedCopy {
+  const fields: string[] = POST_FIELDS[platform];
+  const keep = (f: Exclude<RewriteField, "bodyText">) =>
+    fields.includes(f) ? (copy[f] ?? "") : "";
+  return {
+    headline: keep("headline"),
+    preheader: keep("preheader"),
+    description: keep("description"),
+    bodyText: copy.bodyText ?? "",
+    hashtags: keep("hashtags"),
+    cta: keep("cta"),
+  };
+}
 
 export async function generateCampaignCopy(
   brief: CampaignBrief,
@@ -231,7 +268,7 @@ export async function generateCampaignCopy(
     if (!platforms.includes(platform)) continue;
     const entry = byPlatform.get(platform) ?? {};
     const slot: Variant = variant === "B" && !entry.B ? "B" : entry.A ? "B" : "A";
-    if (!entry[slot]) entry[slot] = copy;
+    if (!entry[slot]) entry[slot] = platformCopy(platform, copy);
     byPlatform.set(platform, entry);
   }
 
@@ -258,6 +295,7 @@ export const REWRITE_MODES = {
 const REWRITE_FIELDS: RewriteField[] = [
   "headline",
   "preheader",
+  "description",
   "bodyText",
   "hashtags",
   "cta",
@@ -273,13 +311,13 @@ function buildRewritePrompt({
   const fields = (POST_FIELDS[platform] as string[]).filter((f): f is RewriteField =>
     REWRITE_FIELDS.includes(f as RewriteField),
   );
-  const limits: { headline?: number; preheader?: number; body?: number; cta?: number } =
-    CHAR_LIMITS[platform];
+  const limits: CharLimits = CHAR_LIMITS[platform];
   const bodyLimit =
     platform === "SMS" ? smsBodyLimit(current.link) : limits.body;
   const limitLines = [
     limits.headline && `- headline: max ${limits.headline} chars`,
     limits.preheader && `- preheader: max ${limits.preheader} chars`,
+    limits.description && `- description: max ${limits.description} chars`,
     bodyLimit && `- bodyText: max ${bodyLimit} chars`,
     limits.cta && `- cta: max ${limits.cta} chars`,
   ].filter(Boolean);

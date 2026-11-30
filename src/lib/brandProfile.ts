@@ -1,4 +1,3 @@
-/** Brand fields the preview helpers read; all optional. */
 export interface BrandProfileLike {
   avatarUrl?: string | null;
   website?: string | null;
@@ -20,13 +19,24 @@ export function handleFor(profile: Profile, platform: string, name: string) {
   return profile?.handles?.[platform] || slugHandle(name);
 }
 
-export function domainFor(profile: Profile, name: string) {
-  if (profile?.website) {
-    try {
-      return new URL(profile.website).hostname.replace(/^www\./, "");
-    } catch {}
+export function hostnameOf(website: string | null | undefined): string | null {
+  const raw = website?.trim();
+  if (!raw) return null;
+  try {
+    const url = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+    return new URL(url).hostname.replace(/^www\./, "") || null;
+  } catch {
+    return null;
   }
-  return `${slugHandle(name)}.se`;
+}
+
+export function noreplyEmailFor(website: string | null | undefined): string {
+  const host = hostnameOf(website);
+  return host ? `noreply@${host}` : "";
+}
+
+export function domainFor(profile: Profile, name: string) {
+  return hostnameOf(profile?.website) ?? `${slugHandle(name)}.se`;
 }
 
 export function emailFor(profile: Profile, name: string) {
@@ -47,7 +57,6 @@ export function avatarColor(profile: Profile) {
   return profile?.brandColors?.[0] ?? DEFAULT_AVATAR_COLOR;
 }
 
-/** Dark or white text, whichever reads best on the given hex background. */
 export function textOn(hex: string) {
   const n = parseInt(hex.slice(1), 16);
   const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];

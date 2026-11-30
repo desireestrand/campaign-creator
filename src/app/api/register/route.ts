@@ -3,6 +3,7 @@ import type { z } from "zod";
 import { validateJsonBody } from "@/validators/validate";
 import { registerSchema } from "@/validators/authValidator";
 import { createTenantWithOwner, isEmailRegistered } from "@/database/tenants";
+import { autoPopulateBrandProfile } from "@/lib/ai/autoPopulateBrandProfile";
 import { normalizeEmail } from "@/utils/email";
 import { badRequest } from "@/utils/error";
 import { handleRouteError } from "@/utils/handleRouteError";
@@ -12,6 +13,7 @@ export async function POST(req: NextRequest) {
     const {
       orgName,
       subdomain,
+      website,
       email,
       password,
     }: z.output<typeof registerSchema> = await validateJsonBody(
@@ -29,9 +31,17 @@ export async function POST(req: NextRequest) {
     const tenant = await createTenantWithOwner({
       orgName,
       subdomain,
+      website,
       email,
       password,
     });
+
+    await autoPopulateBrandProfile({
+      tenantId: tenant.id,
+      brandName: orgName,
+      website,
+    });
+
     return NextResponse.json({ slug: tenant.slug }, { status: 201 });
   } catch (error) {
     return handleRouteError(req, error, "Det gick inte att skapa kontot");

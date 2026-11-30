@@ -7,17 +7,17 @@ import type { MemberRole, Role, UserStatus } from "@prisma/client";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import CopyButton from "@/components/ui/CopyButton";
 import DataTable, {
+  cellActions,
   cellClass,
   cellData,
   cellMeta,
-  cellMuted,
-  cellPrimary,
-  rowClass,
+  rowClassFor,
 } from "@/components/ui/DataTable";
 import Drawer, { DetailRow, DrawerSection } from "@/components/ui/Drawer";
 import ErrorMessage from "@/components/ui/ErrorMessage";
 import SearchInput from "@/components/ui/SearchInput";
 import SegmentedControl from "@/components/ui/SegmentedControl";
+import TruncatedText from "@/components/ui/TruncatedText";
 import UserRow, { userListClass } from "@/components/ui/UserRow";
 import { useSortedRows, type Column } from "@/components/ui/SortableTable";
 import { deleteUserAccount } from "@/utils/campaignService";
@@ -122,6 +122,7 @@ const COLUMNS: Column<AdminUser>[] = [
     label: "Åtgärder",
     alignRight: true,
     srOnly: true,
+    pinned: true,
     className: "w-[24%]",
   },
 ];
@@ -245,18 +246,14 @@ export default function UserTable({
             <tr
               key={u.id}
               onClick={() => setSelectedUserId(u.id)}
-              className={`${rowClass} cursor-pointer ${
-                u.id === selectedUserId ? "bg-pink-50/50" : ""
-              }`}
+              className={`${rowClassFor(u.id === selectedUserId)} cursor-pointer`}
             >
               <td className={cellClass}>
                 <div className="flex min-w-0 items-center gap-2">
-                  <span
-                    className="truncate font-semibold text-gray-900"
-                    title={u.email}
-                  >
-                    {u.email}
-                  </span>
+                  <TruncatedText
+                    text={u.email}
+                    className="max-w-40 min-w-0 font-semibold text-gray-900"
+                  />
                   {isAdmin && <span className={badgeNeutral}>Superadmin</span>}
                   {u.id === currentUserId && (
                     <span className={badgeNeutral}>Du</span>
@@ -272,10 +269,7 @@ export default function UserTable({
                   : u.workspaces.length}
               </td>
               <td className={cellMeta}>{formatDate(u.createdAt)}</td>
-              <td
-                className={`${cellClass} text-right`}
-                onClick={(e) => e.stopPropagation()}
-              >
+              <td className={cellActions} onClick={(e) => e.stopPropagation()}>
                 <button
                   type="button"
                   onClick={() => setSelectedUserId(u.id)}

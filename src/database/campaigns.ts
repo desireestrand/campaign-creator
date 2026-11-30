@@ -52,6 +52,7 @@ export async function getCampaignForEditor(slug: string, id: string) {
           chosen: true,
           headline: true,
           preheader: true,
+          description: true,
           bodyText: true,
           hashtags: true,
           cta: true,
@@ -72,6 +73,7 @@ export async function getCampaignForEditor(slug: string, id: string) {
       platform,
       headline: chosen.headline,
       preheader: chosen.preheader,
+      description: chosen.description,
       bodyText: chosen.bodyText,
       hashtags: chosen.hashtags,
       cta: chosen.cta,
@@ -79,10 +81,19 @@ export async function getCampaignForEditor(slug: string, id: string) {
       textVariant: chosen.variant,
       imageVariant: chosen.imageVariant,
       versions: rows.map(
-        ({ variant, headline, preheader, bodyText, hashtags, cta }) => ({
+        ({
           variant,
           headline,
           preheader,
+          description,
+          bodyText,
+          hashtags,
+          cta,
+        }) => ({
+          variant,
+          headline,
+          preheader,
+          description,
           bodyText,
           hashtags,
           cta,
@@ -104,6 +115,7 @@ export async function getCampaignForEditor(slug: string, id: string) {
 export interface PostVersionText {
   headline?: string | null;
   preheader?: string | null;
+  description?: string | null;
   bodyText: string;
   hashtags?: string | null;
   cta?: string | null;
@@ -132,6 +144,7 @@ function versionData(v: PostVersionText) {
   return {
     headline: v.headline || null,
     preheader: v.preheader || null,
+    description: v.description || null,
     bodyText: v.bodyText,
     hashtags: v.hashtags || null,
     cta: v.cta || null,
@@ -203,6 +216,7 @@ export function getPostForRewrite(tenantId: string, postId: string) {
       platform: true,
       headline: true,
       preheader: true,
+      description: true,
       bodyText: true,
       hashtags: true,
       cta: true,
@@ -241,6 +255,7 @@ export function getCampaignForExport(tenantId: string, id: string) {
           platform: true,
           headline: true,
           preheader: true,
+          description: true,
           bodyText: true,
           hashtags: true,
           cta: true,

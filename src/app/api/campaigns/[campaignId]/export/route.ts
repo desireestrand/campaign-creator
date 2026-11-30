@@ -35,6 +35,7 @@ function fullText(post: ExportPost) {
     case "SMS":
       return [post.bodyText, post.link].filter(Boolean).join(" ");
     case "GOOGLE_ADS":
+    case "META_ADS":
       return post.bodyText;
     default:
       return [post.headline, post.bodyText, post.hashtags]
@@ -97,6 +98,7 @@ export async function GET(
       "Text",
       "Rubrik",
       "Förhandstext",
+      "Beskrivning",
       "Brödtext",
       "Hashtaggar",
       "CTA",
@@ -108,6 +110,7 @@ export async function GET(
       fullText(post),
       post.headline,
       post.preheader,
+      post.description,
       post.bodyText,
       post.hashtags,
       post.cta,
@@ -127,6 +130,7 @@ export async function GET(
           v && lines.push(`${label}: ${v}`);
         add(post.platform === "EMAIL" ? "Ämnesrad" : "Rubrik", post.headline);
         add("Förhandstext", post.preheader);
+        add("Beskrivning", post.description);
         lines.push("", post.bodyText, "");
         add("Hashtaggar", post.hashtags);
         add("CTA", post.cta);

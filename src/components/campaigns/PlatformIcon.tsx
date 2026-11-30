@@ -1,10 +1,13 @@
 import type { Platform } from "@prisma/client";
 import {
+  AtSign,
   Camera,
+  Infinity as InfinityIcon,
   Mail,
   Megaphone,
   MessageSquare,
   Music2,
+  Play,
   type LucideIcon,
 } from "lucide-react";
 
@@ -23,22 +26,30 @@ export const PLATFORM_BRAND: Record<Platform, PlatformBrand> = {
     mark: "f",
     tile: "bg-[#1877F2]",
   },
+  THREADS: {
+    mark: AtSign,
+    tile: "bg-black",
+  },
   LINKEDIN: {
     mark: "in",
     tile: "bg-[#0A66C2]",
+  },
+  TIKTOK: {
+    mark: Music2,
+    tile: "bg-black",
+  },
+  YOUTUBE: {
+    mark: Play,
+    tile: "bg-[#FF0000]",
   },
   GOOGLE_ADS: {
     mark: Megaphone,
     tile: "bg-[#FBBC04]",
     ink: "text-gray-900",
   },
-  TIKTOK: {
-    mark: Music2,
-    tile: "bg-black",
-  },
-  X: {
-    mark: "X",
-    tile: "bg-black",
+  META_ADS: {
+    mark: InfinityIcon,
+    tile: "bg-[#0866FF]",
   },
   EMAIL: {
     mark: Mail,

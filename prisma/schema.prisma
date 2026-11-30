@@ -20,10 +20,12 @@ enum MemberRole {
 enum Platform {
   INSTAGRAM
   FACEBOOK
+  THREADS
   LINKEDIN
-  GOOGLE_ADS
   TIKTOK
-  X
+  YOUTUBE
+  GOOGLE_ADS
+  META_ADS
   EMAIL
   SMS
 }
@@ -56,29 +58,64 @@ enum Variant {
   B
 }
 
+enum PublicationStatus {
+  PUBLISHED
+  FAILED
+}
+
 model Tenant {
-  id                String       @id @default(cuid())
+  id                String          @id @default(cuid())
   name              String
-  slug              String       @unique
+  slug              String          @unique
   requestedSlug     String?
-  slugStatus        SlugStatus   @default(PENDING)
+  slugStatus        SlugStatus      @default(PENDING)
   avatarUrl         String?
   website           String?
   senderEmail       String?
   handles           Json?
-  brandColors       String[]     @default([])
-  brandDescription  String?      @db.Text
-  targetAudience    String?      @db.Text
+  brandColors       String[]        @default([])
+  brandDescription  String?         @db.Text
+  targetAudience    String?         @db.Text
   toneOfVoice       String?
-  forbiddenWords    String[]     @default([])
+  forbiddenWords    String[]        @default([])
   preferredCtaStyle String?
-  platforms         Platform[]   @default([INSTAGRAM, FACEBOOK, LINKEDIN, GOOGLE_ADS, TIKTOK, X, EMAIL, SMS])
+  platforms         Platform[]
   onboardedAt       DateTime?
   aiModel           String?
   aiApiKeyEncrypted String?
   memberships       Membership[]
   campaigns         Campaign[]
-  createdAt         DateTime     @default(now())
+  socialAccounts    SocialAccount[]
+  metaPages         MetaPage[]
+  createdAt         DateTime        @default(now())
+}
+
+model MetaPage {
+  id                   String  @id @default(cuid())
+  tenantId             String
+  tenant               Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  demo                 Boolean
+  pageId               String
+  name                 String
+  instagramId          String?
+  instagramUsername    String?
+  accessTokenEncrypted String?
+
+  @@unique([tenantId, pageId])
+}
+
+model SocialAccount {
+  id                   String    @id @default(cuid())
+  tenantId             String
+  tenant               Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  platform             Platform
+  demo                 Boolean
+  externalId           String
+  name                 String
+  accessTokenEncrypted String?
+  tokenExpiresAt       DateTime?
+
+  @@unique([tenantId, platform])
 }
 
 model Membership {
@@ -113,23 +150,38 @@ model User {
 }
 
 model Campaign {
-  id          String    @id @default(cuid())
-  tenantId    String
-  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  createdById String?
-  createdBy   User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
-  title       String
-  prompt      String    @db.Text
-  awareness   Awareness @default(COLD)
-  imageStyle  String?
-  ctaLink     String?
-  imageUrl    String?
-  imageUrlB   String?
-  posts       Post[]
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id           String        @id @default(cuid())
+  tenantId     String
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  createdById  String?
+  createdBy    User?         @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  title        String
+  prompt       String        @db.Text
+  awareness    Awareness     @default(COLD)
+  imageStyle   String?
+  ctaLink      String?
+  imageUrl     String?
+  imageUrlB    String?
+  posts        Post[]
+  publications Publication[]
+  createdAt    DateTime      @default(now())
 
   @@index([tenantId, createdAt])
+}
+
+model Publication {
+  id          String            @id @default(cuid())
+  campaignId  String
+  campaign    Campaign          @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  platform    Platform
+  status      PublicationStatus
+  demo        Boolean
+  accountName String
+  permalink   String?
+  error       String?
+  createdAt   DateTime          @default(now())
+
+  @@index([campaignId, platform, createdAt])
 }
 
 model Post {
@@ -141,12 +193,12 @@ model Post {
   chosen       Boolean  @default(false)
   headline     String?
   preheader    String?
+  description  String?
   bodyText     String   @db.Text
   hashtags     String?
   cta          String?
   link         String?
   imageVariant Variant  @default(A)
-  updatedAt    DateTime @updatedAt
 
   @@unique([campaignId, platform, variant])
 }
@@ -162,5 +214,8 @@ model AppSettings {
   s3PublicUrl                String?
   s3AccessKeyId              String?
   s3SecretAccessKeyEncrypted String?
-  updatedAt                  DateTime @updatedAt
+  metaAppId                  String?
+  metaAppSecretEncrypted     String?
+  threadsAppId               String?
+  threadsAppSecretEncrypted  String?
 }

@@ -4,10 +4,12 @@ import { redirect } from "next/navigation";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import AiSettingsForm from "@/components/settings/AiSettingsForm";
 import StorageSettingsForm from "@/components/settings/StorageSettingsForm";
+import PublishingSettingsForm from "@/components/settings/PublishingSettingsForm";
 import { getCurrentUser, isSuperAdmin } from "@/middleware/auth";
 import { getAppSettings, getPlatformAiSettings } from "@/database/settings";
 import { toAiSettingsView } from "@/lib/ai/settingsInput";
 import { getStorageSettingsView } from "@/lib/storageSettings";
+import { getPublishingSettingsView } from "@/lib/publishing/config";
 import PageHeader from "@/components/layout/PageHeader";
 
 export const metadata: Metadata = { title: "Systeminställningar" };
@@ -24,10 +26,11 @@ async function AdminSettingsPageContent() {
   const user = await getCurrentUser();
   if (!user || !isSuperAdmin(user)) redirect("/auth/login");
 
-  const [settings, ai, storage] = await Promise.all([
+  const [settings, ai, storage, publishing] = await Promise.all([
     getAppSettings(),
     getPlatformAiSettings(),
     getStorageSettingsView(),
+    getPublishingSettingsView(),
   ]);
 
   return (
@@ -44,6 +47,8 @@ async function AdminSettingsPageContent() {
         />
 
         <StorageSettingsForm initial={storage} />
+
+        <PublishingSettingsForm initial={publishing} />
       </div>
     </div>
   );

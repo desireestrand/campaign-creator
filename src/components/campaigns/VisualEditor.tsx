@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Fragment,
   useEffect,
   useRef,
   useState,
@@ -40,6 +41,12 @@ import SegmentedControl from "@/components/ui/SegmentedControl";
 import SaveButton from "@/components/ui/SaveButton";
 import CopyButton from "@/components/ui/CopyButton";
 import EmailHtmlActions from "@/components/campaigns/EmailHtmlActions";
+import PublishButton from "@/components/campaigns/PublishButton";
+import {
+  isPublishPlatform,
+  type PublicationView,
+  type SocialAccountView,
+} from "@/lib/publishing/channels";
 import PageWrapper from "@/components/layout/PageWrapper";
 import PageHeader from "@/components/layout/PageHeader";
 import PlatformIcon from "@/components/campaigns/PlatformIcon";
@@ -56,6 +63,7 @@ import {
   PLATFORM_LABELS,
   POST_FIELDS,
   smsBodyLimit,
+  type CharLimits,
 } from "@/lib/campaignOptions";
 import {
   buttonGhost,
@@ -82,6 +90,7 @@ type Post = EditorCampaign["posts"][number];
 type EditableField =
   | "headline"
   | "preheader"
+  | "description"
   | "bodyText"
   | "hashtags"
   | "cta"
@@ -90,7 +99,7 @@ type VariantKey = "A" | "B";
 type ImageSlot = "A" | "B";
 type VersionText = Pick<
   Post,
-  "headline" | "preheader" | "bodyText" | "hashtags" | "cta"
+  "headline" | "preheader" | "description" | "bodyText" | "hashtags" | "cta"
 >;
 type Versions = { A: VersionText; B?: VersionText };
 
@@ -102,16 +111,10 @@ interface PostState {
 }
 type RewriteMode = "shorter" | "salesy" | "hook" | "custom";
 type SaveState = "idle" | "saving" | "saved" | "error";
-type CharLimits = {
-  headline?: number;
-  preheader?: number;
-  body?: number;
-  cta?: number;
-};
-
 const EDITABLE: EditableField[] = [
   "headline",
   "preheader",
+  "description",
   "bodyText",
   "hashtags",
   "cta",
@@ -122,7 +125,7 @@ const ORDERED_PLATFORMS = PLATFORMS as Platform[];
 const fieldsFor = (platform: Platform) =>
   (POST_FIELDS[platform] ?? []) as EditableField[];
 
-const editorInput = "!border-gray-300 !text-sm";
+const editorInput = "!border-gray-300";
 
 const supportsImage = (platform: Platform) => platform !== "SMS";
 
@@ -150,6 +153,7 @@ function extractVersion(post: VersionText): VersionText {
   return {
     headline: post.headline ?? null,
     preheader: post.preheader ?? null,
+    description: post.description ?? null,
     bodyText: post.bodyText,
     hashtags: post.hashtags ?? null,
     cta: post.cta ?? null,
@@ -180,6 +184,11 @@ function hasCharWarning(post: Post): boolean {
   if (limits.headline && (post.headline?.length ?? 0) > limits.headline)
     return true;
   if (limits.preheader && (post.preheader?.length ?? 0) > limits.preheader)
+    return true;
+  if (
+    limits.description &&
+    (post.description?.length ?? 0) > limits.description
+  )
     return true;
   if (bodyLimit && (post.bodyText?.length ?? 0) > bodyLimit) return true;
   if (limits.cta && (post.cta?.length ?? 0) > limits.cta) return true;
@@ -378,65 +387,84 @@ function PostFields({
     disabled,
   });
 
-  const fields = fieldsFor(post.platform);
-  const has = (name: EditableField) => fields.includes(name);
   const isEmail = post.platform === "EMAIL";
   const isSms = post.platform === "SMS";
+  const isMetaAd = post.platform === "META_ADS";
   const bodyLimit = isSms ? smsBodyLimit(post.link) : limits.body;
 
-  return (
-    <div className="space-y-4">
-      {has("headline") && (
-        <PostField
-          {...field("headline")}
-          label={isEmail ? "Ämnesrad" : "Rubrik"}
-          limit={limits.headline}
-        />
-      )}
-      {has("preheader") && (
-        <PostField
-          {...field("preheader")}
-          label="Förhandstext"
-          limit={limits.preheader}
-        />
-      )}
+  const render: Record<EditableField, () => ReactNode> = {
+    headline: () => (
+      <PostField
+        {...field("headline")}
+        label={isEmail ? "Ämnesrad" : "Rubrik"}
+        limit={limits.headline}
+      />
+    ),
+    preheader: () => (
+      <PostField
+        {...field("preheader")}
+        label="Förhandstext"
+        limit={limits.preheader}
+      />
+    ),
+    description: () => (
+      <PostField
+        {...field("description")}
+        label="Beskrivning"
+        limit={limits.description}
+      />
+    ),
+    bodyText: () => (
       <PostField
         {...field("bodyText")}
-        label="Brödtext"
+        label={isMetaAd ? "Primär text" : "Brödtext"}
         limit={bodyLimit}
         rows={5}
       />
-      {has("link") && (
-        <PostField
-          {...field("link")}
-          label="Länk"
-          placeholder="acme.se/kampanj"
-          className="font-mono"
-        />
-      )}
-      {has("cta") && (
-        <PostField
-          {...field("cta")}
-          label={isEmail ? "Knapptext" : "CTA"}
-          limit={limits.cta}
-        />
-      )}
-      {has("hashtags") && (
-        <PostField
-          {...field("hashtags")}
-          label="Hashtaggar"
-          className="text-pink-700"
-        />
-      )}
+    ),
+    link: () => (
+      <PostField
+        {...field("link")}
+        label="Länk"
+        placeholder="t.ex. exempel.se/kampanj"
+        className="font-mono"
+      />
+    ),
+    cta: () => (
+      <PostField
+        {...field("cta")}
+        label={isEmail ? "Knapptext" : "CTA"}
+        limit={limits.cta}
+      />
+    ),
+    hashtags: () => (
+      <PostField
+        {...field("hashtags")}
+        label="Hashtaggar"
+        className="text-pink-700"
+      />
+    ),
+  };
+
+  return (
+    <div className="space-y-4">
+      {fieldsFor(post.platform).map((name) => (
+        <Fragment key={name}>{render[name]()}</Fragment>
+      ))}
     </div>
   );
 }
 
 export default function VisualEditor({
   campaign,
+  socialAccounts,
+  initialPublications,
 }: {
   campaign: EditorCampaign;
+  socialAccounts: SocialAccountView[];
+  initialPublications: PublicationView[];
 }) {
+  const [publications, setPublications] = useState(initialPublications);
   const initial = campaign.posts.map(initialState);
   const byId = <T,>(pick: (s: PostState) => T) =>
     Object.fromEntries(initial.map((s) => [s.post.id, pick(s)]));
@@ -525,7 +553,7 @@ export default function VisualEditor({
 
   function imageForPost(postId: string): string | null {
     const slot = selectedImageSlot[postId] ?? "A";
-    return slot === "B" ? (imageB ?? imageA) : imageA;
+    return slot === "B" ? imageB : imageA;
   }
 
   function selectImage(postId: string, slot: ImageSlot) {
@@ -673,6 +701,23 @@ export default function VisualEditor({
     setSelectedImageSlot((prev) => ({ ...prev, [postId]: last.imageVariant }));
   }
 
+  /** Saves one channel, e.g. right before publishing it. */
+  async function saveChannel(post: Post): Promise<boolean> {
+    const state = stateOf(post);
+    try {
+      await savePost(post.id, {
+        link: post.link,
+        textVariant: state.textVariant,
+        imageVariant: state.imageVariant,
+        versions: state.versions,
+      });
+      setSaved((prev) => ({ ...prev, [post.id]: state }));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   async function handleSave() {
     if (!hasUnsaved || saveState === "saving") return;
     setSaveState("saving");
@@ -791,6 +836,29 @@ export default function VisualEditor({
           onCreate={(slot) => handleGenerateImage(post.id, slot)}
         />
       </OptionSection>
+    );
+  }
+
+  /** Publish status and action, for channels that can be published directly. */
+  function renderPublish(post: Post, dirty: boolean) {
+    const { platform } = post;
+    if (!isPublishPlatform(platform)) return null;
+    return (
+      <PublishButton
+        key={platform}
+        campaignId={campaign.id}
+        platform={platform}
+        account={socialAccounts.find((a) => a.platform === platform)}
+        publication={publications.find((p) => p.platform === platform)}
+        dirty={dirty}
+        onSave={() => saveChannel(post)}
+        onPublished={(publication) =>
+          setPublications((list) => [
+            publication,
+            ...list.filter((p) => p.platform !== publication.platform),
+          ])
+        }
+      />
     );
   }
 
@@ -1031,6 +1099,7 @@ export default function VisualEditor({
                         <PenLine className="h-3.5 w-3.5" aria-hidden />
                         Redigera
                       </button>
+                      {renderPublish(post, dirty)}
                       <button
                         type="button"
                         onClick={() => toggleCard(post.id)}
@@ -1161,6 +1230,7 @@ export default function VisualEditor({
                     }}
                   />
                 )}
+                {renderPublish(currentPost, currentDirty)}
               </div>
             </div>
 
@@ -1195,7 +1265,7 @@ export default function VisualEditor({
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
                       disabled={updatingImage}
-                      title={`Ersätt Bild ${currentImageSlot} med en egen bild`}
+                      title={`Ladda upp egen bild till Bild ${currentImageSlot}`}
                       className={`${buttonSecondary} ${buttonSm}`}
                     >
                       <Upload className="h-3.5 w-3.5" aria-hidden />
