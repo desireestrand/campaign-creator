@@ -73,6 +73,18 @@ const TENANT_PATHS = [
   "/login",
 ];
 
+/** PATH MODE: "/w/<slug>/rest" → { slug, rest } (rest may be ""), else null. */
+export function splitWorkspacePath(pathname: string) {
+  const match = pathname.match(/^\/w\/([^/]+)(\/.*)?$/);
+  const slug = match && parseWorkspaceSlug(match[1]);
+  return slug ? { slug, rest: match[2] ?? "" } : null;
+}
+
+/** PATH MODE: the path inside the workspace, e.g. "/w/acme/team" → "/team". */
+export function stripWorkspacePrefix(pathname: string) {
+  return splitWorkspacePath(pathname)?.rest || pathname;
+}
+
 export function isTenantPath(pathname: string) {
   return TENANT_PATHS.some(
     (p) => pathname === p || pathname.startsWith(`${p}/`),
