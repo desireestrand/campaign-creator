@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Globe, Loader2 } from "lucide-react";
 import CardHeader from "@/components/ui/CardHeader";
@@ -13,28 +13,25 @@ import {
   type WorkspaceSlugState,
 } from "@/utils/campaignService";
 import {
+  activeValue,
   badgeDanger,
   badgeWarn,
+  buttonLg,
   buttonPrimary,
-  buttonSm,
   cardClass,
+  cardFooter,
   mutedText,
 } from "@/utils/styles";
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-6 py-3">
-      <span className={mutedText}>{label}</span>
-      <div className="flex min-w-0 items-center gap-2">{children}</div>
-    </div>
-  );
-}
-
-const address = "min-w-0 truncate font-mono font-medium text-gray-900";
+const cleanSlug = (value: string) =>
+  value
+    .toLowerCase()
+    .replace(/\s+/g, "-")
+    .replace(/[^a-z0-9-]/g, "");
 
 /**
- * Shows the workspace's subdomain and any pending request. The owner can ask
- * for a new one when nothing is pending; an admin approves it.
+ * The workspace's subdomain. The owner can request a new one when nothing is
+ * pending; an admin approves it. Same layout as the other settings cards.
  */
 export default function WorkspaceSlugForm({
   initial,
@@ -49,8 +46,11 @@ export default function WorkspaceSlugForm({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
 
-  const pending = state.slugStatus === "PENDING" && state.requestedSlug;
-  const declined = state.slugStatus === "DECLINED" && state.requestedSlug;
+  const pending =
+    state.slugStatus === "PENDING" ? state.requestedSlug : null;
+  const declined =
+    state.slugStatus === "DECLINED" ? state.requestedSlug : null;
+  const canRequest = canEdit && !pending;
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -68,33 +68,56 @@ export default function WorkspaceSlugForm({
   }
 
   return (
-    <section className={`${cardClass} overflow-hidden text-xs`}>
-      <CardHeader title="Subdomän" icon={Globe} />
-      <div className="divide-y divide-gray-200">
-        <Row label="Nuvarande">
-          <span className={address}>{workspaceHost(state.slug)}</span>
-        </Row>
-
-        {pending && (
-          <Row label="Begärd">
-            <span className={address}>{workspaceHost(pending)}</span>
-            <span className={badgeWarn}>Väntar på godkännande</span>
-          </Row>
-        )}
-
-        {declined && (
-          <Row label="Senaste förfrågan">
-            <span className={`${address} line-through`}>
-              {workspaceHost(declined)}
+    <form
+      onSubmit={handleSubmit}
+      className={`${cardClass} flex flex-col overflow-hidden text-xs`}
+    >
+      <CardHeader
+        title="Subdomän"
+        icon={Globe}
+        action={
+          <>
+            <span className={mutedText}>Aktiv:</span>
+            <span
+              title={workspaceHost(state.slug)}
+              className={`${activeValue} max-w-48 truncate sm:max-w-72`}
+            >
+              {workspaceHost(state.slug)}
             </span>
-            <span className={badgeDanger}>Nekad</span>
-          </Row>
-        )}
+          </>
+        }
+      />
 
-        {!pending && canEdit && (
-          <form onSubmit={handleSubmit} className="space-y-3 px-6 py-4">
-            <ErrorMessage message={error} />
-            <Field label="Ny subdomän" htmlFor="slug-request">
+      {(pending || canRequest) && (
+        <div className="divide-y divide-gray-200">
+          {error && (
+            <div className="px-6 py-4">
+              <ErrorMessage message={error} />
+            </div>
+          )}
+
+          {pending ? (
+            <Field
+              label="Begärd subdomän"
+              htmlFor="slug-pending"
+              className="p-6"
+              aside={<span className={badgeWarn}>Väntar på godkännande</span>}
+            >
+              <SlugInput id="slug-pending" value={pending} disabled readOnly />
+            </Field>
+          ) : (
+            <Field
+              label="Ny subdomän"
+              htmlFor="slug-request"
+              className="p-6"
+              aside={
+                declined ? (
+                  <span className={badgeDanger}>
+                    Nekad: <span className="font-mono">{declined}</span>
+                  </span>
+                ) : undefined
+              }
+            >
               <SlugInput
                 id="slug-request"
                 required
@@ -102,31 +125,27 @@ export default function WorkspaceSlugForm({
                 placeholder="t.ex. exempel"
                 disabled={sending}
                 value={slug}
-                onChange={(e) =>
-                  setSlug(
-                    e.target.value
-                      .toLowerCase()
-                      .replace(/\s+/g, "-")
-                      .replace(/[^a-z0-9-]/g, ""),
-                  )
-                }
+                onChange={(e) => setSlug(cleanSlug(e.target.value))}
               />
             </Field>
-            <div className="flex justify-end">
-              <button
-                type="submit"
-                disabled={sending || slug.replace(/-/g, "").length < 2}
-                className={`${buttonPrimary} ${buttonSm}`}
-              >
-                {sending && (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-                )}
-                Skicka förfrågan
-              </button>
-            </div>
-          </form>
-        )}
-      </div>
-    </section>
+          )}
+        </div>
+      )}
+
+      {canRequest && (
+        <div className={cardFooter}>
+          <button
+            type="submit"
+            disabled={sending || slug.replace(/-/g, "").length < 2}
+            className={`${buttonPrimary} ${buttonLg} ml-auto`}
+          >
+            {sending && (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            )}
+            Skicka förfrågan
+          </button>
+        </div>
+      )}
+    </form>
   );
 }

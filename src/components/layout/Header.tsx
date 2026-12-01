@@ -3,9 +3,17 @@ import Image from "next/image";
 import NavBar from "@/components/layout/NavBar";
 import UserMenu from "@/components/layout/UserMenu";
 import BrandAvatar from "@/components/ui/BrandAvatar";
-import type { WorkspaceOption } from "@/components/layout/WorkspaceSwitcher";
 import type { ReactNode } from "react";
 import { mutedText } from "@/utils/styles";
+
+/** The workspace shown in the header: name, logo and brand colours. */
+export interface WorkspaceOption {
+  tenantId: string;
+  slug: string;
+  name: string;
+  avatarUrl?: string | null;
+  brandColors?: string[];
+}
 
 export interface NavItem {
   href: string;
