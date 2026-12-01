@@ -41,7 +41,7 @@ export default function Drawer({
         className="flex h-full w-full max-w-xl flex-col border-l border-gray-200 bg-white"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-gray-200 px-6 py-4">
+        <div className="flex items-center justify-between gap-4 border-b border-gray-200 px-6 py-4">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h2 className="truncate text-base font-semibold text-gray-900">
