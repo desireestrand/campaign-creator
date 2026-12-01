@@ -34,7 +34,7 @@ import {
   removeTenantUser,
 } from "@/utils/campaignService";
 import { goToWorkspace } from "@/utils/workspaceNav";
-import { ROOT_DOMAIN, tenantUrl } from "@/lib/domain";
+import { workspaceHost, tenantUrl } from "@/lib/domain";
 import { CAMPAIGNS_PATH } from "@/lib/navigation";
 import { parseErrorResponse } from "@/utils/error";
 import { formatDate } from "@/utils/format";
@@ -307,7 +307,7 @@ export default function TenantTable({ tenants }: { tenants: AdminTenant[] }) {
                 className="inline-flex items-center gap-1 text-pink-600"
               >
                 <TruncatedText
-                  text={`${t.slug}.${ROOT_DOMAIN}`}
+                  text={workspaceHost(t.slug)}
                   className="max-w-36 hover:underline"
                 />
                 <span aria-hidden>↗</span>
@@ -345,7 +345,7 @@ export default function TenantTable({ tenants }: { tenants: AdminTenant[] }) {
           title={selectedTenant.name}
           subtitle={
             <span className="font-mono">
-              {selectedTenant.slug}.{ROOT_DOMAIN}
+              {workspaceHost(selectedTenant.slug)}
             </span>
           }
           onClose={() => setSelectedTenantId(null)}

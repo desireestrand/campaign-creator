@@ -7,7 +7,7 @@ import ErrorMessage from "@/components/ui/ErrorMessage";
 import UserMenu from "@/components/layout/UserMenu";
 import AuthLayout from "@/components/auth/AuthLayout";
 import { goToWorkspace } from "@/utils/workspaceNav";
-import { ROOT_DOMAIN } from "@/lib/domain";
+import { workspaceHost } from "@/lib/domain";
 import type { BrandProfileLike } from "@/lib/brandProfile";
 import type { MemberRole } from "@prisma/client";
 import { badgeOwner, mutedText } from "@/utils/styles";
@@ -75,7 +75,7 @@ export default function WorkspacePicker({
                       )}
                     </span>
                     <span className={`block truncate font-mono ${mutedText}`}>
-                      {w.slug}.{ROOT_DOMAIN}
+                      {workspaceHost(w.slug)}
                     </span>
                   </span>
                   {opening === w.slug ? (

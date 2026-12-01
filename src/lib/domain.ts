@@ -23,7 +23,7 @@ export function rootUrl(path = "/") {
   return `${PROTOCOL}://${ROOT_DOMAIN}${path}`;
 }
 
-/** Workspace slug from a Host header, or null on the root domain. */
+/** SUBDOMAIN MODE: workspace slug from a Host header, or null on the root domain. */
 export function slugFromHost(host: string | null | undefined) {
   const suffix = `.${ROOT_DOMAIN}`;
   if (!host?.endsWith(suffix)) return null;
@@ -45,10 +45,54 @@ export function workspaceLoginUrl(slug: string) {
   return rootUrl(`/auth/login?${new URLSearchParams({ workspace: slug })}`);
 }
 
+/*
+ * ─── Workspace routing ──────────────────────────────────────────────────────
+ * TEMPORARY PATH MODE, for testing on *.vercel.app (no wildcard subdomains):
+ * a workspace is opened via /w/<slug>/..., which stores the slug in the
+ * WORKSPACE_COOKIE and redirects to the same path without the prefix
+ * (see src/proxy.ts). Workspace pages and API routes read the cookie.
+ *
+ * GO LIVE WITH SUBDOMAINS: search the code for "SUBDOMAIN MODE", restore the
+ * commented-out blocks and delete the "PATH MODE" blocks next to them.
+ */
+
+/** PATH MODE: URL prefix that opens a workspace. */
+export const WORKSPACE_PREFIX = "/w";
+/** PATH MODE: cookie holding the active workspace's slug. */
+export const WORKSPACE_COOKIE = "floda-workspace";
+
+/** PATH MODE: workspace routes, served on the root domain via the cookie. */
+const TENANT_PATHS = [
+  "/campaigns",
+  "/editor",
+  "/settings",
+  "/profile",
+  "/team",
+  "/onboarding",
+  "/invite",
+  "/login",
+];
+
+export function isTenantPath(pathname: string) {
+  return TENANT_PATHS.some(
+    (p) => pathname === p || pathname.startsWith(`${p}/`),
+  );
+}
+
+// SUBDOMAIN MODE:
+// export function workspaceHost(slug: string) {
+//   return `${slug}.${ROOT_DOMAIN}`;
+// }
+//
+// export function tenantUrl(slug: string, path = "/") {
+//   return `${PROTOCOL}://${slug}.${ROOT_DOMAIN}${path}`;
+// }
+
+// PATH MODE:
 export function workspaceHost(slug: string) {
-  return `${slug}.${ROOT_DOMAIN}`;
+  return `${ROOT_DOMAIN}${WORKSPACE_PREFIX}/${slug}`;
 }
 
 export function tenantUrl(slug: string, path = "/") {
-  return `${PROTOCOL}://${slug}.${ROOT_DOMAIN}${path}`;
+  return rootUrl(`${WORKSPACE_PREFIX}/${slug}${path === "/" ? "" : path}`);
 }

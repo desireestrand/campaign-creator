@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Check, ChevronsUpDown, LayoutGrid, Plus } from "lucide-react";
 import BrandAvatar from "@/components/ui/BrandAvatar";
-import { ROOT_DOMAIN, rootUrl, tenantUrl } from "@/lib/domain";
+import { workspaceHost, rootUrl, tenantUrl } from "@/lib/domain";
 import { CAMPAIGNS_PATH } from "@/lib/navigation";
 import { mutedText } from "@/utils/styles";
 
@@ -70,7 +70,7 @@ export default function WorkspaceSwitcher({
             {active.name}
           </span>
           <span className={`block truncate font-mono text-[11px] ${mutedText}`}>
-            {active.slug}.{ROOT_DOMAIN}
+            {workspaceHost(active.slug)}
           </span>
         </span>
         <ChevronsUpDown
@@ -116,7 +116,7 @@ export default function WorkspaceSwitcher({
                         isCurrent ? "text-pink-600/80" : mutedText
                       }`}
                     >
-                      {w.slug}.{ROOT_DOMAIN}
+                      {workspaceHost(w.slug)}
                     </div>
                   </div>
                   {isCurrent && (

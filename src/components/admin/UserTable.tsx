@@ -23,7 +23,7 @@ import { useSortedRows, type Column } from "@/components/ui/SortableTable";
 import { deleteUserAccount } from "@/utils/campaignService";
 import { goToWorkspace } from "@/utils/workspaceNav";
 import { formatDate } from "@/utils/format";
-import { ROOT_DOMAIN, tenantUrl } from "@/lib/domain";
+import { workspaceHost, tenantUrl } from "@/lib/domain";
 import { CAMPAIGNS_PATH } from "@/lib/navigation";
 import {
   badgeDanger,
@@ -364,7 +364,7 @@ export default function UserTable({
                       }
                       detail={
                         <span className="font-mono">
-                          {w.slug}.{ROOT_DOMAIN}
+                          {workspaceHost(w.slug)}
                         </span>
                       }
                       meta={`Gick med ${formatDate(w.joinedAt)}`}

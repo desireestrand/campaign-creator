@@ -1,10 +1,12 @@
 import "server-only";
 import { cache } from "react";
-import { headers } from "next/headers";
+// import { headers } from "next/headers"; // SUBDOMAIN MODE
+import { cookies } from "next/headers"; // PATH MODE
 import { connection } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { slugFromHost } from "@/lib/domain";
+// import { slugFromHost } from "@/lib/domain"; // SUBDOMAIN MODE
+import { parseWorkspaceSlug, WORKSPACE_COOKIE } from "@/lib/domain"; // PATH MODE
 import { prisma } from "@/database/prisma";
 import { getTenantIdBySlug } from "@/database/tenants";
 import { unauthorized, forbidden, notFound } from "@/utils/error";
@@ -104,7 +106,12 @@ export async function requireAuth() {
 
 export async function requireTenantUser() {
   const user = await requireAuth();
-  const slug = slugFromHost((await headers()).get("host"));
+  // SUBDOMAIN MODE:
+  // const slug = slugFromHost((await headers()).get("host"));
+  // PATH MODE:
+  const slug = parseWorkspaceSlug(
+    (await cookies()).get(WORKSPACE_COOKIE)?.value,
+  );
   if (!slug) {
     throw unauthorized("Ingen arbetsyta vald");
   }

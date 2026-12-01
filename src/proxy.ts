@@ -1,10 +1,22 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
-import { ROOT_DOMAIN, rootUrl, slugFromHost } from "@/lib/domain";
+import {
+  ROOT_DOMAIN,
+  rootUrl,
+  // slugFromHost, // SUBDOMAIN MODE
+  isTenantPath,
+  parseWorkspaceSlug,
+  WORKSPACE_COOKIE,
+  WORKSPACE_PREFIX,
+} from "@/lib/domain";
+import { CAMPAIGNS_PATH } from "@/lib/navigation";
 
 const PUBLIC_TENANT_PATHS = ["/invite", "/login"];
 
 const LOOPBACK_HOST = /^(localhost|127\.0\.0\.1)(:\d+)?$/;
+
+/** PATH MODE: "/w/<slug>/rest" → { slug, rest }. */
+const PREFIXED = new RegExp(`^${WORKSPACE_PREFIX}/([^/]+)(/.*)?$`);
 
 export async function proxy(req: NextRequest) {
   const url = req.nextUrl;
@@ -19,7 +31,34 @@ export async function proxy(req: NextRequest) {
     return NextResponse.redirect(rootUrl(`${url.pathname}${url.search}`));
   }
 
-  const slug = slugFromHost(host);
+  // SUBDOMAIN MODE:
+  // const slug = slugFromHost(host);
+
+  // PATH MODE: /w/<slug>/... remembers the workspace, then drops the prefix.
+  const prefixed = url.pathname.match(PREFIXED);
+  if (prefixed) {
+    const chosen = parseWorkspaceSlug(prefixed[1]);
+    if (!chosen) return NextResponse.next();
+    const target = new URL(
+      `${prefixed[2] ?? CAMPAIGNS_PATH}${url.search}`,
+      req.url,
+    );
+    const res = NextResponse.redirect(target);
+    res.cookies.set(WORKSPACE_COOKIE, chosen, {
+      path: "/",
+      httpOnly: true,
+      sameSite: "lax",
+      secure: url.protocol === "https:",
+    });
+    return res;
+  }
+  const slug = isTenantPath(url.pathname)
+    ? parseWorkspaceSlug(req.cookies.get(WORKSPACE_COOKIE)?.value)
+    : null;
+  if (isTenantPath(url.pathname) && !slug) {
+    return NextResponse.redirect(new URL("/workspaces", req.url));
+  }
+
   const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
 
   if (slug) {

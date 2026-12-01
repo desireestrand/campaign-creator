@@ -5,7 +5,7 @@ import UserMenu from "@/components/layout/UserMenu";
 import BrandAvatar from "@/components/ui/BrandAvatar";
 import type { WorkspaceOption } from "@/components/layout/WorkspaceSwitcher";
 import type { ReactNode } from "react";
-import { ROOT_DOMAIN } from "@/lib/domain";
+import { workspaceHost } from "@/lib/domain";
 import { mutedText } from "@/utils/styles";
 
 export interface NavItem {
@@ -71,7 +71,7 @@ export default function Header({
                 <span
                   className={`block truncate font-mono text-xs ${mutedText}`}
                 >
-                  {activeWorkspace.slug}.{ROOT_DOMAIN}
+                  {workspaceHost(activeWorkspace.slug)}
                 </span>
               </span>
             </Link>

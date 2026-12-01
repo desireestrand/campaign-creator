@@ -23,7 +23,7 @@ import type { AdminTenant } from "@/components/admin/TenantTable";
 import { updateTenantSlug } from "@/utils/adminService";
 import { formatDate } from "@/utils/format";
 import type { TenantSlugAction } from "@/validators/adminValidator";
-import { ROOT_DOMAIN } from "@/lib/domain";
+import { ROOT_DOMAIN, workspaceHost } from "@/lib/domain";
 import {
   badgeDanger,
   badgeSuccess,
@@ -218,7 +218,7 @@ export default function SubdomainQueueTable({
               </td>
               <td className={`${cellMuted} font-mono`}>
                 <TruncatedText
-                  text={`${t.slug}.${ROOT_DOMAIN}`}
+                  text={workspaceHost(t.slug)}
                   className="max-w-36"
                 />
               </td>
@@ -226,14 +226,14 @@ export default function SubdomainQueueTable({
                 <td className={cellClass}>
                   <span className={`${codePillClass} inline-block max-w-36`}>
                     <TruncatedText
-                      text={`${visibleRequestedSlug}.${ROOT_DOMAIN}`}
+                      text={workspaceHost(visibleRequestedSlug ?? "")}
                     />
                   </span>
                 </td>
               ) : visibleRequestedSlug ? (
                 <td className={`${cellMeta} font-mono line-through`}>
                   <TruncatedText
-                    text={`${visibleRequestedSlug}.${ROOT_DOMAIN}`}
+                    text={workspaceHost(visibleRequestedSlug ?? "")}
                     className="max-w-36"
                   />
                 </td>
@@ -292,12 +292,12 @@ export default function SubdomainQueueTable({
         variant="primary"
         title={
           approveTarget
-            ? `Godkänn ${approveTarget.requestedSlug}.${ROOT_DOMAIN}?`
+            ? `Godkänn ${workspaceHost(approveTarget.requestedSlug ?? "")}?`
             : ""
         }
         description={
           approveTarget
-            ? `${approveTarget.name} byter adress från ${approveTarget.slug}.${ROOT_DOMAIN}.`
+            ? `${approveTarget.name} byter adress från ${workspaceHost(approveTarget.slug)}.`
             : ""
         }
         confirmText="Godkänn"

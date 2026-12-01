@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { SlugStatus } from "@prisma/client";
 import Notice from "@/components/ui/Notice";
-import { ROOT_DOMAIN } from "@/lib/domain";
+import { workspaceHost } from "@/lib/domain";
 import { SLUG_NOTICE_COOKIE } from "@/lib/slugNotice";
 
 interface Props {
@@ -13,7 +13,7 @@ interface Props {
   dismissKey: string;
 }
 
-const host = (slug: string) => `${slug}.${ROOT_DOMAIN}`;
+const host = workspaceHost;
 
 export default function SlugStatusNotice({
   slug,
