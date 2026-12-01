@@ -3,9 +3,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Check, ChevronsUpDown, LayoutGrid, Plus } from "lucide-react";
 import BrandAvatar from "@/components/ui/BrandAvatar";
-import { workspaceHost, rootUrl, tenantUrl } from "@/lib/domain";
+import { rootUrl, tenantUrl } from "@/lib/domain";
 import { CAMPAIGNS_PATH } from "@/lib/navigation";
-import { mutedText } from "@/utils/styles";
 
 export interface WorkspaceOption {
   tenantId: string;
@@ -65,13 +64,8 @@ export default function WorkspaceSwitcher({
           className="h-8 w-8 text-xs"
           shape="rounded-lg"
         />
-        <span className="min-w-0">
-          <span className="block max-w-44 truncate text-sm font-semibold leading-tight text-gray-900">
-            {active.name}
-          </span>
-          <span className={`block truncate font-mono text-[11px] ${mutedText}`}>
-            {workspaceHost(active.slug)}
-          </span>
+        <span className="block max-w-44 min-w-0 truncate text-sm font-semibold text-gray-900">
+          {active.name}
         </span>
         <ChevronsUpDown
           className="h-3.5 w-3.5 shrink-0 text-gray-400"
@@ -109,16 +103,7 @@ export default function WorkspaceSwitcher({
                     className="h-7 w-7 text-[11px]"
                     shape="rounded-md"
                   />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate">{w.name}</div>
-                    <div
-                      className={`truncate font-mono text-[11px] font-normal ${
-                        isCurrent ? "text-pink-600/80" : mutedText
-                      }`}
-                    >
-                      {workspaceHost(w.slug)}
-                    </div>
-                  </div>
+                  <div className="min-w-0 flex-1 truncate">{w.name}</div>
                   {isCurrent && (
                     <Check
                       className="h-3.5 w-3.5 shrink-0 text-pink-600"

@@ -45,17 +45,17 @@ function generateRandomSlug(tx: Prisma.TransactionClient) {
 function assertUsableSlug(slug: string) {
   if (!parseWorkspaceSlug(slug)) {
     throw badRequest(
-      "Adressen får bara innehålla a–z, 0–9 och bindestreck",
+      "Subdomänen får bara innehålla a–z, 0–9 och bindestreck",
       "INVALID_SLUG",
     );
   }
   if (RESERVED_SLUGS.has(slug)) {
-    throw badRequest("Adressen är reserverad", "RESERVED_SLUG");
+    throw badRequest("Subdomänen är reserverad", "RESERVED_SLUG");
   }
 }
 
 const slugTaken = () =>
-  conflict("Adressen används redan av en annan arbetsyta", "SLUG_TAKEN");
+  conflict("Subdomänen används redan av en annan arbetsyta", "SLUG_TAKEN");
 
 export async function createTenantWithOwner({
   orgName,
@@ -264,6 +264,38 @@ export async function reviewTenantSlug(
     throw error;
   }
   return true;
+}
+
+/**
+ * The owner asks for a new address; an admin approves or declines it.
+ * Only one request can be pending at a time.
+ */
+export async function requestTenantSlug(tenantId: string, slug: string) {
+  assertUsableSlug(slug);
+  const [tenant, taken] = await Promise.all([
+    prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { slug: true, requestedSlug: true, slugStatus: true },
+    }),
+    prisma.tenant.findUnique({ where: { slug }, select: { id: true } }),
+  ]);
+  if (!tenant) throw badRequest("Arbetsytan hittades inte");
+  if (tenant.requestedSlug && tenant.slugStatus === "PENDING") {
+    throw conflict(
+      "Det finns redan en förfrågan som väntar på godkännande",
+      "SLUG_REQUEST_PENDING",
+    );
+  }
+  if (slug === tenant.slug) {
+    throw badRequest("Det är redan arbetsytans subdomän", "SLUG_UNCHANGED");
+  }
+  if (taken) throw slugTaken();
+
+  return prisma.tenant.update({
+    where: { id: tenantId },
+    data: { requestedSlug: slug, slugStatus: "PENDING" },
+    select: { slug: true, requestedSlug: true, slugStatus: true },
+  });
 }
 
 export async function assignTenantSlug(tenantId: string, slug: string) {

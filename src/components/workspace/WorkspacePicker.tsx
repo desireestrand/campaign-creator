@@ -6,7 +6,7 @@ import BrandAvatar from "@/components/ui/BrandAvatar";
 import { useRouter } from "next/navigation";
 import UserMenu from "@/components/layout/UserMenu";
 import AuthLayout from "@/components/auth/AuthLayout";
-import { tenantUrl, workspaceHost } from "@/lib/domain";
+import { tenantUrl } from "@/lib/domain";
 import { CAMPAIGNS_PATH } from "@/lib/navigation";
 import type { BrandProfileLike } from "@/lib/brandProfile";
 import type { MemberRole } from "@prisma/client";
@@ -66,9 +66,6 @@ export default function WorkspacePicker({
                       {w.role === "OWNER" && (
                         <span className={badgeOwner}>Ägare</span>
                       )}
-                    </span>
-                    <span className={`block truncate font-mono ${mutedText}`}>
-                      {workspaceHost(w.slug)}
                     </span>
                   </span>
                   {opening === w.slug ? (

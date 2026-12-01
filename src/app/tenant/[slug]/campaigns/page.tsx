@@ -8,7 +8,7 @@ import { Plus, SearchX } from "lucide-react";
 import WorkspaceShell from "@/components/layout/WorkspaceShell";
 import CampaignForm from "@/components/campaigns/CampaignForm";
 import CampaignList from "@/components/campaigns/CampaignList";
-import { workspaceHost, rootUrl, workspaceLoginUrl } from "@/lib/domain";
+import { rootUrl, workspaceLoginUrl } from "@/lib/domain";
 import { canAccessWorkspace, getCurrentUser } from "@/middleware/auth";
 import { getTenantDashboard } from "@/database/tenants";
 import PageHeader from "@/components/layout/PageHeader";
@@ -53,9 +53,7 @@ async function DashboardPageContent({
             Till dina arbetsytor
           </a>
         }
-      >
-        {workspaceHost(slug)}
-      </StatusCard>
+      />
     );
   }
 

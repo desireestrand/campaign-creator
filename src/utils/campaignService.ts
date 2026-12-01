@@ -405,3 +405,26 @@ export interface ExtractedBrandProfile {
   forbiddenWords: string[];
   preferredCtaStyle: string;
 }
+
+export interface WorkspaceSlugState {
+  slug: string;
+  requestedSlug: string | null;
+  slugStatus: "PENDING" | "APPROVED" | "DECLINED";
+}
+
+/** Asks for a new subdomain; an admin approves it. */
+export async function requestWorkspaceSlug(
+  slug: string,
+): Promise<WorkspaceSlugState> {
+  const res = await fetch("/api/workspace/slug", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slug }),
+  });
+  if (!res.ok) {
+    throw new Error(
+      await parseErrorResponse(res, "Det gick inte att skicka förfrågan."),
+    );
+  }
+  return res.json();
+}

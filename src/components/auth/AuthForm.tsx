@@ -16,7 +16,7 @@ import {
 } from "@/utils/styles";
 import SlugInput from "@/components/ui/SlugInput";
 import { useRouter } from "next/navigation";
-import { slugify, tenantUrl, workspaceHost } from "@/lib/domain";
+import { slugify, tenantUrl } from "@/lib/domain";
 import { CAMPAIGNS_PATH } from "@/lib/navigation";
 import { registerWorkspace } from "@/utils/campaignService";
 
@@ -101,7 +101,6 @@ export default function AuthForm({
             ? "Logga in på arbetsytan"
             : "Logga in"
       }
-      subtitle={isLogin && workspace ? workspaceHost(workspace) : undefined}
       footer={
         isLogin ? (
           workspace ? (

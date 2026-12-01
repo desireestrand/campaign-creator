@@ -6,13 +6,18 @@ import WorkspaceShell from "@/components/layout/WorkspaceShell";
 import PageHeader from "@/components/layout/PageHeader";
 import AiSettingsForm from "@/components/settings/AiSettingsForm";
 import SocialConnections from "@/components/settings/SocialConnections";
+import WorkspaceSlugForm from "@/components/settings/WorkspaceSlugForm";
 import {
   getMetaPageViews,
   getSocialAccountViews,
 } from "@/database/socialAccounts";
 import { isProvider } from "@/lib/publishing/channels";
 import { resolveAppCredentials } from "@/lib/publishing/config";
-import { getTenantAiSettings, getTenantIdBySlug } from "@/database/tenants";
+import {
+  getTenantAiSettings,
+  getTenantIdBySlug,
+  getTenantSlugStatus,
+} from "@/database/tenants";
 import { rootUrl, workspaceLoginUrl } from "@/lib/domain";
 import { toAiSettingsView } from "@/lib/ai/settingsInput";
 import {
@@ -52,12 +57,15 @@ async function WorkspaceSettingsPageContent({
   if (!tenantId || !ai) redirect(rootUrl("/workspaces"));
 
   const canEdit = canManageMembers(user, tenantId);
-  const [accounts, metaPages, metaApp, threadsApp] = await Promise.all([
-    getSocialAccountViews(tenantId),
-    getMetaPageViews(tenantId),
-    resolveAppCredentials("meta"),
-    resolveAppCredentials("threads"),
-  ]);
+  const [accounts, metaPages, metaApp, threadsApp, slugState] =
+    await Promise.all([
+      getSocialAccountViews(tenantId),
+      getMetaPageViews(tenantId),
+      resolveAppCredentials("meta"),
+      resolveAppCredentials("threads"),
+      getTenantSlugStatus(slug),
+    ]);
+  if (!slugState) redirect(rootUrl("/workspaces"));
 
   return (
     <WorkspaceShell
@@ -80,6 +88,7 @@ async function WorkspaceSettingsPageContent({
         defaultModelLabel="Plattformens standard"
         noKeyHint="Plattformens nyckel"
       />
+      <WorkspaceSlugForm initial={slugState} canEdit={canEdit} />
     </WorkspaceShell>
   );
 }

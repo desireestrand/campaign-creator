@@ -5,7 +5,6 @@ import UserMenu from "@/components/layout/UserMenu";
 import BrandAvatar from "@/components/ui/BrandAvatar";
 import type { WorkspaceOption } from "@/components/layout/WorkspaceSwitcher";
 import type { ReactNode } from "react";
-import { workspaceHost } from "@/lib/domain";
 import { mutedText } from "@/utils/styles";
 
 export interface NavItem {
@@ -64,15 +63,8 @@ export default function Header({
                 className="h-8 w-8 text-xs"
                 shape="rounded-lg"
               />
-              <span className="min-w-0">
-                <span className="block max-w-48 truncate text-base font-bold tracking-tight leading-tight text-gray-900">
-                  {activeWorkspace.name}
-                </span>
-                <span
-                  className={`block truncate font-mono text-xs ${mutedText}`}
-                >
-                  {workspaceHost(activeWorkspace.slug)}
-                </span>
+              <span className="block max-w-48 min-w-0 truncate text-base font-bold tracking-tight text-gray-900">
+                {activeWorkspace.name}
               </span>
             </Link>
           ) : (
