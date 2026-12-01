@@ -32,15 +32,20 @@ export async function POST(req: NextRequest) {
       `/auth/verify-admin?token=${encodeURIComponent(token)}`,
     );
 
-    // Returning the link skips the email check, so it must be opted into.
+    // Returning the link skips the email check, so it must be opted into:
+    // explicitly, or implicitly by running `next dev` without Resend.
+    // Once Resend is configured, local dev sends real email too.
+    const emailConfigured = Boolean(
+      process.env.RESEND_API_KEY && process.env.EMAIL_FROM,
+    );
     if (
-      process.env.NODE_ENV === "development" ||
-      process.env.ALLOW_MOCK_ADMIN_EMAIL === "true"
+      process.env.ALLOW_MOCK_ADMIN_EMAIL === "true" ||
+      (process.env.NODE_ENV === "development" && !emailConfigured)
     ) {
       return accepted({ mockVerificationUrl: verificationUrl });
     }
 
-    if (!process.env.RESEND_API_KEY) {
+    if (!emailConfigured) {
       await cancelAdminVerification(token);
       throw new AppError(
         503,
