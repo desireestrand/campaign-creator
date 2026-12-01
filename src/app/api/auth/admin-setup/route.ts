@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
       `/auth/verify-admin?token=${encodeURIComponent(token)}`,
     );
 
-    if (process.env.NODE_ENV === "development") {
+    if (process.env.NODE_ENV === "development" || !process.env.RESEND_API_KEY) {
       return accepted({ mockVerificationUrl: verificationUrl });
     }
 
