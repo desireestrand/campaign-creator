@@ -363,9 +363,10 @@ export default function UserTable({
                         </span>
                       }
                       detail={
-                        <span className="font-mono">
-                          {workspaceHost(w.slug)}
-                        </span>
+                        <TruncatedText
+                          text={workspaceHost(w.slug)}
+                          className="font-mono"
+                        />
                       }
                       meta={`Gick med ${formatDate(w.joinedAt)}`}
                       actions={
