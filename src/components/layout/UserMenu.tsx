@@ -18,6 +18,12 @@ import { ROOT_DOMAIN, rootUrl } from "@/lib/domain";
 import Field from "@/components/ui/Field";
 import { mutedText } from "@/utils/styles";
 
+/** NextAuth sign-out, then clear any leftover session/workspace cookies. */
+async function signOutCompletely() {
+  await signOut({ redirect: false });
+  await fetch("/api/session", { method: "DELETE" }).catch(() => {});
+}
+
 const ITEM =
   "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium transition disabled:opacity-60";
 
@@ -65,7 +71,7 @@ export default function UserMenu({
     setDeleteError("");
     try {
       await deleteMyAccount(password);
-      await signOut({ redirect: false });
+      await signOutCompletely();
       window.location.href = `${window.location.protocol}//${ROOT_DOMAIN}/`;
     } catch (err) {
       setDeleteError(
@@ -77,7 +83,7 @@ export default function UserMenu({
 
   async function handleSignOut() {
     setPending(true);
-    await signOut({ redirect: false });
+    await signOutCompletely();
     window.location.href = `${window.location.protocol}//${ROOT_DOMAIN}/`;
   }
 

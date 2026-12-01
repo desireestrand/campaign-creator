@@ -9,6 +9,7 @@ import { sendAdminVerificationEmail } from "@/lib/email";
 import { rootUrl } from "@/lib/domain";
 import { normalizeEmail } from "@/utils/email";
 import { AppError } from "@/utils/error";
+import { enforceRateLimit } from "@/lib/rateLimit";
 import { handleRouteError } from "@/utils/handleRouteError";
 
 const accepted = (extra: Record<string, unknown> = {}) =>
@@ -16,6 +17,7 @@ const accepted = (extra: Record<string, unknown> = {}) =>
 
 export async function POST(req: NextRequest) {
   try {
+    await enforceRateLimit(req, "adminSetup");
     const { email } = await validateJsonBody(req, adminSetupSchema);
 
     const adminEmail = process.env.ADMIN_EMAIL;
@@ -30,8 +32,21 @@ export async function POST(req: NextRequest) {
       `/auth/verify-admin?token=${encodeURIComponent(token)}`,
     );
 
-    if (process.env.NODE_ENV === "development" || !process.env.RESEND_API_KEY) {
+    // Returning the link skips the email check, so it must be opted into.
+    if (
+      process.env.NODE_ENV === "development" ||
+      process.env.ALLOW_MOCK_ADMIN_EMAIL === "true"
+    ) {
       return accepted({ mockVerificationUrl: verificationUrl });
+    }
+
+    if (!process.env.RESEND_API_KEY) {
+      await cancelAdminVerification(token);
+      throw new AppError(
+        503,
+        "EMAIL_NOT_CONFIGURED",
+        "E-postutskick är inte konfigurerat",
+      );
     }
 
     if (!process.env.NEXT_PUBLIC_ROOT_DOMAIN) {

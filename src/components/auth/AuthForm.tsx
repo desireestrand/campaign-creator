@@ -13,11 +13,12 @@ import {
   buttonPrimary,
   inputSingleClass,
   linkClass,
-  mutedText,
 } from "@/utils/styles";
-import { ROOT_DOMAIN, slugify, workspaceHost } from "@/lib/domain";
+import SlugInput from "@/components/ui/SlugInput";
+import { useRouter } from "next/navigation";
+import { slugify, tenantUrl, workspaceHost } from "@/lib/domain";
+import { CAMPAIGNS_PATH } from "@/lib/navigation";
 import { registerWorkspace } from "@/utils/campaignService";
-import { goToWorkspace } from "@/utils/workspaceNav";
 
 export default function AuthForm({
   mode = "login",
@@ -26,6 +27,7 @@ export default function AuthForm({
   mode?: "login" | "signup";
   workspace?: string | null;
 }) {
+  const router = useRouter();
   const isLogin = mode === "login";
   const [orgName, setOrgName] = useState("");
   const [website, setWebsite] = useState("");
@@ -80,8 +82,11 @@ export default function AuthForm({
         );
       }
 
-      if (workspace && !(await goToWorkspace({ slug: workspace }))) return;
-      window.location.href = "/workspaces";
+      // Client-side navigation; refresh() drops pages cached while logged out.
+      router.push(
+        workspace ? tenantUrl(workspace, CAMPAIGNS_PATH) : "/workspaces",
+      );
+      router.refresh();
     } catch (err) {
       fail(err instanceof Error ? err.message : "Autentisering misslyckades");
     }
@@ -145,24 +150,15 @@ export default function AuthForm({
 
         {!isLogin && (
           <Field label="Subdomän" htmlFor="subdomain">
-            <div className="flex items-center gap-2">
-              <input
-                id="subdomain"
-                type="text"
-                required
-                maxLength={63}
-                spellCheck={false}
-                autoCapitalize="off"
-                placeholder="t.ex. exempel"
-                disabled={loading}
-                value={subdomain}
-                onChange={(e) => handleSubdomainChange(e.target.value)}
-                className={`${inputSingleClass} font-mono`}
-              />
-              <span className={`shrink-0 font-mono text-xs ${mutedText}`}>
-                .{ROOT_DOMAIN}
-              </span>
-            </div>
+            <SlugInput
+              id="subdomain"
+              required
+              maxLength={63}
+              placeholder="t.ex. exempel"
+              disabled={loading}
+              value={subdomain}
+              onChange={(e) => handleSubdomainChange(e.target.value)}
+            />
           </Field>
         )}
 

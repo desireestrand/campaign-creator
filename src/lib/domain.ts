@@ -92,6 +92,9 @@ export function isTenantPath(pathname: string) {
 }
 
 // SUBDOMAIN MODE:
+// /** Text around a slug input, so it reads as the full address. */
+// export const SLUG_INPUT_AFFIX = { before: "", after: `.${ROOT_DOMAIN}` };
+//
 // export function workspaceHost(slug: string) {
 //   return `${slug}.${ROOT_DOMAIN}`;
 // }
@@ -101,6 +104,12 @@ export function isTenantPath(pathname: string) {
 // }
 
 // PATH MODE:
+/** Text around a slug input, so it reads as the full address. */
+export const SLUG_INPUT_AFFIX = {
+  before: `${ROOT_DOMAIN}${WORKSPACE_PREFIX}/`,
+  after: "",
+};
+
 export function workspaceHost(slug: string) {
   return `${ROOT_DOMAIN}${WORKSPACE_PREFIX}/${slug}`;
 }

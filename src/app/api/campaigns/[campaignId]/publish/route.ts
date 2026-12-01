@@ -6,6 +6,10 @@ import { publishSchema } from "@/validators/campaignValidator";
 import { publishCampaignPost } from "@/lib/publishing/publish";
 import { handleRouteError } from "@/utils/handleRouteError";
 
+// Image conversion, upload and Meta processing polls. Vercel's default limit can cut it off. 300 s is the Hobby
+// max with Fluid Compute; without it the max is 60, so lower this then.
+export const maxDuration = 300;
+
 /** Publishes the campaign's saved, chosen post to the connected account. */
 export async function POST(
   req: NextRequest,

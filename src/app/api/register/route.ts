@@ -6,10 +6,16 @@ import { createTenantWithOwner, isEmailRegistered } from "@/database/tenants";
 import { autoPopulateBrandProfile } from "@/lib/ai/autoPopulateBrandProfile";
 import { normalizeEmail } from "@/utils/email";
 import { badRequest } from "@/utils/error";
+import { enforceRateLimit } from "@/lib/rateLimit";
 import { handleRouteError } from "@/utils/handleRouteError";
+
+// Scrapes the website and builds the brand profile with AI. Vercel's default limit can cut it off. 300 s is the Hobby
+// max with Fluid Compute; without it the max is 60, so lower this then.
+export const maxDuration = 300;
 
 export async function POST(req: NextRequest) {
   try {
+    await enforceRateLimit(req, "register");
     const {
       orgName,
       subdomain,

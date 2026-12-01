@@ -219,3 +219,9 @@ model AppSettings {
   threadsAppId               String?
   threadsAppSecretEncrypted  String?
 }
+
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+}

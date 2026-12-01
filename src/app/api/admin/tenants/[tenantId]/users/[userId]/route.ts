@@ -1,8 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireSuperAdminUser } from "@/middleware/auth";
 import { removeTenantMember, transferOwnership } from "@/database/tenants";
-import { badRequest, notFound } from "@/utils/error";
+import { notFound } from "@/utils/error";
 import { handleRouteError } from "@/utils/handleRouteError";
+import { validateJsonBody } from "@/validators/validate";
+import { memberRoleSchema } from "@/validators/adminValidator";
 
 type Context = { params: Promise<{ tenantId: string; userId: string }> };
 
@@ -11,10 +13,7 @@ export async function PATCH(req: NextRequest, { params }: Context) {
     await requireSuperAdminUser();
     const { tenantId, userId } = await params;
 
-    const body = await req.json();
-    if (body?.role !== "OWNER") {
-      throw badRequest("Ogiltig roll", "INVALID_ROLE");
-    }
+    await validateJsonBody(req, memberRoleSchema);
 
     if (!(await transferOwnership(tenantId, userId))) {
       throw notFound("Användaren hittades inte", "MEMBER_NOT_FOUND");

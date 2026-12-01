@@ -11,6 +11,11 @@ export const tenantSlugActionSchema = z.discriminatedUnion("action", [
 
 export type TenantSlugAction = z.infer<typeof tenantSlugActionSchema>;
 
+/** Admin: make a member the workspace owner. */
+export const memberRoleSchema = z.object({
+  role: z.literal("OWNER", { error: "Ogiltig roll" }),
+});
+
 export const MAX_PROMPT_KEYWORDS = 50;
 
 export const promptKeywordsSchema = z.object({

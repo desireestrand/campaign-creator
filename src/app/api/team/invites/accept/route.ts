@@ -6,10 +6,12 @@ import { sessionCookie } from "@/lib/sessionCookie";
 import { rootUrl, tenantUrl } from "@/lib/domain";
 import { CAMPAIGNS_PATH } from "@/lib/navigation";
 import { badRequest } from "@/utils/error";
+import { enforceRateLimit } from "@/lib/rateLimit";
 import { handleRouteError } from "@/utils/handleRouteError";
 
 export async function POST(req: NextRequest) {
   try {
+    await enforceRateLimit(req, "acceptInvite");
     const { token, password } = await validateJsonBody(req, acceptInviteSchema);
 
     const user = await acceptInvite(token, password);

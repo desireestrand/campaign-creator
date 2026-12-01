@@ -3,11 +3,11 @@
 import { useState } from "react";
 import { ChevronRight, Loader2 } from "lucide-react";
 import BrandAvatar from "@/components/ui/BrandAvatar";
-import ErrorMessage from "@/components/ui/ErrorMessage";
+import { useRouter } from "next/navigation";
 import UserMenu from "@/components/layout/UserMenu";
 import AuthLayout from "@/components/auth/AuthLayout";
-import { goToWorkspace } from "@/utils/workspaceNav";
-import { workspaceHost } from "@/lib/domain";
+import { tenantUrl, workspaceHost } from "@/lib/domain";
+import { CAMPAIGNS_PATH } from "@/lib/navigation";
 import type { BrandProfileLike } from "@/lib/brandProfile";
 import type { MemberRole } from "@prisma/client";
 import { badgeOwner, mutedText } from "@/utils/styles";
@@ -26,17 +26,12 @@ export default function WorkspacePicker({
   email: string;
   workspaces: PickerWorkspace[];
 }) {
+  const router = useRouter();
   const [opening, setOpening] = useState<string | null>(null);
-  const [error, setError] = useState("");
 
-  async function open(slug: string) {
+  function open(slug: string) {
     setOpening(slug);
-    setError("");
-    const failure = await goToWorkspace({ slug });
-    if (failure) {
-      setError(failure);
-      setOpening(null);
-    }
+    router.push(tenantUrl(slug, CAMPAIGNS_PATH));
   }
 
   return (
@@ -45,8 +40,6 @@ export default function WorkspacePicker({
       footer={<UserMenu email={email} canDeleteAccount />}
     >
       <div className="space-y-4">
-        <ErrorMessage message={error} />
-
         {workspaces.length === 0 ? (
           <p className={mutedText}>Du tillhör ingen arbetsyta ännu.</p>
         ) : (

@@ -10,6 +10,10 @@ import { resolveAiConfig } from "@/lib/ai/config";
 import { AppError, notFound } from "@/utils/error";
 import { handleRouteError } from "@/utils/handleRouteError";
 
+// AI rewrite. Vercel's default limit can cut it off. 300 s is the Hobby
+// max with Fluid Compute; without it the max is 60, so lower this then.
+export const maxDuration = 300;
+
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ postId: string }> },

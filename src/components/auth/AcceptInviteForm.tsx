@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { Loader2, LogIn } from "lucide-react";
 import ErrorMessage from "@/components/ui/ErrorMessage";
 import PasswordInput from "@/components/ui/PasswordInput";
@@ -20,6 +21,7 @@ export default function AcceptInviteForm({
   tenantName: string;
   hasAccount?: boolean;
 }) {
+  const router = useRouter();
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -31,7 +33,8 @@ export default function AcceptInviteForm({
 
     try {
       const { url } = await acceptTeamInvite({ token, password });
-      window.location.assign(url);
+      router.push(url);
+      router.refresh();
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Kunde inte acceptera inbjudan",

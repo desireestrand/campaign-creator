@@ -23,7 +23,7 @@ import type { AdminTenant } from "@/components/admin/TenantTable";
 import { updateTenantSlug } from "@/utils/adminService";
 import { formatDate } from "@/utils/format";
 import type { TenantSlugAction } from "@/validators/adminValidator";
-import { ROOT_DOMAIN, workspaceHost } from "@/lib/domain";
+import { workspaceHost } from "@/lib/domain";
 import {
   badgeDanger,
   badgeSuccess,
@@ -32,9 +32,8 @@ import {
   buttonSecondary,
   buttonSm,
   codePillClass,
-  inputSingleClass,
-  mutedText,
 } from "@/utils/styles";
+import SlugInput from "@/components/ui/SlugInput";
 
 type FilterKey = "ALL" | SlugStatus;
 
@@ -327,20 +326,12 @@ export default function SubdomainQueueTable({
         <div className="space-y-3">
           <ErrorMessage message={error} />
           <Field label="Subdomän" htmlFor="assign-slug">
-            <div className="flex items-center gap-2">
-              <input
-                id="assign-slug"
-                type="text"
-                autoFocus
-                spellCheck={false}
-                value={assignSlug}
-                onChange={(e) => setAssignSlug(e.target.value.toLowerCase())}
-                className={`${inputSingleClass} font-mono`}
-              />
-              <span className={`shrink-0 font-mono text-xs ${mutedText}`}>
-                .{ROOT_DOMAIN}
-              </span>
-            </div>
+            <SlugInput
+              id="assign-slug"
+              autoFocus
+              value={assignSlug}
+              onChange={(e) => setAssignSlug(e.target.value.toLowerCase())}
+            />
           </Field>
         </div>
       </ConfirmModal>
