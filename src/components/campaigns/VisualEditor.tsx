@@ -905,7 +905,7 @@ export default function VisualEditor({
         breadcrumb={
           <nav aria-label="Brödsmulor" className="min-w-0">
             <ol className="flex min-w-0 items-center gap-1.5 text-sm">
-              {/* Same workspace logo and name as the header on other pages. */}
+              {/* Same workspace logo as the header on other pages. */}
               <li className="shrink-0">
                 <Link
                   href={CAMPAIGNS_PATH}
@@ -918,13 +918,8 @@ export default function VisualEditor({
                     className="h-8 w-8 text-xs"
                     shape="rounded-lg"
                   />
-                  <span className="max-w-40 truncate text-base font-bold tracking-tight text-gray-900 max-lg:hidden">
-                    {campaign.tenant.name}
-                  </span>
+                  <span className="sr-only">{campaign.tenant.name}</span>
                 </Link>
-              </li>
-              <li aria-hidden className="text-gray-300 max-lg:hidden">
-                /
               </li>
               <li className="shrink-0">
                 <Link
