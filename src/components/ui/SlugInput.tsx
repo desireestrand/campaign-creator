@@ -4,7 +4,6 @@ import { inputSingleClass, mutedText } from "@/utils/styles";
 
 const affix = `shrink-0 font-mono text-xs ${mutedText}`;
 
-/** A workspace slug field shown inside its full address. */
 export default function SlugInput(
   props: Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "className">,
 ) {

@@ -3,18 +3,11 @@ import { AppError } from "@/utils/error";
 import type { AppCredentials } from "./config";
 import { graphRequest, type PublishResult } from "./meta";
 
-/**
- * Threads API: its own login and tokens, separate from Facebook Login.
- * https://developers.facebook.com/docs/threads/get-started
- * https://developers.facebook.com/docs/threads/posts
- */
-
 const THREADS = "https://graph.threads.net";
 const API = `${THREADS}/v1.0`;
 
 export const THREADS_SCOPES = ["threads_basic", "threads_content_publish"];
 
-/** Long-lived tokens last 60 days and can be refreshed once they're a day old. */
 const REFRESH_AFTER_MS = 24 * 60 * 60 * 1000;
 const LIFETIME_MS = 60 * 24 * 60 * 60 * 1000;
 
@@ -77,7 +70,6 @@ export async function exchangeThreadsCode(
   };
 }
 
-/** Returns a refreshed token, or null if the current one is still fresh. */
 export async function refreshThreadsToken(
   accessToken: string,
   expiresAt: Date | null,
@@ -100,7 +92,6 @@ export async function refreshThreadsToken(
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Create a media container, wait until it's ready, then publish. */
 export async function publishThreadsPost(args: {
   userId: string;
   accessToken: string;

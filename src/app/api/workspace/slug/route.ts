@@ -6,7 +6,6 @@ import { requestTenantSlug } from "@/database/tenants";
 import { forbidden } from "@/utils/error";
 import { handleRouteError } from "@/utils/handleRouteError";
 
-/** The owner requests a new subdomain; it waits for admin approval. */
 export async function POST(req: NextRequest) {
   try {
     const { user, tenantId } = await requireTenantUser();

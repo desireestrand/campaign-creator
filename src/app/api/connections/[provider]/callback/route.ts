@@ -6,10 +6,6 @@ import { readOAuthState } from "@/lib/publishing/oauthState";
 import { rootUrl, tenantUrl } from "@/lib/domain";
 import { AppError } from "@/utils/error";
 
-/**
- * OAuth redirect URI, on the root domain because Meta only accepts fixed URLs.
- * The encrypted `state` says which workspace to connect and return to.
- */
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ provider: string }> },
@@ -37,7 +33,6 @@ export async function GET(
 
   const code = query.get("code");
   if (!code) {
-    // The user cancelled, or Meta returned an error.
     return back({
       connectError:
         query.get("error_description") || "Anslutningen avbröts",

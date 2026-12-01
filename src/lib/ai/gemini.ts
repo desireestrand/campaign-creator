@@ -33,7 +33,6 @@ export function createGeminiProvider(config: AiConfig): AiProvider {
   const client = (apiKey: string | undefined) =>
     new GoogleGenAI({ apiKey, httpOptions: { timeout: 90_000 } });
   const ai = client(config.apiKey);
-  // Gemini can use a separate key for image generation.
   const imageAi =
     config.imageApiKey === config.apiKey ? ai : client(config.imageApiKey);
 

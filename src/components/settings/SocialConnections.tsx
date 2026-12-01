@@ -53,7 +53,6 @@ export default function SocialConnections({
 }: {
   initialAccounts: SocialAccountView[];
   initialMetaPages: MetaPageView[];
-  /** Providers without an app configured: connecting is simulated. */
   demo: Record<Provider, boolean>;
   canEdit: boolean;
   connected?: Provider | null;
@@ -70,8 +69,6 @@ export default function SocialConnections({
     null,
   );
 
-  // The OAuth callback's result is shown once: drop it from the URL so a
-  // reload doesn't repeat it.
   useEffect(() => {
     if (!connected && !connectError) return;
     const url = new URL(window.location.href);
@@ -163,8 +160,6 @@ export default function SocialConnections({
           const isConnected = connectedAccounts.length > 0;
           const { title } = PROVIDER_INFO[provider];
 
-          // Same layout as the other settings fields: label + actions on top,
-          // the channels in a framed list below.
           return (
             <div key={provider} className="space-y-3 p-6">
               <Field

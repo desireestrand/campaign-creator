@@ -520,7 +520,6 @@ export default function VisualEditor({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const channelBar = useRef<HTMLDivElement>(null);
 
-  // Keep the active channel visible in the scrollable mobile channel bar.
   useEffect(() => {
     channelBar.current
       ?.querySelector('[aria-current="true"]')
@@ -713,7 +712,6 @@ export default function VisualEditor({
     setSelectedImageSlot((prev) => ({ ...prev, [postId]: last.imageVariant }));
   }
 
-  /** Saves one channel, e.g. right before publishing it. */
   async function saveChannel(post: Post): Promise<boolean> {
     const state = stateOf(post);
     try {
@@ -844,7 +842,6 @@ export default function VisualEditor({
     );
   }
 
-  /** Publish status and action, for channels that can be published directly. */
   function renderPublish(post: Post, dirty: boolean) {
     const { platform } = post;
     if (!isPublishPlatform(platform)) return null;
@@ -893,7 +890,6 @@ export default function VisualEditor({
         confirmText="Exportera ändå"
         onConfirm={() => {
           setConfirmExport(false);
-          // A download link doesn't leave the page (no unsaved prompt).
           const link = document.createElement("a");
           link.href = `/api/campaigns/${campaign.id}/export`;
           link.download = "";
@@ -905,7 +901,6 @@ export default function VisualEditor({
         breadcrumb={
           <nav aria-label="Brödsmulor" className="min-w-0">
             <ol className="flex min-w-0 items-center gap-1.5 text-sm">
-              {/* Same workspace logo as the header on other pages. */}
               <li className="shrink-0">
                 <Link
                   href={CAMPAIGNS_PATH}
@@ -994,8 +989,6 @@ export default function VisualEditor({
         below={
           <div
             ref={channelBar}
-            // relative: keeps the sr-only labels inside the scroll area
-            // instead of widening the page.
             className="relative flex items-center gap-1.5 overflow-x-auto border-t border-gray-100 px-3 py-2 lg:hidden"
           >
             {platformPosts.map(({ platform, dirty, warn }) => {
@@ -1011,7 +1004,6 @@ export default function VisualEditor({
                     setViewMode("focus");
                     setActivePlatform(platform);
                   }}
-                  // Only the active channel shows its name, so all ten fit.
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border py-1 text-xs font-medium transition ${
                     active
                       ? "border-pink-200 bg-pink-50 pr-2.5 pl-1 text-pink-700"
@@ -1224,7 +1216,6 @@ export default function VisualEditor({
             />
           </main>
 
-          {/* Below lg the columns stack: edit fields first, previews after. */}
           <aside className="order-first flex flex-col border-b border-gray-200 bg-white lg:sticky lg:top-16 lg:order-0 lg:h-[calc(100dvh-4rem)] lg:self-start lg:border-b-0 lg:border-l">
             <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-gray-200 px-5">
               <div className="flex min-w-0 items-center gap-2">

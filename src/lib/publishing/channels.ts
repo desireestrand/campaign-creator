@@ -1,17 +1,10 @@
-// Shared with client components: only type imports from Prisma here.
 import type { Platform, PublicationStatus } from "@prisma/client";
 
-/**
- * A provider is one login flow. Meta (Facebook Login for Business) connects a
- * Facebook Page and the Instagram account linked to it; Threads has its own API
- * and login.
- */
 export const PROVIDERS = ["meta", "threads"] as const;
 export type Provider = (typeof PROVIDERS)[number];
 
 export type PublishPlatform = "INSTAGRAM" | "FACEBOOK" | "THREADS";
 
-/** Platforms that can be published directly, in display order. */
 export const PUBLISH_PLATFORMS: PublishPlatform[] = [
   "INSTAGRAM",
   "FACEBOOK",
@@ -37,7 +30,6 @@ export function isProvider(value: string): value is Provider {
   return (PROVIDERS as readonly string[]).includes(value);
 }
 
-/** OAuth redirect path, on the root domain (Meta needs one fixed URL). */
 export function callbackPath(provider: Provider) {
   return `/api/connections/${provider}/callback`;
 }
@@ -46,11 +38,9 @@ export interface SocialAccountView {
   platform: PublishPlatform;
   name: string;
   demo: boolean;
-  /** ISO date; null when the token doesn't expire. */
   tokenExpiresAt: string | null;
 }
 
-/** A Facebook Page the workspace can choose to publish to. */
 export interface MetaPageView {
   pageId: string;
   name: string;
@@ -69,7 +59,6 @@ export interface PublicationView {
   createdAt: string;
 }
 
-/** The text that gets published: caption followed by the hashtags. */
 export function publishText(post: {
   bodyText: string;
   hashtags?: string | null;

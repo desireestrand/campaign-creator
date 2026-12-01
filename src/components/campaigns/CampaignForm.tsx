@@ -33,10 +33,6 @@ const AWARENESS_OPTIONS = (
   Object.entries(AWARENESS) as [Awareness, AwarenessOption][]
 ).map(([value, option]) => ({ value, label: option.label }));
 
-/**
- * The server writes the copy first, then both images, in one request, so the
- * step is estimated from typical timings.
- */
 function generationStep(seconds: number) {
   if (seconds < 15) return "Skriver texter för alla kanaler…";
   if (seconds < 45) return "Skapar bilder…";
@@ -57,7 +53,6 @@ export default function CampaignForm() {
 
   const hasAdvancedValues = Boolean(imageStyle.trim() || ctaLink.trim());
 
-  // Seconds since generation started, to show which step is likely running.
   useEffect(() => {
     if (!loading) return;
     const started = Date.now();

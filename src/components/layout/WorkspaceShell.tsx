@@ -12,10 +12,6 @@ import { rootUrl } from "@/lib/domain";
 import { CAMPAIGNS_PATH, WORKSPACE_NAV_ITEMS } from "@/lib/navigation";
 import { isSuperAdmin, type CurrentUser } from "@/middleware/auth";
 
-/**
- * Frame for every workspace page. The header (logo, name, address) is loaded
- * here from the slug, so it looks the same on every page.
- */
 export default async function WorkspaceShell({
   user,
   slug,

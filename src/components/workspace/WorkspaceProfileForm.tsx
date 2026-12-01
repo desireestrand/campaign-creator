@@ -326,7 +326,6 @@ export default function WorkspaceProfileForm({ name, initialProfile }: Props) {
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="space-y-6">
-          {/* Card 1: Visuell identitet */}
           <section className={`${cardClass} overflow-hidden`}>
             <CardHeader title="Visuell identitet" icon={Palette} />
 
@@ -445,7 +444,6 @@ export default function WorkspaceProfileForm({ name, initialProfile }: Props) {
             </div>
           </section>
 
-          {/* Card 2: Varumärke, målgrupp och tonalitet */}
           <section className={`${cardClass} overflow-hidden`}>
             <CardHeader
               title="Varumärke, målgrupp och tonalitet"
@@ -578,7 +576,6 @@ export default function WorkspaceProfileForm({ name, initialProfile }: Props) {
             </div>
           </section>
 
-          {/* Card 3: Kanaler och handtag */}
           <section className={`${cardClass} overflow-hidden`}>
             <CardHeader title="Kanaler och handtag" icon={Share2} />
 
@@ -693,7 +690,6 @@ export default function WorkspaceProfileForm({ name, initialProfile }: Props) {
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-24">
-          {/* Compact Varumärkeskort */}
           <div className={`${cardClass} overflow-hidden`}>
             <CardHeader title="Varumärkeskort" icon={IdCard} />
 
@@ -742,7 +738,7 @@ export default function WorkspaceProfileForm({ name, initialProfile }: Props) {
               </div>
             </div>
           </div>
-{/* Separate Blocked Words Card */}
+
           {forbiddenWords.length > 0 && (
             <div className={`${cardClass} overflow-hidden`}>
               <div className="bg-red-50/40">

@@ -32,9 +32,6 @@ export async function POST(req: NextRequest) {
       `/auth/verify-admin?token=${encodeURIComponent(token)}`,
     );
 
-    // Returning the link skips the email check, so it must be opted into:
-    // explicitly, or implicitly by running `next dev` without Resend.
-    // Once Resend is configured, local dev sends real email too.
     const emailConfigured = Boolean(
       process.env.RESEND_API_KEY && process.env.EMAIL_FROM,
     );

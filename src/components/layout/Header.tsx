@@ -6,7 +6,6 @@ import BrandAvatar from "@/components/ui/BrandAvatar";
 import type { ReactNode } from "react";
 import { mutedText } from "@/utils/styles";
 
-/** The workspace shown in the header: name, logo and brand colours. */
 export interface WorkspaceOption {
   tenantId: string;
   slug: string;

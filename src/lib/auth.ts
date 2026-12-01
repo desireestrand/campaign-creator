@@ -29,7 +29,6 @@ async function verifyPassword(email: unknown, password: unknown) {
   return user;
 }
 
-/** What goes into the session JWT; must match src/types/next-auth.d.ts. */
 export function sessionClaims(
   user: Pick<User, "id" | "email" | "role" | "sessionVersion">,
 ) {
@@ -74,7 +73,6 @@ export const authOptions: AuthOptions = {
         token.id = user.id;
         token.role = user.role;
         token.sessionVersion = user.sessionVersion;
-        // Set once per login, so UI can reset per-login state (e.g. dismissed notices).
         token.loginAt = Date.now();
       }
       return token;

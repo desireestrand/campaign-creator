@@ -66,7 +66,6 @@ export async function createTenantWithOwner({
 }: {
   orgName: string;
   subdomain?: string | null;
-  /** Full URL; stored without protocol and trailing slash, like the auto-populated value. */
   website: string;
   email: string;
   password: string;
@@ -266,10 +265,6 @@ export async function reviewTenantSlug(
   return true;
 }
 
-/**
- * The owner asks for a new address; an admin approves or declines it.
- * Only one request can be pending at a time.
- */
 export async function requestTenantSlug(tenantId: string, slug: string) {
   assertUsableSlug(slug);
   const [tenant, taken] = await Promise.all([
@@ -468,7 +463,6 @@ export async function setTenantAvatar(
   return previous?.avatarUrl ?? null;
 }
 
-/** What the workspace header shows: name, address and logo. */
 export const getWorkspaceHeader = cache(async (slug: string) => {
   const tenant = await prisma.tenant.findUnique({
     where: { slug },

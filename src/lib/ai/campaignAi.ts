@@ -42,7 +42,6 @@ export interface GeneratedCopy {
   cta: string;
 }
 
-/** A platform's two text versions. B is missing if the model skipped it. */
 export interface GeneratedPost {
   platform: Platform;
   A: GeneratedCopy;
@@ -51,7 +50,6 @@ export interface GeneratedPost {
 
 export interface GeneratedCampaign {
   title: string;
-  /** Two distinct visual concepts, for image A and image B. */
   imagePrompts: [string, string];
   posts: GeneratedPost[];
 }
@@ -234,7 +232,6 @@ const responseSchema = (platforms: Platform[]): JsonSchema => ({
   required: ["title", "imagePromptA", "imagePromptB", "posts"],
 });
 
-/** Blanks fields the platform doesn't have, in case the model filled them anyway. */
 function platformCopy(platform: Platform, copy: GeneratedCopy): GeneratedCopy {
   const fields: string[] = POST_FIELDS[platform];
   const keep = (f: Exclude<RewriteField, "bodyText">) =>
@@ -261,8 +258,6 @@ export async function generateCampaignCopy(
     responseSchema(platforms),
   );
 
-  // Group the flat list into A/B per platform, keeping the first of duplicates.
-  // If the model returned only one version, that one becomes A.
   const byPlatform = new Map<Platform, Partial<Record<Variant, GeneratedCopy>>>();
   for (const { platform, variant, ...copy } of result.posts ?? []) {
     if (!platforms.includes(platform)) continue;

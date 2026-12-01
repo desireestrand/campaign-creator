@@ -32,7 +32,6 @@ export async function getSocialAccountViews(
   });
 }
 
-/** Name and profile handles, used to name demo accounts. */
 export async function getTenantIdentity(tenantId: string) {
   const tenant = await prisma.tenant.findUnique({
     where: { id: tenantId },
@@ -56,7 +55,6 @@ export interface NewSocialAccount {
   tokenExpiresAt: Date | null;
 }
 
-/** Replaces the accounts for the given platforms in one go. */
 export async function replaceSocialAccounts(
   tenantId: string,
   platforms: PublishPlatform[],
@@ -81,7 +79,6 @@ export interface NewMetaPage {
   accessTokenEncrypted: string | null;
 }
 
-/** Replaces the Pages offered by the latest Meta login (empty = disconnect). */
 export async function replaceMetaPages(tenantId: string, pages: NewMetaPage[]) {
   await prisma.$transaction([
     prisma.metaPage.deleteMany({ where: { tenantId } }),
@@ -143,7 +140,6 @@ export function toPublicationView(p: {
 }): PublicationView {
   return {
     id: p.id,
-    // Publications are only created for publish platforms.
     platform: p.platform as PublishPlatform,
     status: p.status,
     demo: p.demo,
@@ -154,7 +150,6 @@ export function toPublicationView(p: {
   };
 }
 
-/** The latest publish attempt per platform for a campaign. */
 export async function getLatestPublications(
   campaignId: string,
 ): Promise<PublicationView[]> {
@@ -171,7 +166,6 @@ export async function getLatestPublications(
   return [...latest.values()];
 }
 
-/** What gets published: the chosen text version and its image. */
 export function getPostForPublish(
   tenantId: string,
   campaignId: string,

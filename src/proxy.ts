@@ -17,17 +17,14 @@ const PUBLIC_TENANT_PATHS = ["/invite", "/login"];
 
 const LOOPBACK_HOST = /^(localhost|127\.0\.0\.1)(:\d+)?$/;
 
-/** Which workspace a request is for, and the page inside it. */
 type Resolved =
   { slug: string; tenantPath: string } | { slug: null } | { redirect: string };
 
-/** <slug>.<root>/page */
 function bySubdomain(req: NextRequest): Resolved {
   const slug = slugFromHost(req.headers.get("host"));
   return slug ? { slug, tenantPath: req.nextUrl.pathname } : { slug: null };
 }
 
-/** <root>/w/<slug>/page */
 function byPath(req: NextRequest): Resolved {
   const { pathname, search } = req.nextUrl;
   const workspace = splitWorkspacePath(pathname);
@@ -37,7 +34,6 @@ function byPath(req: NextRequest): Resolved {
       : { redirect: `${WORKSPACE_PREFIX}/${workspace.slug}${CAMPAIGNS_PATH}` };
   }
   if (isTenantPath(pathname)) {
-    // Links inside the app are unprefixed ("/campaigns"): add the prefix.
     const current = parseWorkspaceSlug(
       req.cookies.get(WORKSPACE_COOKIE)?.value,
     );
@@ -77,7 +73,6 @@ export async function proxy(req: NextRequest) {
       const res = NextResponse.rewrite(
         new URL(`/tenant/${slug}${pathname}${search}`, req.url),
       );
-      // Path mode: API routes read the workspace from this cookie.
       if (
         TENANT_ROUTING === "path" &&
         req.cookies.get(WORKSPACE_COOKIE)?.value !== slug

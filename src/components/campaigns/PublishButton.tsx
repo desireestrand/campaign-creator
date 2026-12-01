@@ -29,10 +29,6 @@ const timeFormat = new Intl.DateTimeFormat("sv-SE", {
   timeStyle: "short",
 });
 
-/**
- * Publish action for the editor's channel header: a status badge and a
- * button that opens a confirm dialog. Unsaved changes are saved first.
- */
 export default function PublishButton({
   campaignId,
   platform,
@@ -47,7 +43,6 @@ export default function PublishButton({
   account: SocialAccountView | undefined;
   publication: PublicationView | undefined;
   dirty: boolean;
-  /** Saves this channel's changes; resolves false if saving failed. */
   onSave: () => Promise<boolean>;
   onPublished: (publication: PublicationView) => void;
 }) {

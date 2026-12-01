@@ -13,7 +13,6 @@ interface TooltipPos {
   style: CSSProperties;
 }
 
-/** Text styles copied from the truncated element so the tooltip matches it. */
 function textStyleOf(el: HTMLElement): CSSProperties {
   const cs = window.getComputedStyle(el);
   return {
@@ -27,12 +26,6 @@ function textStyleOf(el: HTMLElement): CSSProperties {
   };
 }
 
-/**
- * Single-line text that truncates with "…". When it is actually cut off,
- * hovering shows the full value in a small popover rendered in a portal,
- * so it is not clipped by overflow-hidden containers such as tables.
- * The popover inherits the font, weight and color of the text it expands.
- */
 export default function TruncatedText({
   text,
   className = "",

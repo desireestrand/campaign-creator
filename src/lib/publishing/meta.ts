@@ -2,13 +2,6 @@ import "server-only";
 import { AppError } from "@/utils/error";
 import { GRAPH_VERSION, type AppCredentials } from "./config";
 
-/**
- * Facebook Login for Business + Graph API: connects a Facebook Page and the
- * Instagram professional account linked to it, and publishes to both.
- * https://developers.facebook.com/docs/pages-api/posts
- * https://developers.facebook.com/docs/instagram-platform/content-publishing
- */
-
 const GRAPH = `https://graph.facebook.com/${GRAPH_VERSION}`;
 
 export const META_SCOPES = [
@@ -59,12 +52,10 @@ export function metaAuthorizeUrl(app: AppCredentials, state: string) {
 export interface MetaPage {
   id: string;
   name: string;
-  /** Doesn't expire when derived from a long-lived user token. */
   accessToken: string;
   instagram: { id: string; username: string } | null;
 }
 
-/** Code → long-lived user token → the Pages (and linked Instagram) it manages. */
 export async function exchangeMetaCode(
   app: AppCredentials,
   code: string,
@@ -121,7 +112,6 @@ export interface PublishResult {
   permalink: string | null;
 }
 
-/** A photo post, or a text post when there's no image. */
 export async function publishFacebookPost(args: {
   pageId: string;
   accessToken: string;
@@ -149,11 +139,9 @@ export async function publishFacebookPost(args: {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Instagram: create a media container, wait until it's ready, then publish. */
 export async function publishInstagramImage(args: {
   igUserId: string;
   accessToken: string;
-  /** Must be a public JPEG URL. */
   imageUrl: string;
   caption: string;
 }): Promise<PublishResult> {

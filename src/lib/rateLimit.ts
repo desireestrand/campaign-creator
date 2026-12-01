@@ -4,15 +4,12 @@ import { AppError } from "@/utils/error";
 
 const MINUTE = 60 * 1000;
 
-/** Per-IP limits for the public endpoints. */
 const LIMITS = {
-  // Each signup scrapes a website and calls the AI.
   register: { limit: 5, windowMs: 60 * MINUTE },
   adminSetup: { limit: 5, windowMs: 15 * MINUTE },
   acceptInvite: { limit: 10, windowMs: 15 * MINUTE },
 } as const;
 
-/** Vercel sets x-forwarded-for itself, so clients can't spoof it there. */
 function clientIp(req: Request) {
   return (
     req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
@@ -21,7 +18,6 @@ function clientIp(req: Request) {
   );
 }
 
-/** Throws 429 once the caller's IP has used up the limit for `name`. */
 export async function enforceRateLimit(
   req: Request,
   name: keyof typeof LIMITS,

@@ -412,7 +412,6 @@ export interface WorkspaceSlugState {
   slugStatus: "PENDING" | "APPROVED" | "DECLINED";
 }
 
-/** Asks for a new subdomain; an admin approves it. */
 export async function requestWorkspaceSlug(
   slug: string,
 ): Promise<WorkspaceSlugState> {

@@ -82,7 +82,6 @@ export default function AuthForm({
         );
       }
 
-      // Client-side navigation; refresh() drops pages cached while logged out.
       router.push(
         workspace ? tenantUrl(workspace, CAMPAIGNS_PATH) : "/workspaces",
       );

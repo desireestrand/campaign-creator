@@ -6,7 +6,6 @@ export const pageTitle =
 export const sectionTitle = "text-base font-semibold text-gray-900";
 
 export const mutedText = "text-gray-500";
-// gray-500: gray-400 is below WCAG AA contrast (4.5:1) for small text.
 export const subtleText = "text-gray-500";
 
 export const textPrimary = "font-semibold text-gray-900";

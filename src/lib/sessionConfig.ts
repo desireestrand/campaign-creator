@@ -6,7 +6,6 @@ const secure = process.env.NEXTAUTH_URL?.startsWith("https://") ?? false;
 
 export const SESSION_COOKIE_NAME = `${secure ? "__Secure-" : ""}next-auth.session-token`;
 
-// Set on the root domain so workspace subdomains share it (any routing mode).
 const hostname = ROOT_DOMAIN.split(":")[0];
 export const SESSION_COOKIE_DOMAIN = hostname.includes(".")
   ? `.${hostname}`

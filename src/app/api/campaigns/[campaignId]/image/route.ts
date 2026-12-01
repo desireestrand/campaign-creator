@@ -17,8 +17,6 @@ import { withBrandColors } from "@/lib/brandProfile";
 import { AppError, badRequest, notFound } from "@/utils/error";
 import { handleRouteError } from "@/utils/handleRouteError";
 
-// Image generation. Vercel's default limit can cut it off. 300 s is the Hobby
-// max with Fluid Compute; without it the max is 60, so lower this then.
 export const maxDuration = 300;
 
 export async function POST(

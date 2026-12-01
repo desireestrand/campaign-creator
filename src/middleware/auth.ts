@@ -109,7 +109,6 @@ export async function requireAuth() {
 
 export async function requireTenantUser() {
   const user = await requireAuth();
-  // API routes have no workspace in their path: use the host or the cookie.
   const slug =
     TENANT_ROUTING === "subdomain"
       ? slugFromHost((await headers()).get("host"))

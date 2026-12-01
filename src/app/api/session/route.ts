@@ -17,12 +17,6 @@ const expire = (name: string, domain?: string) =>
     .filter(Boolean)
     .join("; ");
 
-/**
- * Called after NextAuth's signOut. NextAuth only deletes the session cookie
- * for the configured domain; this also removes a host-only copy (left by a
- * different cookie setup) and the active-workspace cookie, so logout always
- * sticks.
- */
 export function DELETE() {
   const res = new NextResponse(null, { status: 204 });
   res.headers.append("Set-Cookie", expire(SESSION_COOKIE_NAME));

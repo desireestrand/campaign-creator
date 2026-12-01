@@ -18,7 +18,6 @@ import { ROOT_DOMAIN, rootUrl } from "@/lib/domain";
 import Field from "@/components/ui/Field";
 import { mutedText } from "@/utils/styles";
 
-/** NextAuth sign-out, then clear any leftover session/workspace cookies. */
 async function signOutCompletely() {
   await signOut({ redirect: false });
   await fetch("/api/session", { method: "DELETE" }).catch(() => {});

@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 
-/** A click on a link that would leave this page, as a URL; otherwise null. */
 function leavingUrl(e: MouseEvent): URL | null {
   if (
     e.defaultPrevented ||
@@ -18,7 +17,6 @@ function leavingUrl(e: MouseEvent): URL | null {
   }
   const link = (e.target as Element | null)?.closest?.("a[href]");
   if (!(link instanceof HTMLAnchorElement)) return null;
-  // New tabs and downloads don't leave the page.
   if (link.target === "_blank" || link.hasAttribute("download")) return null;
   const url = new URL(link.href, window.location.href);
   const here = window.location;
@@ -26,11 +24,6 @@ function leavingUrl(e: MouseEvent): URL | null {
   return url;
 }
 
-/**
- * While `when` is true, asks before leaving the page: on reload/close (the
- * browser's own prompt) and on any link click, including the menu and
- * workspace switcher, which navigate in-app and skip `beforeunload`.
- */
 export default function UnsavedChangesGuard({ when }: { when: boolean }) {
   const router = useRouter();
   const [pending, setPending] = useState<URL | null>(null);
@@ -41,7 +34,6 @@ export default function UnsavedChangesGuard({ when }: { when: boolean }) {
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       if (!leaving.current) e.preventDefault();
     };
-    // Capture phase, so this runs before Next's <Link> handler.
     const onClick = (e: MouseEvent) => {
       const url = leavingUrl(e);
       if (!url) return;

@@ -8,7 +8,6 @@ import {
   SESSION_MAX_AGE,
 } from "@/lib/sessionConfig";
 
-/** Builds a Set-Cookie header that logs `user` in (same cookie NextAuth uses). */
 export async function sessionCookie(
   user: Pick<User, "id" | "email" | "role" | "sessionVersion">,
 ) {

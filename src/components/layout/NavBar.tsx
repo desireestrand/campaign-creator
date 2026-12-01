@@ -42,7 +42,6 @@ export default function NavBar({
   variant?: "pills" | "tabs";
   className?: string;
 }) {
-  // Compare without the /w/<slug> prefix that path routing adds.
   const pathname = stripWorkspacePrefix(usePathname());
   if (!items || items.length === 0) return null;
 
@@ -77,8 +76,6 @@ export default function NavBar({
               }`}
               aria-hidden
             />
-            {/* Where space is tight (mobile tabs, pills below lg) only the
-                active item shows its name; the others are icons with a title. */}
             <span
               className={
                 active ? "" : tabs ? "sr-only" : "max-lg:sr-only"

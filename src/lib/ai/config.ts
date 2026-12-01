@@ -6,19 +6,12 @@ import { DEFAULT_TEXT_MODELS, type AiProviderId } from "./models";
 
 export interface AiConfig {
   provider: AiProviderId;
-  /** Key for text generation. */
   apiKey: string | undefined;
-  /** Key for image generation (Gemini can use a separate key for images). */
   imageApiKey: string | undefined;
   textModels: string[];
   keySource: "workspace" | "platform" | "env";
 }
 
-/**
- * Server keys from the environment. A key saved in admin or workspace settings
- * covers both text and images; the environment can split them. Without
- * GEMINI_IMAGE_API_KEY, images use the text key.
- */
 const ENV_TEXT_KEY = process.env.GEMINI_TEXT_API_KEY || undefined;
 const ENV_IMAGE_KEY = process.env.GEMINI_IMAGE_API_KEY || ENV_TEXT_KEY;
 

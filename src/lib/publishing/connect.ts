@@ -25,7 +25,6 @@ export function providerPlatforms(provider: Provider) {
   return PROVIDER_PLATFORMS[provider];
 }
 
-/** Publishes to `page` (and its linked Instagram account, if any). */
 async function publishToMetaPage(tenantId: string, page: NewMetaPage) {
   const account = (
     platform: PublishPlatform,
@@ -47,7 +46,6 @@ async function publishToMetaPage(tenantId: string, page: NewMetaPage) {
   ]);
 }
 
-/** Stores every Page from a Meta login and selects the best one. */
 async function saveMetaPages(tenantId: string, pages: NewMetaPage[]) {
   const preferred = pages.find((p) => p.instagramId) ?? pages[0];
   if (!preferred) {
@@ -59,7 +57,6 @@ async function saveMetaPages(tenantId: string, pages: NewMetaPage[]) {
   await publishToMetaPage(tenantId, preferred);
 }
 
-/** Switches which of the connected Pages the workspace publishes to. */
 export async function selectMetaPage(tenantId: string, pageId: string) {
   const page = await getMetaPage(tenantId, pageId);
   if (!page) throw notFound("Sidan hittades inte. Anslut Meta igen.");
@@ -71,11 +68,6 @@ export async function disconnectProvider(tenantId: string, provider: Provider) {
   if (provider === "meta") await replaceMetaPages(tenantId, []);
 }
 
-/**
- * Starts connecting a provider. With an app configured this returns Meta's
- * login URL; in demo mode the accounts are created right away, named after
- * the workspace's profile handles.
- */
 export async function startConnection(
   provider: Provider,
   ctx: Omit<OAuthState, "provider" | "exp">,
@@ -110,7 +102,6 @@ export async function startConnection(
     return { redirectUrl: null };
   }
 
-  // A few Pages, like a real login often returns, so the picker can be tried.
   const demoPage = (
     suffix: string,
     name: string,
@@ -131,7 +122,6 @@ export async function startConnection(
   return { redirectUrl: null };
 }
 
-/** OAuth callback: exchanges the code and stores the connected accounts. */
 export async function completeConnection(state: OAuthState, code: string) {
   const app = await resolveAppCredentials(state.provider);
   if (!app) throw badRequest("Ingen Meta-app är konfigurerad");

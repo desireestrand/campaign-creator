@@ -15,10 +15,6 @@ const stateSchema = z.object({
 
 export type OAuthState = z.infer<typeof stateSchema>;
 
-/**
- * The OAuth `state` parameter: encrypted and authenticated (AES-GCM), so the
- * callback can trust which workspace and user started the flow.
- */
 export function createOAuthState(
   data: Omit<OAuthState, "exp">,
 ): string {

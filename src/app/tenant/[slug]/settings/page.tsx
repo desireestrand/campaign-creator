@@ -43,7 +43,6 @@ async function WorkspaceSettingsPageContent({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  /** Set by the OAuth callback when it redirects back here. */
   searchParams: Promise<{ connected?: string; connectError?: string }>;
 }) {
   const { slug } = await params;

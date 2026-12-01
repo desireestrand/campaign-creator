@@ -11,7 +11,6 @@ export const tenantSlugActionSchema = z.discriminatedUnion("action", [
 
 export type TenantSlugAction = z.infer<typeof tenantSlugActionSchema>;
 
-/** Admin: make a member the workspace owner. */
 export const memberRoleSchema = z.object({
   role: z.literal("OWNER", { error: "Ogiltig roll" }),
 });
@@ -74,7 +73,6 @@ export interface StorageSettingsView {
 
 export const publishingSettingsSchema = z.object({
   metaAppId: optional(40),
-  /** Omitted = keep the stored secret. */
   metaAppSecret: optional(128),
   threadsAppId: optional(40),
   threadsAppSecret: optional(128),
@@ -85,9 +83,7 @@ export type PublishingSettingsInput = z.input<typeof publishingSettingsSchema>;
 export interface PublishingAppView {
   appId: string | null;
   secretHint: string | null;
-  /** Where the active credentials come from; "demo" = publishing is simulated. */
   active: "settings" | "env" | "demo";
-  /** OAuth redirect URI to register in the app's settings at Meta. */
   callbackUrl: string;
 }
 

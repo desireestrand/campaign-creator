@@ -2,7 +2,6 @@ import { z } from "zod";
 import { emailSchema } from "./emailValidator";
 import { requiredWebAddressSchema } from "./profileValidator";
 
-/** A workspace address (subdomain), at signup and in change requests. */
 export const slugSchema = z
   .string()
   .trim()

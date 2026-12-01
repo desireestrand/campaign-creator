@@ -599,7 +599,6 @@ const META_PLACEMENTS: {
   { label: "Facebook Stories", Preview: FacebookStoryAd },
 ];
 
-/** One Meta ad shown in each placement it runs in, stacked vertically. */
 function MetaAd(props: PreviewProps) {
   return (
     <div className="flex w-full max-w-125 flex-col items-center gap-10">
@@ -751,7 +750,6 @@ function InstagramFeedAd({
   );
 }
 
-/** 9:16 full-screen frame shared by Stories and Reels. */
 function FullScreenAd({
   imageUrl,
   orgName,
@@ -813,7 +811,6 @@ function StoryFooter({
   rounded,
 }: {
   post: PreviewPost;
-  /** Instagram uses a pill with a link icon, Facebook a rounded button. */
   rounded: "full" | "lg";
 }) {
   return (

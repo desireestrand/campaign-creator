@@ -32,10 +32,6 @@ function storedFor(s: Stored, provider: Provider) {
     : { appId: s.threadsAppId, secretEncrypted: s.threadsAppSecretEncrypted };
 }
 
-/**
- * The app credentials for a provider: admin settings first, then .env.
- * Null means demo mode: connecting and publishing are simulated.
- */
 export async function resolveAppCredentials(
   provider: Provider,
 ): Promise<AppCredentials | null> {

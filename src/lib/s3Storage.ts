@@ -106,9 +106,6 @@ export async function s3Put(
       Body: data,
       ContentType: contentType,
       CacheControl: "public, max-age=31536000, immutable",
-      // S3 can't send a CSP header like /uploads does. Opened directly, an
-      // SVG could run scripts on the bucket's domain, so make browsers
-      // download it instead. <img> ignores this and still renders it.
       ...(contentType === "image/svg+xml" && {
         ContentDisposition: "attachment",
       }),

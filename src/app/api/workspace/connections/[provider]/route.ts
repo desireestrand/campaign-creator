@@ -29,7 +29,6 @@ async function authorize({ params }: Params) {
   return { provider: provider as Provider, user, tenantId, slug };
 }
 
-/** The connection state the settings card renders. */
 async function connections(tenantId: string) {
   const [accounts, metaPages] = await Promise.all([
     getSocialAccountViews(tenantId),
@@ -38,7 +37,6 @@ async function connections(tenantId: string) {
   return { accounts, metaPages };
 }
 
-/** Starts connecting: returns Meta's login URL, or connects demo accounts. */
 export async function POST(req: NextRequest, ctx: Params) {
   try {
     const { provider, user, tenantId, slug } = await authorize(ctx);
@@ -53,7 +51,6 @@ export async function POST(req: NextRequest, ctx: Params) {
   }
 }
 
-/** Meta only: picks which connected Facebook Page to publish to. */
 export async function PATCH(req: NextRequest, ctx: Params) {
   try {
     const { provider, tenantId } = await authorize(ctx);

@@ -4,10 +4,6 @@ import { mutedText, textMeta, textPrimary } from "@/utils/styles";
 
 export const userListClass = "divide-y divide-gray-200";
 
-/**
- * One line per person or workspace. Long text is cut with "…" (full text on
- * hover) so the row never wraps and the actions stay on the right.
- */
 export default function UserRow({
   email,
   icon,
@@ -20,7 +16,6 @@ export default function UserRow({
   email: string;
   icon?: ReactNode;
   badges?: ReactNode;
-  /** A string truncates with a hover tooltip; pass a TruncatedText for styling. */
   detail?: ReactNode;
   meta?: ReactNode;
   actions?: ReactNode;

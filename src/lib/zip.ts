@@ -28,7 +28,6 @@ function dosDateTime(date: Date) {
   return { time, day };
 }
 
-/** Builds an uncompressed (stored) zip archive in memory. */
 export interface ZipEntry {
   name: string;
   data: Buffer | string;

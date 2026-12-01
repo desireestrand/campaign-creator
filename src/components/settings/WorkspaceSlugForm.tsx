@@ -29,10 +29,6 @@ const cleanSlug = (value: string) =>
     .replace(/\s+/g, "-")
     .replace(/[^a-z0-9-]/g, "");
 
-/**
- * The workspace's subdomain. The owner can request a new one when nothing is
- * pending; an admin approves it. Same layout as the other settings cards.
- */
 export default function WorkspaceSlugForm({
   initial,
   canEdit,
@@ -59,7 +55,7 @@ export default function WorkspaceSlugForm({
     try {
       setState(await requestWorkspaceSlug(slug));
       setSlug("");
-      router.refresh(); // shows the pending notice at the top of the page
+      router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Något gick fel");
     } finally {

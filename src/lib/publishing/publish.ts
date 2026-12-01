@@ -28,10 +28,6 @@ import { publishThreadsPost, refreshThreadsToken } from "./threads";
 
 type Account = NonNullable<Awaited<ReturnType<typeof getSocialAccount>>>;
 
-/**
- * Meta downloads the image from a URL, so it must be public (S3), and
- * Instagram only accepts JPEG. Converts and stores a JPEG copy.
- */
 async function publicJpegUrl(
   tenantId: string,
   imageUrl: string,
@@ -107,11 +103,6 @@ async function publishLive(
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/**
- * Publishes the campaign's chosen post for a platform to the workspace's
- * connected account and logs the attempt. API failures are logged and
- * returned as a FAILED publication; setup problems throw.
- */
 export async function publishCampaignPost(
   tenantId: string,
   campaignId: string,
@@ -145,7 +136,6 @@ export async function publishCampaignPost(
       await createPublication({ ...base, status: "PUBLISHED", ...result }),
     );
   } catch (error) {
-    // Setup problems (no S3, expired token) aren't publish attempts.
     if (error instanceof AppError && error.code !== "META_API_ERROR") {
       throw error;
     }

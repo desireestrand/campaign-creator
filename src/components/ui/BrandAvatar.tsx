@@ -4,19 +4,13 @@ import { useEffect, useState } from "react";
 import { avatarColor, textOn, type BrandProfileLike } from "@/lib/brandProfile";
 
 interface LogoLook {
-  /** Has see-through areas (PNG/SVG without a background). */
   transparent: boolean;
-  /** The visible pixels are mostly light, e.g. a white logo. */
   light: boolean;
 }
 
 const SAMPLE = 32;
 const looks = new Map<string, LogoLook | null>();
 
-/**
- * Samples the logo on a small canvas. Resolves null when it can't be read,
- * e.g. an S3 bucket or external site without CORS headers.
- */
 function analyzeLogo(url: string): Promise<LogoLook | null> {
   if (looks.has(url)) return Promise.resolve(looks.get(url) ?? null);
   return new Promise((resolve) => {
@@ -48,14 +42,13 @@ function analyzeLogo(url: string): Promise<LogoLook | null> {
         const transparent = clear / (SAMPLE * SAMPLE) > 0.05;
         done({ transparent, light: weight > 0 && luma / weight > 200 });
       } catch {
-        done(null); // canvas tainted (no CORS)
+        done(null);
       }
     };
     img.src = url;
   });
 }
 
-/** Light see-through logos sit on the brand colour, or dark gray if that's light too. */
 function backgroundFor(look: LogoLook | null, profile: BrandProfileLike) {
   if (!look?.transparent || !look.light) return "#FFFFFF";
   const brand = avatarColor(profile);
@@ -101,9 +94,6 @@ export default function BrandAvatar({
         style={{ backgroundColor: backgroundFor(look, profile) }}
         className={`flex shrink-0 overflow-hidden border border-gray-200 ${shape} ${className}`}
       >
-        {/* Contain so the whole logo shows. See-through logos are scaled in
-            from the round edge; a transform (unlike % padding, which is
-            relative to the parent's width) never changes the size. */}
         <img
           src={url}
           alt=""

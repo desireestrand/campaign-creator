@@ -11,7 +11,6 @@ export interface Column<Row> {
   firstDir?: SortDir;
   alignRight?: boolean;
   srOnly?: boolean;
-  /** Pin the column to the right edge (pair with `cellActions` on the body cells). */
   pinned?: boolean;
   className?: string;
 }
