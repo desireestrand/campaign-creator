@@ -8,7 +8,7 @@ const STATE_TTL_MS = 10 * 60 * 1000;
 const stateSchema = z.object({
   provider: z.enum(["meta", "threads"]),
   tenantId: z.string(),
-  slug: z.string(),
+  slug: z.string().min(1),
   userId: z.string(),
   exp: z.number(),
 });

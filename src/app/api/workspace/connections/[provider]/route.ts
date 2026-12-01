@@ -22,11 +22,10 @@ const selectPageSchema = z.object({ pageId: z.string().min(1).max(100) });
 async function authorize({ params }: Params) {
   const { provider } = await params;
   if (!isProvider(provider)) throw notFound("Okänd tjänst");
-  const { user, tenantId } = await requireTenantUser();
+  const { user, tenantId, slug } = await requireTenantUser();
   if (!canManageMembers(user, tenantId)) {
     throw forbidden("Endast ägaren kan ansluta konton");
   }
-  const slug = user.memberships.find((m) => m.tenantId === tenantId)?.slug;
   return { provider: provider as Provider, user, tenantId, slug };
 }
 
@@ -45,7 +44,7 @@ export async function POST(req: NextRequest, ctx: Params) {
     const { provider, user, tenantId, slug } = await authorize(ctx);
     const { redirectUrl } = await startConnection(provider, {
       tenantId,
-      slug: slug ?? "",
+      slug,
       userId: user.id,
     });
     return NextResponse.json({ redirectUrl, ...(await connections(tenantId)) });

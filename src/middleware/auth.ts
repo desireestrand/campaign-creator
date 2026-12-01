@@ -121,14 +121,14 @@ export async function requireTenantUser() {
     if (!tenantId) {
       throw notFound("Arbetsytan hittades inte", "WORKSPACE_NOT_FOUND");
     }
-    return { user, tenantId };
+    return { user, tenantId, slug };
   }
 
   const membership = findMembership(user, { slug });
   if (!membership) {
     throw forbidden("Du är inte medlem i den här arbetsytan");
   }
-  return { user, tenantId: membership.tenantId };
+  return { user, tenantId: membership.tenantId, slug };
 }
 
 export async function requireSuperAdminUser() {
