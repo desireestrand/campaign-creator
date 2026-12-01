@@ -30,10 +30,12 @@ function toGeminiSchema(schema: JsonSchema): Schema {
 }
 
 export function createGeminiProvider(config: AiConfig): AiProvider {
-  const ai = new GoogleGenAI({
-    apiKey: config.apiKey,
-    httpOptions: { timeout: 90_000 },
-  });
+  const client = (apiKey: string | undefined) =>
+    new GoogleGenAI({ apiKey, httpOptions: { timeout: 90_000 } });
+  const ai = client(config.apiKey);
+  // Gemini can use a separate key for image generation.
+  const imageAi =
+    config.imageApiKey === config.apiKey ? ai : client(config.imageApiKey);
 
   return {
     async verify() {
@@ -68,7 +70,7 @@ export function createGeminiProvider(config: AiConfig): AiProvider {
     async generateImage(prompt: string): Promise<Buffer | null> {
       for (const model of IMAGE_MODELS) {
         try {
-          const response = await ai.models.generateContent({
+          const response = await imageAi.models.generateContent({
             model,
             contents: prompt,
             config: {

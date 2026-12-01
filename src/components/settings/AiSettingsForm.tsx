@@ -298,7 +298,7 @@ export default function AiSettingsForm({
       <ConfirmModal
         isOpen={confirmClearKey}
         title="Ta bort sparad API-nyckel?"
-        description="Plattformen återgår till serverns GEMINI_API_KEY."
+        description="Plattformen återgår till serverns Gemini-nycklar."
         confirmText="Ta bort"
         pending={saving}
         onConfirm={() => save({ model: model || null, clearKey: true })}

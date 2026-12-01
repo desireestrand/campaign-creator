@@ -43,7 +43,7 @@ async function AdminSettingsPageContent() {
           initial={toAiSettingsView(ai)}
           initialPromptKeywords={settings.promptKeywords}
           defaultModelLabel="Automatiskt (Flash-Lite / Flash)"
-          noKeyHint="Serverns GEMINI_API_KEY"
+          noKeyHint="Serverns Gemini-nycklar"
         />
 
         <StorageSettingsForm initial={storage} />
