@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Link2, Loader2, Send, Unlink } from "lucide-react";
 import CardHeader from "@/components/ui/CardHeader";
 import ConfirmModal from "@/components/ui/ConfirmModal";
+import Field from "@/components/ui/Field";
 import Notice from "@/components/ui/Notice";
 import Select from "@/components/ui/Select";
 import PlatformIcon from "@/components/campaigns/PlatformIcon";
@@ -19,6 +20,7 @@ import {
 import { parseErrorResponse } from "@/utils/error";
 import {
   accentText,
+  activeValue,
   badgeNeutral,
   badgeWarn,
   buttonDangerSoft,
@@ -119,9 +121,22 @@ export default function SocialConnections({
     setBusy(null);
   }
 
+  const connectedCount = accounts.length;
+
   return (
     <section className={`${cardClass} overflow-hidden text-xs`}>
-      <CardHeader title="Direktpublicering" icon={Send} />
+      <CardHeader
+        title="Direktpublicering"
+        icon={Send}
+        action={
+          <>
+            <span className={mutedText}>Anslutna:</span>
+            <span className={activeValue}>
+              {connectedCount}/{PUBLISH_PLATFORMS.length}
+            </span>
+          </>
+        }
+      />
 
       <div className="divide-y divide-gray-200">
         {(error || success) && (
@@ -148,62 +163,113 @@ export default function SocialConnections({
           const isConnected = connectedAccounts.length > 0;
           const { title } = PROVIDER_INFO[provider];
 
+          // Same layout as the other settings fields: label + actions on top,
+          // the channels in a framed list below.
           return (
-            <div
-              key={provider}
-              className="flex flex-col gap-4 px-6 py-5 sm:flex-row sm:items-start sm:justify-between"
-            >
-              <div className="min-w-0 space-y-3">
-                <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900">
-                  {title}
-                  {demo[provider] && <span className={badgeWarn}>Demoläge</span>}
-                </h3>
-
-                <ul className="space-y-2">
+            <div key={provider} className="space-y-3 p-6">
+              <Field
+                label={
+                  <span className="flex items-center gap-2">
+                    {title}
+                    {demo[provider] && (
+                      <span className={badgeWarn}>Demoläge</span>
+                    )}
+                  </span>
+                }
+                aside={
+                  canEdit ? (
+                    <>
+                      {isConnected && (
+                        <button
+                          type="button"
+                          disabled={!!busy}
+                          onClick={() => setConfirmDisconnect(provider)}
+                          className={`${buttonDangerSoft} ${buttonSm}`}
+                        >
+                          <Unlink className="h-3.5 w-3.5" aria-hidden />
+                          Koppla från
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={!!busy}
+                        onClick={() => request(provider, "POST")}
+                        className={`${isConnected ? buttonSecondary : buttonPrimary} ${buttonSm}`}
+                      >
+                        {busy === provider ? (
+                          <Loader2
+                            className="h-3.5 w-3.5 animate-spin"
+                            aria-hidden
+                          />
+                        ) : (
+                          <Link2 className="h-3.5 w-3.5" aria-hidden />
+                        )}
+                        {isConnected ? "Anslut igen" : "Anslut"}
+                      </button>
+                    </>
+                  ) : undefined
+                }
+              >
+                <ul className="divide-y divide-gray-200 rounded-lg border border-gray-200">
                   {platforms.map((platform) => {
                     const account = connectedAccounts.find(
                       (a) => a.platform === platform,
                     );
                     return (
-                      <li key={platform} className="flex items-center gap-2.5">
+                      <li
+                        key={platform}
+                        className="flex min-h-11 items-center gap-2.5 px-3.5 py-2"
+                      >
                         <PlatformIcon platform={platform} size="sm" />
-                        <span className="font-medium text-gray-900">
+                        <span className="shrink-0 font-medium text-gray-900">
                           {PLATFORM_LABELS[platform]}
                         </span>
-                        {account ? (
-                          <>
-                            <span className={`truncate font-medium ${accentText}`}>
-                              {account.name}
-                            </span>
-                            {account.demo && (
-                              <span className={badgeNeutral}>Demo</span>
-                            )}
-                            {account.tokenExpiresAt && (
-                              <span className={mutedText}>
-                                giltig till{" "}
-                                {dateFormat.format(new Date(account.tokenExpiresAt))}
+                        <span className="ml-auto flex min-w-0 items-center gap-2">
+                          {account ? (
+                            <>
+                              <span
+                                title={account.name}
+                                className={`truncate font-medium ${accentText}`}
+                              >
+                                {account.name}
                               </span>
-                            )}
-                          </>
-                        ) : (
-                          <span className={mutedText}>
-                            {isConnected ? "Inte kopplat till sidan" : "Ej anslutet"}
-                          </span>
-                        )}
+                              {account.demo && (
+                                <span className={badgeNeutral}>Demo</span>
+                              )}
+                              {account.tokenExpiresAt && (
+                                <span
+                                  className={`shrink-0 max-sm:hidden ${mutedText}`}
+                                >
+                                  giltig till{" "}
+                                  {dateFormat.format(
+                                    new Date(account.tokenExpiresAt),
+                                  )}
+                                </span>
+                              )}
+                            </>
+                          ) : (
+                            <span className={mutedText}>
+                              {isConnected
+                                ? "Inte kopplat till sidan"
+                                : "Ej anslutet"}
+                            </span>
+                          )}
+                        </span>
                       </li>
                     );
                   })}
                 </ul>
+              </Field>
 
-                {provider === "meta" && canEdit && metaPages.length > 1 && (
+              {provider === "meta" && canEdit && metaPages.length > 1 && (
+                <Field label="Facebook-sida" htmlFor="meta-page">
                   <Select
-                    aria-label="Facebook-sida att publicera till"
+                    id="meta-page"
                     value={metaPages.find((p) => p.selected)?.pageId ?? ""}
                     disabled={!!busy}
                     onChange={(e) =>
                       request("meta", "PATCH", { pageId: e.target.value })
                     }
-                    className="w-full sm:w-80"
                   >
                     {metaPages.map((page) => (
                       <option key={page.pageId} value={page.pageId}>
@@ -214,36 +280,7 @@ export default function SocialConnections({
                       </option>
                     ))}
                   </Select>
-                )}
-              </div>
-
-              {canEdit && (
-                <div className="flex shrink-0 gap-2">
-                  {isConnected && (
-                    <button
-                      type="button"
-                      disabled={!!busy}
-                      onClick={() => setConfirmDisconnect(provider)}
-                      className={`${buttonDangerSoft} ${buttonSm}`}
-                    >
-                      <Unlink className="h-3.5 w-3.5" aria-hidden />
-                      Koppla från
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    disabled={!!busy}
-                    onClick={() => request(provider, "POST")}
-                    className={`${isConnected ? buttonSecondary : buttonPrimary} ${buttonSm}`}
-                  >
-                    {busy === provider ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-                    ) : (
-                      <Link2 className="h-3.5 w-3.5" aria-hidden />
-                    )}
-                    {isConnected ? "Anslut igen" : `Anslut ${title}`}
-                  </button>
-                </div>
+                </Field>
               )}
             </div>
           );

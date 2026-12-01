@@ -19,7 +19,8 @@ export default function Field({
   const LabelTag = htmlFor ? "label" : "span";
   return (
     <div className={`space-y-1.5 ${className}`}>
-      <div className="flex min-h-5 items-center justify-between gap-2">
+      {/* Wraps so wide actions in `aside` drop below the label on mobile. */}
+      <div className="flex min-h-5 flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
         <LabelTag htmlFor={htmlFor} className={fieldLabel}>
           {label}
           {optional && (
