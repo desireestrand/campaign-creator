@@ -3,7 +3,15 @@
 import { useState, type FormEvent } from "react";
 import type { MemberRole } from "@prisma/client";
 import { useRouter } from "next/navigation";
-import { Crown, Link2, Loader2, Mail, Trash2, UserPlus } from "lucide-react";
+import {
+  Crown,
+  Loader2,
+  Mail,
+  RefreshCw,
+  Trash2,
+  UserMinus,
+  UserPlus,
+} from "lucide-react";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import ErrorMessage from "@/components/ui/ErrorMessage";
 import CardHeader from "@/components/ui/CardHeader";
@@ -201,7 +209,7 @@ export default function TeamInviteManager({
                         aria-hidden
                       />
                     ) : (
-                      <Link2 className="h-3.5 w-3.5" aria-hidden />
+                      <UserPlus className="h-3.5 w-3.5" aria-hidden />
                     )}
                     Bjud in
                   </button>
@@ -256,7 +264,7 @@ export default function TeamInviteManager({
                       onClick={() => handleNewLink(inv)}
                       className={`${buttonSecondary} ${buttonSm}`}
                     >
-                      <Link2 className="h-3.5 w-3.5" aria-hidden />
+                      <RefreshCw className="h-3.5 w-3.5" aria-hidden />
                       Ny länk
                     </button>
                     <button
@@ -314,7 +322,7 @@ export default function TeamInviteManager({
                       onClick={() => openAction({ kind: "remove", member: m })}
                       className={`${buttonDangerSoft} ${buttonSm}`}
                     >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                      <UserMinus className="h-3.5 w-3.5" aria-hidden />
                       Ta bort
                     </button>
                   </>

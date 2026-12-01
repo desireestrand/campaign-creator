@@ -39,7 +39,7 @@ export default function SlugStatusNotice({
     >
       <span className="font-mono font-semibold">{host(requestedSlug)}</span>{" "}
       {pending ? "väntar på godkännande." : "nekades."}{" "}
-      <span className="font-normal opacity-80">
+      <span className="font-normal">
         Aktiv adress: <span className="font-mono">{host(slug)}</span>
       </span>
     </Notice>

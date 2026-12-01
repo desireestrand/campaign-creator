@@ -1,4 +1,4 @@
-import { LinkIcon } from "lucide-react";
+import { TimerOff } from "lucide-react";
 import type { Metadata } from "next";
 import AcceptInviteForm from "@/components/auth/AcceptInviteForm";
 import StatusCard from "@/components/ui/StatusCard";
@@ -20,7 +20,7 @@ export default async function AcceptInvitePage({ params }: PageProps) {
   if (!invite || !tenant) {
     return (
       <StatusCard
-        icon={LinkIcon}
+        icon={TimerOff}
         title="Länken har gått ut"
         action={
           <a

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link2, Loader2, Send, Unlink } from "lucide-react";
 import CardHeader from "@/components/ui/CardHeader";
 import ConfirmModal from "@/components/ui/ConfirmModal";
@@ -67,6 +67,16 @@ export default function SocialConnections({
   const [confirmDisconnect, setConfirmDisconnect] = useState<Provider | null>(
     null,
   );
+
+  // The OAuth callback's result is shown once: drop it from the URL so a
+  // reload doesn't repeat it.
+  useEffect(() => {
+    if (!connected && !connectError) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("connected");
+    url.searchParams.delete("connectError");
+    window.history.replaceState(window.history.state, "", url);
+  }, [connected, connectError]);
 
   async function request(
     provider: Provider,

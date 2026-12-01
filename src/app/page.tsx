@@ -2,7 +2,14 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import Link from "next/link";
-import { Sparkles, Globe, Layers, ArrowRight, LogIn, Plus } from "lucide-react";
+import {
+  ArrowRight,
+  LogIn,
+  MonitorSmartphone,
+  Plus,
+  Sparkles,
+  Users,
+} from "lucide-react";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import { canDeleteOwnAccount } from "@/database/users";
@@ -40,13 +47,13 @@ async function LandingPageContent() {
         "Instagram, Facebook, Threads, LinkedIn, TikTok, YouTube, Google Ads, Meta Ads, e-post och SMS på en gång.",
     },
     {
-      icon: Layers,
+      icon: MonitorSmartphone,
       title: "Redigera och förhandsgranska",
       description:
         "Anpassa text och kampanjbild i realtid med förhandsvisning för varje format.",
     },
     {
-      icon: Globe,
+      icon: Users,
       title: "En arbetsyta för teamet",
       description:
         "Samla kampanjer, varumärkesprofil och kollegor på ett ställe.",

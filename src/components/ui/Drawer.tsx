@@ -113,7 +113,7 @@ export function DrawerSection({
       <h3 className="text-xs font-semibold text-gray-900">
         {title}
         {count !== undefined && (
-          <span className="ml-1 font-normal text-gray-400">({count})</span>
+          <span className="ml-1 font-normal text-gray-500">({count})</span>
         )}
       </h3>
       {children}

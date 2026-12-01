@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  useEffect,
   useRef,
   useState,
   type ChangeEvent,
@@ -14,11 +13,11 @@ import {
   Ban,
   IdCard,
   ImageUp,
-  Globe,
   Loader2,
-  MessageSquareText,
   Palette,
   Plus,
+  Share2,
+  Speech,
   Trash2,
   Undo2,
   X,
@@ -29,6 +28,7 @@ import ErrorMessage from "@/components/ui/ErrorMessage";
 import Field, { CharCount } from "@/components/ui/Field";
 import PlatformIcon from "@/components/campaigns/PlatformIcon";
 import SaveButton from "@/components/ui/SaveButton";
+import UnsavedChangesGuard from "@/components/ui/UnsavedChangesGuard";
 import {
   removeWorkspaceAvatar,
   saveWorkspaceProfile,
@@ -221,13 +221,6 @@ export default function WorkspaceProfileForm({ name, initialProfile }: Props) {
     brandColors: validColors,
   };
 
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
-
   function handleDiscard() {
     const saved = JSON.parse(savedSnapshot) as ProfileFormValues;
     setWebsite(saved.website);
@@ -328,6 +321,7 @@ export default function WorkspaceProfileForm({ name, initialProfile }: Props) {
 
   return (
     <form onSubmit={handleSave} className="space-y-6 text-xs">
+      <UnsavedChangesGuard when={dirty} />
       <ErrorMessage message={error} />
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -393,7 +387,7 @@ export default function WorkspaceProfileForm({ name, initialProfile }: Props) {
                   {colors.map((color, i) => (
                     <div
                       key={i}
-                      className="flex h-9 items-center gap-2 rounded-lg border border-gray-200 bg-white pr-0.5 pl-1.5"
+                      className="flex h-9 items-center gap-2 rounded-lg border border-gray-200 bg-white pr-0.5 pl-1.5 transition focus-within:border-pink-600 focus-within:ring-1 focus-within:ring-pink-600"
                     >
                       <input
                         type="color"
@@ -455,7 +449,7 @@ export default function WorkspaceProfileForm({ name, initialProfile }: Props) {
           <section className={`${cardClass} overflow-hidden`}>
             <CardHeader
               title="Varumärke, målgrupp och tonalitet"
-              icon={MessageSquareText}
+              icon={Speech}
             />
 
             <div className="divide-y divide-gray-200">
@@ -586,7 +580,7 @@ export default function WorkspaceProfileForm({ name, initialProfile }: Props) {
 
           {/* Card 3: Kanaler och handtag */}
           <section className={`${cardClass} overflow-hidden`}>
-            <CardHeader title="Kanaler och handtag" icon={Globe} />
+            <CardHeader title="Kanaler och handtag" icon={Share2} />
 
             <div className="divide-y divide-gray-200">
               <Field
@@ -595,7 +589,7 @@ export default function WorkspaceProfileForm({ name, initialProfile }: Props) {
                 aside={`${platforms.length}/${ALL_PLATFORMS.length}`}
               >
                 <div className="space-y-3 pt-1">
-                  <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                  <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-4">
                     {ALL_PLATFORMS.map((platform) => {
                       const on = platforms.includes(platform);
                       return (

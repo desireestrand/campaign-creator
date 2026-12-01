@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   ChevronDown,
@@ -33,6 +33,16 @@ const AWARENESS_OPTIONS = (
   Object.entries(AWARENESS) as [Awareness, AwarenessOption][]
 ).map(([value, option]) => ({ value, label: option.label }));
 
+/**
+ * The server writes the copy first, then both images, in one request, so the
+ * step is estimated from typical timings.
+ */
+function generationStep(seconds: number) {
+  if (seconds < 15) return "Skriver texter för alla kanaler…";
+  if (seconds < 45) return "Skapar bilder…";
+  return "Nästan klar…";
+}
+
 export default function CampaignForm() {
   const router = useRouter();
   const [prompt, setPrompt] = useState("");
@@ -43,7 +53,23 @@ export default function CampaignForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const [elapsed, setElapsed] = useState(0);
+
   const hasAdvancedValues = Boolean(imageStyle.trim() || ctaLink.trim());
+
+  // Seconds since generation started, to show which step is likely running.
+  useEffect(() => {
+    if (!loading) return;
+    const started = Date.now();
+    const timer = setInterval(
+      () => setElapsed(Math.floor((Date.now() - started) / 1000)),
+      1000,
+    );
+    return () => {
+      clearInterval(timer);
+      setElapsed(0);
+    };
+  }, [loading]);
 
   async function handleGenerate(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -176,6 +202,12 @@ export default function CampaignForm() {
       </fieldset>
 
       <div className={cardFooter}>
+        {loading && (
+          <p aria-live="polite" className={`min-w-0 ${mutedText}`}>
+            {generationStep(elapsed)}{" "}
+            <span className="text-gray-500">Tar oftast under en minut.</span>
+          </p>
+        )}
         <button
           type="submit"
           disabled={loading || !prompt.trim()}
@@ -186,7 +218,7 @@ export default function CampaignForm() {
           ) : (
             <Sparkles className="h-4 w-4" aria-hidden />
           )}
-          <span aria-live="polite">{loading ? "Genererar…" : "Generera"}</span>
+          <span>{loading ? "Genererar…" : "Generera"}</span>
         </button>
       </div>
     </form>

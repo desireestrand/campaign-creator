@@ -2,7 +2,11 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Pencil, X } from "lucide-react";
+import {
+  Check,
+  PenLine,
+  X,
+} from "lucide-react";
 import type { SlugStatus } from "@prisma/client";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import DataTable, {
@@ -276,7 +280,7 @@ export default function SubdomainQueueTable({
                     onClick={() => openAssign(t)}
                     className={`${buttonSecondary} ${buttonSm}`}
                   >
-                    <Pencil className="h-3.5 w-3.5" aria-hidden />
+                    <PenLine className="h-3.5 w-3.5" aria-hidden />
                     Ändra
                   </button>
                 )}

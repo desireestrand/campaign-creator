@@ -6,11 +6,11 @@ import {
   ArrowDown,
   Check,
   ImageUp,
-  Globe,
   Loader2,
-  MessageSquareText,
   Palette,
   Plus,
+  Share2,
+  Speech,
   Trash2,
   X,
 } from "lucide-react";
@@ -324,7 +324,7 @@ export default function BrandReviewWizard({
               {draft.brandColors.map((hex, i) => (
                 <div
                   key={i}
-                  className="flex h-9 items-center gap-2 rounded-lg border border-gray-200 bg-white pr-0.5 pl-1.5"
+                  className="flex h-9 items-center gap-2 rounded-lg border border-gray-200 bg-white pr-0.5 pl-1.5 transition focus-within:border-pink-600 focus-within:ring-1 focus-within:ring-pink-600"
                 >
                   <input
                     type="color"
@@ -411,7 +411,7 @@ export default function BrandReviewWizard({
       >
         <CardHeader
           title="2. Varumärke, målgrupp och tonalitet"
-          icon={MessageSquareText}
+          icon={Speech}
           action={
             unlockedStep > 2 ? (
               <span className="inline-flex items-center gap-1 font-medium text-green-700">
@@ -586,7 +586,7 @@ export default function BrandReviewWizard({
           unlockedStep < 3 ? "pointer-events-none opacity-50 select-none" : ""
         }`}
       >
-        <CardHeader title="3. Kanaler och handtag" icon={Globe} />
+        <CardHeader title="3. Kanaler och handtag" icon={Share2} />
 
         <fieldset
           disabled={unlockedStep < 3}
@@ -598,7 +598,7 @@ export default function BrandReviewWizard({
             aside={`${platforms.length}/${ALL_PLATFORMS.length}`}
           >
             <div className="space-y-3 pt-1">
-              <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-4">
                 {ALL_PLATFORMS.map((platform) => {
                   const on = platforms.includes(platform);
                   return (

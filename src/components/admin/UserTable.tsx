@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type MouseEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ExternalLink, Shield, Trash2, UserCheck } from "lucide-react";
+import { ExternalLink, ShieldCheck, UserCheck, UserX } from "lucide-react";
 import type { MemberRole, Role, UserStatus } from "@prisma/client";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import CopyButton from "@/components/ui/CopyButton";
@@ -299,7 +299,7 @@ export default function UserTable({
                 onClick={() => setTargetUser(selectedUser)}
                 className={`${buttonDangerSoft} ${buttonSm}`}
               >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                <UserX className="h-3.5 w-3.5" aria-hidden />
                 Radera konto
               </button>
             )
@@ -312,7 +312,7 @@ export default function UserTable({
             <DetailRow label="Kontotyp">
               {selectedUser.role === "SUPER_ADMIN" ? (
                 <>
-                  <Shield className="h-3.5 w-3.5 text-pink-600" aria-hidden />
+                  <ShieldCheck className="h-3.5 w-3.5 text-pink-600" aria-hidden />
                   Superadmin
                 </>
               ) : (

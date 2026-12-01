@@ -3,12 +3,12 @@ import {
   AtSign,
   Camera,
   Infinity as InfinityIcon,
+  type LucideIcon,
   Mail,
-  Megaphone,
   MessageSquare,
+  MousePointerClick,
   Music2,
   Play,
-  type LucideIcon,
 } from "lucide-react";
 
 interface PlatformBrand {
@@ -43,7 +43,7 @@ export const PLATFORM_BRAND: Record<Platform, PlatformBrand> = {
     tile: "bg-[#FF0000]",
   },
   GOOGLE_ADS: {
-    mark: Megaphone,
+    mark: MousePointerClick,
     tile: "bg-[#FBBC04]",
     ink: "text-gray-900",
   },

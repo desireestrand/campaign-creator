@@ -55,7 +55,7 @@ export default function NavBar({
   return (
     <nav
       aria-label={label}
-      className={`flex items-center ${tabs ? "overflow-x-auto" : "gap-1"} ${className}`}
+      className={`relative flex items-center ${tabs ? "overflow-x-auto" : "gap-1"} ${className}`}
     >
       {items.map((item) => {
         const active = item.href === activeHref;
@@ -67,6 +67,7 @@ export default function NavBar({
           <Link
             key={item.href}
             href={item.href}
+            title={item.label}
             aria-current={active ? "page" : undefined}
             className={style}
           >
@@ -76,7 +77,15 @@ export default function NavBar({
               }`}
               aria-hidden
             />
-            {item.label}
+            {/* Where space is tight (mobile tabs, pills below lg) only the
+                active item shows its name; the others are icons with a title. */}
+            <span
+              className={
+                active ? "" : tabs ? "sr-only" : "max-lg:sr-only"
+              }
+            >
+              {item.label}
+            </span>
           </Link>
         );
       })}

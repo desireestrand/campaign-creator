@@ -85,7 +85,7 @@ export default function WorkspaceSwitcher({
           role="menu"
           className="absolute left-0 top-full z-30 mt-2 w-72 overflow-hidden rounded-xl border border-gray-200 bg-white p-1.5 shadow-lg"
         >
-          <div className="px-2.5 py-1.5 text-[11px] font-medium text-gray-400">
+          <div className="px-2.5 py-1.5 text-[11px] font-medium text-gray-500">
             Arbetsytor ({list.length})
           </div>
 

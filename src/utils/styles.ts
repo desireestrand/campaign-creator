@@ -6,7 +6,8 @@ export const pageTitle =
 export const sectionTitle = "text-base font-semibold text-gray-900";
 
 export const mutedText = "text-gray-500";
-export const subtleText = "text-gray-400";
+// gray-500: gray-400 is below WCAG AA contrast (4.5:1) for small text.
+export const subtleText = "text-gray-500";
 
 export const textPrimary = "font-semibold text-gray-900";
 export const textData = "tabular-nums text-gray-900";
@@ -15,7 +16,7 @@ export const accentText = "text-pink-600";
 
 export const activeValue = `font-mono font-medium ${accentText}`;
 export const linkClass =
-  "font-medium text-pink-600 hover:text-pink-700 hover:underline";
+  "font-medium text-pink-700 hover:text-pink-800 hover:underline";
 
 export const cardClass = "rounded-xl border border-gray-200 bg-white";
 export const cardHeader =
@@ -36,9 +37,9 @@ export const inputClass =
 export const inputSingleClass = `${inputClass} h-9`;
 
 const buttonBase =
-  "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg font-medium transition disabled:pointer-events-none disabled:opacity-50";
+  "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-600 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50";
 
-export const buttonPrimary = `${buttonBase} h-9 bg-pink-600 px-3.5 text-xs text-white hover:bg-pink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-600 focus-visible:ring-offset-1`;
+export const buttonPrimary = `${buttonBase} h-9 bg-pink-600 px-3.5 text-xs text-white hover:bg-pink-700`;
 export const buttonSecondary = `${buttonBase} h-9 border border-gray-200 bg-white px-3.5 text-xs text-gray-700 hover:border-gray-300 hover:bg-gray-50 hover:text-gray-900`;
 export const buttonGhost = `${buttonBase} h-9 px-3 text-xs text-gray-600 hover:bg-gray-100 hover:text-gray-900`;
 export const buttonDanger = `${buttonBase} h-9 bg-red-600 px-3.5 text-xs text-white hover:bg-red-700`;

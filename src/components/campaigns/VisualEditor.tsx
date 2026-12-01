@@ -15,21 +15,21 @@ import {
   AlertTriangle,
   ArrowLeft,
   ChevronDown,
-  ChevronUp,
   ChevronsDownUp,
   ChevronsUpDown,
+  ChevronUp,
   Download,
   ImageIcon,
-  LayoutGrid,
+  ImageUp,
+  LayoutList,
   Loader2,
+  type LucideIcon,
   PackageOpen,
   PenLine,
   RefreshCw,
-  RotateCcw,
   Type,
-  Upload,
+  Undo2,
   Wand2,
-  type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import Header from "@/components/layout/Header";
@@ -39,6 +39,8 @@ import StatusCard from "@/components/ui/StatusCard";
 import Field, { CharCount } from "@/components/ui/Field";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import SaveButton from "@/components/ui/SaveButton";
+import ConfirmModal from "@/components/ui/ConfirmModal";
+import UnsavedChangesGuard from "@/components/ui/UnsavedChangesGuard";
 import CopyButton from "@/components/ui/CopyButton";
 import EmailHtmlActions from "@/components/campaigns/EmailHtmlActions";
 import PublishButton from "@/components/campaigns/PublishButton";
@@ -487,6 +489,7 @@ export default function VisualEditor({
   >(() => byId((s) => s.imageVariant));
 
   const [viewMode, setViewMode] = useState<"focus" | "overview">("focus");
+  const [confirmExport, setConfirmExport] = useState(false);
   const [expandedCards, setExpandedCards] = useState<Record<string, boolean>>(
     {},
   );
@@ -514,6 +517,14 @@ export default function VisualEditor({
     {},
   );
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const channelBar = useRef<HTMLDivElement>(null);
+
+  // Keep the active channel visible in the scrollable mobile channel bar.
+  useEffect(() => {
+    channelBar.current
+      ?.querySelector('[aria-current="true"]')
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [activePlatform, viewMode]);
 
   function textOptionsFor(post: Post): Versions {
     const active = activeTextVariant[post.id] ?? "A";
@@ -783,13 +794,6 @@ export default function VisualEditor({
     return () => window.removeEventListener("keydown", listener);
   });
 
-  useEffect(() => {
-    if (!hasUnsaved) return;
-    const handler = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", handler);
-    return () => window.removeEventListener("beforeunload", handler);
-  }, [hasUnsaved]);
-
   if (!currentPost) {
     return (
       <StatusCard
@@ -879,6 +883,23 @@ export default function VisualEditor({
 
   return (
     <div className="flex min-h-screen flex-col bg-gray-50 text-xs">
+      <UnsavedChangesGuard when={hasUnsaved} />
+      <ConfirmModal
+        isOpen={confirmExport}
+        variant="primary"
+        title="Exportera utan osparade ändringar?"
+        description="Exporten innehåller bara det som är sparat."
+        confirmText="Exportera ändå"
+        onConfirm={() => {
+          setConfirmExport(false);
+          // A download link doesn't leave the page (no unsaved prompt).
+          const link = document.createElement("a");
+          link.href = `/api/campaigns/${campaign.id}/export`;
+          link.download = "";
+          link.click();
+        }}
+        onClose={() => setConfirmExport(false)}
+      />
       <Header
         breadcrumb={
           <nav aria-label="Brödsmulor" className="min-w-0">
@@ -886,16 +907,6 @@ export default function VisualEditor({
               <li className="shrink-0">
                 <Link
                   href={CAMPAIGNS_PATH}
-                  onClick={(e) => {
-                    if (
-                      hasUnsaved &&
-                      !window.confirm(
-                        "Du har osparade ändringar. Vill du lämna utan att spara?",
-                      )
-                    ) {
-                      e.preventDefault();
-                    }
-                  }}
                   className="-ml-2 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-gray-600 transition hover:bg-gray-100 hover:text-gray-900"
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden />
@@ -926,7 +937,7 @@ export default function VisualEditor({
                   {
                     value: "overview",
                     label: "Alla kanaler",
-                    icon: LayoutGrid,
+                    icon: LayoutList,
                   },
                 ]}
               />
@@ -937,13 +948,9 @@ export default function VisualEditor({
               download
               title="Ladda ner exportpaket (ZIP)"
               onClick={(e) => {
-                if (
-                  hasUnsaved &&
-                  !window.confirm(
-                    "Exporten innehåller bara sparade ändringar. Vill du exportera ändå?",
-                  )
-                ) {
+                if (hasUnsaved) {
                   e.preventDefault();
+                  setConfirmExport(true);
                 }
               }}
               className={`${buttonSecondary} ${buttonLg}`}
@@ -968,7 +975,12 @@ export default function VisualEditor({
           </div>
         }
         below={
-          <div className="flex items-center gap-1.5 overflow-x-auto border-t border-gray-100 px-3 py-2 lg:hidden">
+          <div
+            ref={channelBar}
+            // relative: keeps the sr-only labels inside the scroll area
+            // instead of widening the page.
+            className="relative flex items-center gap-1.5 overflow-x-auto border-t border-gray-100 px-3 py-2 lg:hidden"
+          >
             {platformPosts.map(({ platform, dirty, warn }) => {
               const active =
                 viewMode === "focus" && activePlatform === platform;
@@ -976,18 +988,23 @@ export default function VisualEditor({
                 <button
                   key={platform}
                   type="button"
+                  title={PLATFORM_LABELS[platform]}
+                  aria-current={active ? "true" : undefined}
                   onClick={() => {
                     setViewMode("focus");
                     setActivePlatform(platform);
                   }}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border py-1 pr-2.5 pl-1 text-xs font-medium transition ${
+                  // Only the active channel shows its name, so all ten fit.
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border py-1 text-xs font-medium transition ${
                     active
-                      ? "border-pink-200 bg-pink-50 text-pink-700"
-                      : "border-gray-200 bg-white text-gray-600"
+                      ? "border-pink-200 bg-pink-50 pr-2.5 pl-1 text-pink-700"
+                      : "border-gray-200 bg-white px-1 text-gray-600"
                   }`}
                 >
                   <PlatformIcon platform={platform} size="sm" />
-                  {PLATFORM_LABELS[platform]}
+                  <span className={active ? "" : "sr-only"}>
+                    {PLATFORM_LABELS[platform]}
+                  </span>
                   <ChannelStatus dirty={dirty} warn={warn} />
                 </button>
               );
@@ -1083,7 +1100,7 @@ export default function VisualEditor({
                           aria-label={`Ångra ändringar i ${label}`}
                           className={`${buttonGhost} ${buttonSm}`}
                         >
-                          <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+                          <Undo2 className="h-3.5 w-3.5" aria-hidden />
                           Ångra
                         </button>
                       )}
@@ -1190,7 +1207,8 @@ export default function VisualEditor({
             />
           </main>
 
-          <aside className="flex flex-col border-t border-gray-200 bg-white lg:sticky lg:top-16 lg:h-[calc(100dvh-4rem)] lg:self-start lg:border-t-0 lg:border-l">
+          {/* Below lg the columns stack: edit fields first, previews after. */}
+          <aside className="order-first flex flex-col border-b border-gray-200 bg-white lg:sticky lg:top-16 lg:order-0 lg:h-[calc(100dvh-4rem)] lg:self-start lg:border-b-0 lg:border-l">
             <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-gray-200 px-5">
               <div className="flex min-w-0 items-center gap-2">
                 <PlatformIcon platform={currentPost.platform} />
@@ -1207,7 +1225,7 @@ export default function VisualEditor({
                     title="Återställ till senast sparade version"
                     className={`${buttonGhost} ${buttonSm}`}
                   >
-                    <RotateCcw className="h-3 w-3" aria-hidden />
+                    <Undo2 className="h-3 w-3" aria-hidden />
                     Ångra
                   </button>
                 )}
@@ -1268,7 +1286,7 @@ export default function VisualEditor({
                       title={`Ladda upp egen bild till Bild ${currentImageSlot}`}
                       className={`${buttonSecondary} ${buttonSm}`}
                     >
-                      <Upload className="h-3.5 w-3.5" aria-hidden />
+                      <ImageUp className="h-3.5 w-3.5" aria-hidden />
                       Ladda upp
                     </button>
                     {activeImageUrl && (
