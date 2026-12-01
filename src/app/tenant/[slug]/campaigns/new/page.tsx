@@ -37,13 +37,7 @@ async function NewCampaignPageContent({
   return (
     <WorkspaceShell
       user={user}
-      workspace={{
-        tenantId: tenant.id,
-        slug: tenant.slug,
-        name: tenant.name,
-        avatarUrl: tenant.avatarUrl,
-        brandColors: tenant.brandColors,
-      }}
+      slug={tenant.slug}
       slugNotice={false}
     >
       <PageHeader title="Ny kampanj" />

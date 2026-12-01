@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import bcrypt from "bcryptjs";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
@@ -434,6 +435,17 @@ export async function setTenantAvatar(
   await prisma.tenant.update({ where: { id: tenantId }, data: { avatarUrl } });
   return previous?.avatarUrl ?? null;
 }
+
+/** What the workspace header shows: name, address and logo. */
+export const getWorkspaceHeader = cache(async (slug: string) => {
+  const tenant = await prisma.tenant.findUnique({
+    where: { slug },
+    select: { id: true, slug: true, name: true, avatarUrl: true, brandColors: true },
+  });
+  if (!tenant) return null;
+  const { id, ...rest } = tenant;
+  return { tenantId: id, ...rest };
+});
 
 export function getTenantSlugStatus(slug: string) {
   return prisma.tenant.findUnique({

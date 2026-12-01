@@ -1,37 +1,44 @@
 import type { ReactNode } from "react";
 import { cookies } from "next/headers";
+import { notFound } from "next/navigation";
 import { SLUG_NOTICE_COOKIE, slugNoticeKey } from "@/lib/slugNotice";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import PageWrapper, { type PageWidth } from "@/components/layout/PageWrapper";
-import type { WorkspaceOption } from "@/components/layout/WorkspaceSwitcher";
 import SlugStatusNotice from "@/components/workspace/SlugStatusNotice";
 import { canDeleteOwnAccount } from "@/database/users";
-import { getTenantSlugStatus } from "@/database/tenants";
+import { getTenantSlugStatus, getWorkspaceHeader } from "@/database/tenants";
 import { rootUrl } from "@/lib/domain";
 import { CAMPAIGNS_PATH, WORKSPACE_NAV_ITEMS } from "@/lib/navigation";
 import { isSuperAdmin, type CurrentUser } from "@/middleware/auth";
 
+/**
+ * Frame for every workspace page. The header (logo, name, address) is loaded
+ * here from the slug, so it looks the same on every page.
+ */
 export default async function WorkspaceShell({
   user,
-  workspace,
+  slug,
   showNav = true,
   slugNotice = true,
   width = "narrow",
   children,
 }: {
   user: CurrentUser;
-  workspace: WorkspaceOption;
+  slug: string;
   showNav?: boolean;
   slugNotice?: boolean;
   width?: PageWidth;
   children: ReactNode;
 }) {
-  const [canDeleteAccount, slugStatus, cookieStore] = await Promise.all([
-    canDeleteOwnAccount(user),
-    slugNotice ? getTenantSlugStatus(workspace.slug) : null,
-    cookies(),
-  ]);
+  const [workspace, canDeleteAccount, slugStatus, cookieStore] =
+    await Promise.all([
+      getWorkspaceHeader(slug),
+      canDeleteOwnAccount(user),
+      slugNotice ? getTenantSlugStatus(slug) : null,
+      cookies(),
+    ]);
+  if (!workspace) notFound();
 
   const dismissKey =
     slugStatus?.requestedSlug &&

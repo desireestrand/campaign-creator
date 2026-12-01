@@ -39,12 +39,11 @@ async function TeamPageContent({
   if (!tenant) redirect(rootUrl("/auth/login"));
 
   const canManageTeam = canManageMembers(user, tenant.id);
-  const membership = user.memberships.find((m) => m.slug === slug);
 
   return (
     <WorkspaceShell
       user={user}
-      workspace={membership ?? { tenantId: tenant.id, slug, name: tenant.name }}
+      slug={slug}
     >
       <PageHeader title="Team" />
 

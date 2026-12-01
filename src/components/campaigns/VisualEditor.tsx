@@ -34,6 +34,7 @@ import {
 import Link from "next/link";
 import Header from "@/components/layout/Header";
 import PostPreview from "@/components/campaigns/PostPreview";
+import BrandAvatar from "@/components/ui/BrandAvatar";
 import ErrorMessage from "@/components/ui/ErrorMessage";
 import StatusCard from "@/components/ui/StatusCard";
 import Field, { CharCount } from "@/components/ui/Field";
@@ -904,10 +905,31 @@ export default function VisualEditor({
         breadcrumb={
           <nav aria-label="Brödsmulor" className="min-w-0">
             <ol className="flex min-w-0 items-center gap-1.5 text-sm">
+              {/* Same workspace logo and name as the header on other pages. */}
               <li className="shrink-0">
                 <Link
                   href={CAMPAIGNS_PATH}
-                  className="-ml-2 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-gray-600 transition hover:bg-gray-100 hover:text-gray-900"
+                  title={campaign.tenant.name}
+                  className="flex items-center gap-2.5 rounded-lg py-1 pr-1 transition hover:opacity-90"
+                >
+                  <BrandAvatar
+                    name={campaign.tenant.name}
+                    profile={campaign.tenant}
+                    className="h-8 w-8 text-xs"
+                    shape="rounded-lg"
+                  />
+                  <span className="max-w-40 truncate text-base font-bold tracking-tight text-gray-900 max-lg:hidden">
+                    {campaign.tenant.name}
+                  </span>
+                </Link>
+              </li>
+              <li aria-hidden className="text-gray-300 max-lg:hidden">
+                /
+              </li>
+              <li className="shrink-0">
+                <Link
+                  href={CAMPAIGNS_PATH}
+                  className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-gray-600 transition hover:bg-gray-100 hover:text-gray-900"
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden />
                   <span className="max-sm:sr-only">Kampanjer</span>

@@ -51,7 +51,6 @@ async function WorkspaceSettingsPageContent({
   const ai = tenantId ? await getTenantAiSettings(tenantId) : null;
   if (!tenantId || !ai) redirect(rootUrl("/workspaces"));
 
-  const membership = user.memberships.find((m) => m.slug === slug);
   const canEdit = canManageMembers(user, tenantId);
   const [accounts, metaPages, metaApp, threadsApp] = await Promise.all([
     getSocialAccountViews(tenantId),
@@ -63,7 +62,7 @@ async function WorkspaceSettingsPageContent({
   return (
     <WorkspaceShell
       user={user}
-      workspace={membership ?? { tenantId, slug, name: slug }}
+      slug={slug}
     >
       <PageHeader title="Inställningar" />
       <SocialConnections
