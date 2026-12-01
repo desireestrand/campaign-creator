@@ -96,17 +96,22 @@ export default function BrandAvatar({
 
   if (url && profile) {
     return (
-      <img
-        src={url}
-        alt=""
+      <span
         aria-hidden
         style={{ backgroundColor: backgroundFor(look, profile) }}
-        // Contain so the whole logo shows; padding keeps see-through logos
-        // off the round edge.
-        className={`shrink-0 border border-gray-200 object-contain ${
-          look?.transparent ? "p-[12%]" : ""
-        } ${shape} ${className}`}
-      />
+        className={`flex shrink-0 overflow-hidden border border-gray-200 ${shape} ${className}`}
+      >
+        {/* Contain so the whole logo shows. See-through logos are scaled in
+            from the round edge; a transform (unlike % padding, which is
+            relative to the parent's width) never changes the size. */}
+        <img
+          src={url}
+          alt=""
+          className={`h-full w-full object-contain ${
+            look?.transparent ? "scale-75" : ""
+          }`}
+        />
+      </span>
     );
   }
   const bg = avatarColor(profile);
