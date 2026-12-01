@@ -23,13 +23,6 @@ export function rootUrl(path = "/") {
   return `${PROTOCOL}://${ROOT_DOMAIN}${path}`;
 }
 
-/** SUBDOMAIN MODE: workspace slug from a Host header, or null on the root domain. */
-export function slugFromHost(host: string | null | undefined) {
-  const suffix = `.${ROOT_DOMAIN}`;
-  if (!host?.endsWith(suffix)) return null;
-  return host.slice(0, -suffix.length) || null;
-}
-
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** Returns the value if it's a valid workspace slug, otherwise null. */
@@ -47,21 +40,29 @@ export function workspaceLoginUrl(slug: string) {
 
 /*
  * ─── Workspace routing ──────────────────────────────────────────────────────
- * TEMPORARY PATH MODE, for testing on *.vercel.app (no wildcard subdomains):
- * a workspace is opened via /w/<slug>/..., which stores the slug in the
- * WORKSPACE_COOKIE and redirects to the same path without the prefix
- * (see src/proxy.ts). Workspace pages and API routes read the cookie.
+ * Set by NEXT_PUBLIC_TENANT_ROUTING (read at build time, so redeploy after
+ * changing it):
  *
- * GO LIVE WITH SUBDOMAINS: search the code for "SUBDOMAIN MODE", restore the
- * commented-out blocks and delete the "PATH MODE" blocks next to them.
+ * - "path" (default, for testing): workspaces live at <root>/w/<slug>/...
+ *   Works on any domain, e.g. *.vercel.app, which has no wildcard
+ *   subdomains. The active slug is also kept in WORKSPACE_COOKIE, because
+ *   API routes have no /w/<slug> prefix.
+ * - "subdomain" (live): workspaces live at <slug>.<root>/... Needs a domain
+ *   with a wildcard DNS record (*.example.com) pointed at the app.
  */
+export type TenantRouting = "path" | "subdomain";
 
-/** PATH MODE: URL prefix that opens a workspace. */
+export const TENANT_ROUTING: TenantRouting =
+  process.env.NEXT_PUBLIC_TENANT_ROUTING === "subdomain" ? "subdomain" : "path";
+
+const BY_SUBDOMAIN = TENANT_ROUTING === "subdomain";
+
+/** Path mode: URL prefix that opens a workspace. */
 export const WORKSPACE_PREFIX = "/w";
-/** PATH MODE: cookie holding the active workspace's slug. */
+/** Path mode: cookie holding the active workspace's slug. */
 export const WORKSPACE_COOKIE = "floda-workspace";
 
-/** PATH MODE: workspace routes, served on the root domain via the cookie. */
+/** Path mode: workspace routes, served on the root domain. */
 const TENANT_PATHS = [
   "/campaigns",
   "/editor",
@@ -73,47 +74,49 @@ const TENANT_PATHS = [
   "/login",
 ];
 
-/** PATH MODE: "/w/<slug>/rest" → { slug, rest } (rest may be ""), else null. */
-export function splitWorkspacePath(pathname: string) {
-  const match = pathname.match(/^\/w\/([^/]+)(\/.*)?$/);
-  const slug = match && parseWorkspaceSlug(match[1]);
-  return slug ? { slug, rest: match[2] ?? "" } : null;
-}
-
-/** PATH MODE: the path inside the workspace, e.g. "/w/acme/team" → "/team". */
-export function stripWorkspacePrefix(pathname: string) {
-  return splitWorkspacePath(pathname)?.rest || pathname;
-}
-
 export function isTenantPath(pathname: string) {
   return TENANT_PATHS.some(
     (p) => pathname === p || pathname.startsWith(`${p}/`),
   );
 }
 
-// SUBDOMAIN MODE:
-// /** Text around a slug input, so it reads as the full address. */
-// export const SLUG_INPUT_AFFIX = { before: "", after: `.${ROOT_DOMAIN}` };
-//
-// export function workspaceHost(slug: string) {
-//   return `${slug}.${ROOT_DOMAIN}`;
-// }
-//
-// export function tenantUrl(slug: string, path = "/") {
-//   return `${PROTOCOL}://${slug}.${ROOT_DOMAIN}${path}`;
-// }
+const PREFIXED_PATH = new RegExp(`^${WORKSPACE_PREFIX}/([^/]+)(/.*)?$`);
 
-// PATH MODE:
-/** Text around a slug input, so it reads as the full address. */
-export const SLUG_INPUT_AFFIX = {
-  before: `${ROOT_DOMAIN}${WORKSPACE_PREFIX}/`,
-  after: "",
-};
-
-export function workspaceHost(slug: string) {
-  return `${ROOT_DOMAIN}${WORKSPACE_PREFIX}/${slug}`;
+/** Path mode: "/w/<slug>/rest" → { slug, rest } (rest may be ""), else null. */
+export function splitWorkspacePath(pathname: string) {
+  const match = pathname.match(PREFIXED_PATH);
+  const slug = match && parseWorkspaceSlug(match[1]);
+  return slug ? { slug, rest: match[2] ?? "" } : null;
 }
 
+/** Subdomain mode: workspace slug from a Host header, or null on the root domain. */
+export function slugFromHost(host: string | null | undefined) {
+  const suffix = `.${ROOT_DOMAIN}`;
+  if (!host?.endsWith(suffix)) return null;
+  return parseWorkspaceSlug(host.slice(0, -suffix.length));
+}
+
+/** The path inside the workspace, e.g. "/w/acme/team" → "/team". */
+export function stripWorkspacePrefix(pathname: string) {
+  if (BY_SUBDOMAIN) return pathname;
+  return splitWorkspacePath(pathname)?.rest || pathname;
+}
+
+/** Text around a slug input, so it reads as the full address. */
+export const SLUG_INPUT_AFFIX = BY_SUBDOMAIN
+  ? { before: "", after: `.${ROOT_DOMAIN}` }
+  : { before: `${ROOT_DOMAIN}${WORKSPACE_PREFIX}/`, after: "" };
+
+/** The workspace's address as shown to people (without protocol). */
+export function workspaceHost(slug: string) {
+  return BY_SUBDOMAIN
+    ? `${slug}.${ROOT_DOMAIN}`
+    : `${ROOT_DOMAIN}${WORKSPACE_PREFIX}/${slug}`;
+}
+
+/** Absolute URL to a page inside a workspace. */
 export function tenantUrl(slug: string, path = "/") {
-  return rootUrl(`${WORKSPACE_PREFIX}/${slug}${path === "/" ? "" : path}`);
+  return BY_SUBDOMAIN
+    ? `${PROTOCOL}://${slug}.${ROOT_DOMAIN}${path}`
+    : rootUrl(`${WORKSPACE_PREFIX}/${slug}${path === "/" ? "" : path}`);
 }

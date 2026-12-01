@@ -15,7 +15,14 @@ Use `lvh.me` rather than `localhost`, because the session cookie needs a domain 
 
 ## Workspaces
 
-Each organisation is a workspace. Right now they're served at `/w/<slug>` ("path mode") so the app runs on a plain `*.vercel.app` domain. Subdomain routing (`<slug>.example.com`) is kept in comments. To switch, search the code for `SUBDOMAIN MODE`.
+Each organisation is a workspace. `NEXT_PUBLIC_TENANT_ROUTING` sets where workspaces are served:
+
+| Value | Address | Use |
+|---|---|---|
+| `path` (default) | `example.com/w/<slug>` | Testing. Works on any domain, including `*.vercel.app`, which has no wildcard subdomains. |
+| `subdomain` | `<slug>.example.com` | Live. Needs a wildcard DNS record (`*.example.com`) pointing at the app. |
+
+All routing logic is in [src/lib/domain.ts](src/lib/domain.ts) and [src/proxy.ts](src/proxy.ts). The value is read at build time, so redeploy after changing it.
 
 ## Optional services
 
@@ -36,3 +43,14 @@ Each of these works without being configured, and can be set up in the admin set
 - Set `NEXT_PUBLIC_ROOT_DOMAIN` and `NEXTAUTH_URL` to the deployment's domain, plus the other variables from `.env.example`.
 - Use S3, since Vercel doesn't keep files written to its disk.
 - Keep Fluid Compute on. The AI routes set `maxDuration = 300`, which is over the 60-second limit without it.
+
+## Going live
+
+Every testing-only setting is an environment variable, so going live needs no code changes. Then redeploy.
+
+1. **Domain:** add your own domain in Vercel, both `example.com` and the wildcard `*.example.com`. Set `NEXT_PUBLIC_ROOT_DOMAIN=example.com` and `NEXTAUTH_URL=https://example.com`.
+2. **Workspace addresses:** set `NEXT_PUBLIC_TENANT_ROUTING=subdomain`. A workspace at `/w/<slug>` then lives at `<slug>.example.com`, with the same slug.
+3. **Admin email:** set `RESEND_API_KEY` and `EMAIL_FROM` with a verified sending domain, and remove `ALLOW_MOCK_ADMIN_EMAIL`.
+4. **Storage:** configure S3. To give light, transparent logos a dark background, also allow `GET` from your domain in the bucket's CORS settings.
+5. **Direct publishing:** add the Meta and Threads app credentials, and register the redirect URIs shown in the admin settings with each app.
+6. **Database:** when there's data worth keeping, stop using `db:reset` and start using Prisma migrations.

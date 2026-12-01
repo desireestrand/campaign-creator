@@ -11,7 +11,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { NavItem } from "@/components/layout/Header";
-import { stripWorkspacePrefix } from "@/lib/domain"; // PATH MODE
+import { stripWorkspacePrefix } from "@/lib/domain";
 
 const ICONS: Record<string, LucideIcon> = {
   megaphone: Megaphone,
@@ -42,9 +42,7 @@ export default function NavBar({
   variant?: "pills" | "tabs";
   className?: string;
 }) {
-  // SUBDOMAIN MODE:
-  // const pathname = usePathname();
-  // PATH MODE:
+  // Compare without the /w/<slug> prefix that path routing adds.
   const pathname = stripWorkspacePrefix(usePathname());
   if (!items || items.length === 0) return null;
 
