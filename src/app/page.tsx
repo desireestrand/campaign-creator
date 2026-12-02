@@ -13,7 +13,7 @@ import {
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import { canDeleteOwnAccount } from "@/database/users";
-import { getCurrentUser } from "@/middleware/auth";
+import { getCurrentUser, isSuperAdmin } from "@/middleware/auth";
 import {
   buttonLg,
   buttonPrimary,
@@ -37,7 +37,8 @@ export default function LandingPage() {
 
 async function LandingPageContent() {
   const user = await getCurrentUser();
-  const destination = "/workspaces";
+  const admin = isSuperAdmin(user);
+  const destination = admin ? "/admin" : "/workspaces";
 
   const features = [
     {
@@ -101,7 +102,7 @@ async function LandingPageContent() {
         <div className="mt-8 flex w-full flex-col items-stretch justify-center gap-3 sm:w-auto sm:flex-row sm:items-center">
           {user ? (
             <Link href={destination} className={`${buttonPrimary} ${buttonLg}`}>
-              Mina arbetsytor
+              {admin ? "Adminpanelen" : "Mina arbetsytor"}
               <ArrowRight className="h-4 w-4" aria-hidden />
             </Link>
           ) : (
