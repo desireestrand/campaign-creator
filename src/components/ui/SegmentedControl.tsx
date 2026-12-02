@@ -35,7 +35,9 @@ export default function SegmentedControl<T extends string>({
           : undefined
       }
       className={`${
-        fullWidth ? "grid" : "inline-flex flex-wrap"
+        fullWidth
+          ? "grid"
+          : "inline-flex max-w-full flex-nowrap overflow-x-auto sm:flex-wrap"
       } min-h-9 items-center gap-0.5 rounded-lg border border-gray-200 bg-white p-1 ${className}`}
     >
       {options.map((o) => {

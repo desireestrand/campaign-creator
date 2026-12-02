@@ -2,11 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  Check,
-  PenLine,
-  X,
-} from "lucide-react";
+import { Check, PenLine, X } from "lucide-react";
 import type { SlugStatus } from "@prisma/client";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import DataTable, {
@@ -329,14 +325,17 @@ export default function SubdomainQueueTable({
       >
         <div className="space-y-3">
           <ErrorMessage message={error} />
-          <Field label="Subdomän" htmlFor="assign-slug">
+          <div>
+            <label htmlFor="assign-slug" className="sr-only">
+              Subdomän
+            </label>
             <SlugInput
               id="assign-slug"
               autoFocus
               value={assignSlug}
               onChange={(e) => setAssignSlug(e.target.value.toLowerCase())}
             />
-          </Field>
+          </div>
         </div>
       </ConfirmModal>
     </div>
