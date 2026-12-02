@@ -1,5 +1,3 @@
-@AGENTS.md
-
 # Campaign Creator (Flöda)
 
 ## Database
