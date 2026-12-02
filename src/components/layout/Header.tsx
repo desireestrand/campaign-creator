@@ -80,7 +80,7 @@ export default function Header({
               className="flex min-w-0 items-center gap-2.5 rounded-md"
             >
               <Image
-                src="/floda-logo.png"
+                src="/floda-logo.svg"
                 alt=""
                 width={28}
                 height={28}

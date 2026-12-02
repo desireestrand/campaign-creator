@@ -21,7 +21,7 @@ export default function AuthLayout({
         className="flex items-center gap-2.5 rounded-lg text-base font-bold tracking-tight text-gray-900"
       >
         <Image
-          src="/floda-logo.png"
+          src="/floda-logo.svg"
           alt=""
           width={28}
           height={28}

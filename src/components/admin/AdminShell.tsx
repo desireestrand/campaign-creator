@@ -119,7 +119,7 @@ export default function AdminShell({
           <div className="flex h-full items-center lg:w-64 lg:shrink-0 lg:border-r lg:border-gray-200 lg:px-5">
             <Link href="/admin" className="flex min-w-0 items-center gap-2.5">
               <Image
-                src="/floda-logo.png"
+                src="/floda-logo.svg"
                 alt=""
                 width={28}
                 height={28}

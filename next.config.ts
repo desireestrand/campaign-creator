@@ -7,7 +7,7 @@ const nextConfig: NextConfig = {
   images: {
     localPatterns: [
       { pathname: "/uploads/**", search: "" },
-      { pathname: "/floda-logo.png", search: "" },
+      { pathname: "/floda-logo.svg", search: "" },
     ],
   },
   turbopack: {
