@@ -11,7 +11,13 @@ const META_SCOPES = [
   "business_management",
   "instagram_basic",
   "instagram_content_publish",
+  "instagram_manage_insights",
+  "ads_management",
+  "ads_read",
 ];
+
+// https://developers.facebook.com/docs/marketing-api/reference/ad-account/ (account_status)
+const AD_ACCOUNT_ACTIVE = 1;
 
 type Params = Record<string, string>;
 
@@ -56,10 +62,40 @@ interface MetaPage {
   instagram: { id: string; username: string } | null;
 }
 
+interface MetaAdAccount {
+  id: string;
+  name: string;
+  active: boolean;
+}
+
+export interface MetaConnection {
+  pages: MetaPage[];
+  adAccounts: MetaAdAccount[];
+  userAccessToken: string;
+  userTokenExpiresAt: Date | null;
+}
+
+async function fetchAdAccounts(accessToken: string): Promise<MetaAdAccount[]> {
+  const res = await graphRequest<{
+    data: { id: string; name?: string; account_status: number }[];
+  }>(`${GRAPH}/me/adaccounts`, {
+    params: {
+      fields: "id,name,account_status",
+      limit: "100",
+      access_token: accessToken,
+    },
+  });
+  return res.data.map((a) => ({
+    id: a.id,
+    name: a.name || a.id,
+    active: a.account_status === AD_ACCOUNT_ACTIVE,
+  }));
+}
+
 export async function exchangeMetaCode(
   app: AppCredentials,
   code: string,
-): Promise<MetaPage[]> {
+): Promise<MetaConnection> {
   const short = await graphRequest<{ access_token: string }>(
     `${GRAPH}/oauth/access_token`,
     {
@@ -71,7 +107,7 @@ export async function exchangeMetaCode(
       },
     },
   );
-  const long = await graphRequest<{ access_token: string }>(
+  const long = await graphRequest<{ access_token: string; expires_in?: number }>(
     `${GRAPH}/oauth/access_token`,
     {
       params: {
@@ -95,20 +131,30 @@ export async function exchangeMetaCode(
       access_token: long.access_token,
     },
   });
-  return pages.data.map((p) => ({
-    id: p.id,
-    name: p.name,
-    accessToken: p.access_token,
-    instagram: p.instagram_business_account
-      ? {
-          id: p.instagram_business_account.id,
-          username: p.instagram_business_account.username ?? p.name,
-        }
+  // Declining the ads permissions in the dialog must not block page publishing.
+  const adAccounts = await fetchAdAccounts(long.access_token).catch(() => []);
+  return {
+    pages: pages.data.map((p) => ({
+      id: p.id,
+      name: p.name,
+      accessToken: p.access_token,
+      instagram: p.instagram_business_account
+        ? {
+            id: p.instagram_business_account.id,
+            username: p.instagram_business_account.username ?? p.name,
+          }
+        : null,
+    })),
+    adAccounts,
+    userAccessToken: long.access_token,
+    userTokenExpiresAt: long.expires_in
+      ? new Date(Date.now() + long.expires_in * 1000)
       : null,
-  }));
+  };
 }
 
 export interface PublishResult {
+  externalId: string;
   permalink: string | null;
 }
 
@@ -134,7 +180,7 @@ export async function publishFacebookPost(args: {
     `${GRAPH}/${postId}`,
     { params: { fields: "permalink_url", access_token: args.accessToken } },
   ).catch(() => null);
-  return { permalink: post?.permalink_url ?? null };
+  return { externalId: postId, permalink: post?.permalink_url ?? null };
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -185,5 +231,5 @@ export async function publishInstagramImage(args: {
     `${GRAPH}/${media.id}`,
     { params: { fields: "permalink", access_token: accessToken } },
   ).catch(() => null);
-  return { permalink: info?.permalink ?? null };
+  return { externalId: media.id, permalink: info?.permalink ?? null };
 }

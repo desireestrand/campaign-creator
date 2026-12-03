@@ -33,7 +33,9 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import Header from "@/components/layout/Header";
-import PostPreview from "@/components/campaigns/PostPreview";
+import PostPreview, {
+  type AdVariants,
+} from "@/components/campaigns/PostPreview";
 import BrandAvatar from "@/components/ui/BrandAvatar";
 import ErrorMessage from "@/components/ui/ErrorMessage";
 import StatusCard from "@/components/ui/StatusCard";
@@ -45,6 +47,9 @@ import UnsavedChangesGuard from "@/components/ui/UnsavedChangesGuard";
 import CopyButton from "@/components/ui/CopyButton";
 import EmailHtmlActions from "@/components/campaigns/EmailHtmlActions";
 import PublishButton from "@/components/campaigns/PublishButton";
+import PerformanceStrip, {
+  type CampaignInsights,
+} from "@/components/campaigns/PerformanceStrip";
 import {
   isPublishPlatform,
   type PublicationView,
@@ -458,6 +463,26 @@ export default function VisualEditor({
   initialPublications: PublicationView[];
 }) {
   const [publications, setPublications] = useState(initialPublications);
+  const [insights, setInsights] = useState<CampaignInsights | null>(null);
+  const liveKey = publications
+    .filter((p) => p.status !== "FAILED")
+    .map((p) => p.id)
+    .join(",");
+
+  // Results for the channel strip; the API syncs at most every 15 min per publication.
+  useEffect(() => {
+    if (!liveKey) return;
+    let cancelled = false;
+    fetch(`/api/campaigns/${campaign.id}/insights`)
+      .then((res) => (res.ok ? (res.json() as Promise<CampaignInsights>) : null))
+      .then((data) => {
+        if (!cancelled && data) setInsights(data);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [campaign.id, liveKey]);
   const initial = campaign.posts.map(initialState);
   const byId = <T,>(pick: (s: PostState) => T) =>
     Object.fromEntries(initial.map((s) => [s.post.id, pick(s)]));
@@ -832,6 +857,19 @@ export default function VisualEditor({
     );
   }
 
+  function adVariantsFor(post: Post): AdVariants {
+    const versions = textOptionsFor(post);
+    return {
+      text: {
+        A: { ...post, ...versions.A },
+        B: versions.B ? { ...post, ...versions.B } : null,
+      },
+      image: { A: imageA, B: imageB },
+      activeText: activeTextVariant[post.id] ?? "A",
+      activeImage: selectedImageSlot[post.id] ?? "A",
+    };
+  }
+
   function renderPublish(post: Post, dirty: boolean) {
     const { platform } = post;
     if (!isPublishPlatform(platform)) return null;
@@ -843,11 +881,19 @@ export default function VisualEditor({
         account={socialAccounts.find((a) => a.platform === platform)}
         publication={publications.find((p) => p.platform === platform)}
         dirty={dirty}
+        adAvailability={
+          platform === "META_ADS"
+            ? {
+                text: { A: true, B: !!textOptionsFor(post).B },
+                image: { A: !!imageA, B: !!imageB },
+              }
+            : undefined
+        }
         onSave={() => saveChannel(post)}
-        onPublished={(publication) =>
+        onPublished={(published) =>
           setPublications((list) => [
-            publication,
-            ...list.filter((p) => p.platform !== publication.platform),
+            ...published,
+            ...list.filter((p) => p.platform !== platform),
           ])
         }
       />
@@ -1203,6 +1249,11 @@ export default function VisualEditor({
               profile={campaign.tenant}
               imageUrl={activeImageUrl}
               updatingImage={updatingImage}
+              adVariants={
+                currentPost.platform === "META_ADS"
+                  ? adVariantsFor(currentPost)
+                  : undefined
+              }
             />
           </main>
 
@@ -1249,6 +1300,13 @@ export default function VisualEditor({
                 {renderPublish(currentPost, currentDirty)}
               </div>
             </div>
+            {insights && isPublishPlatform(currentPost.platform) && (
+              <PerformanceStrip
+                campaignId={campaign.id}
+                platform={currentPost.platform}
+                insights={insights}
+              />
+            )}
 
             <div className="flex-1 divide-y divide-gray-200 overflow-y-auto">
               {currentHasImage && (

@@ -1,0 +1,339 @@
+import "server-only";
+import {
+  createPublicationStats,
+  getMetaAdsTokenEncrypted,
+  getPublicationsForInsights,
+  type PublicationWithLatestStat,
+  type StatValues,
+} from "@/database/publications";
+import { getSocialAccount, toPublicationView } from "@/database/socialAccounts";
+import { decryptSecret } from "@/lib/ai/secrets";
+import { isOrganicPlatform, type OrganicPlatform } from "./channels";
+import { GRAPH_VERSION } from "./config";
+import type { PublicationInsightView } from "./insightsSummary";
+import { graphRequest } from "./meta";
+import { accessToken } from "./publish";
+import { THREADS_API } from "./threads";
+
+const GRAPH = `https://graph.facebook.com/${GRAPH_VERSION}`;
+const HOUR_MS = 60 * 60 * 1000;
+/** Don't hit the APIs again for a publication synced more recently than this. */
+const MIN_SYNC_INTERVAL_MS = 15 * 60 * 1000;
+/** Keep syncing ended ads this long after endsAt, for late-attributed results. */
+const AFTER_END_MS = 3 * 24 * HOUR_MS;
+const CONCURRENCY = 5;
+
+type Metrics = Omit<StatValues, "ctr">;
+
+const ZERO: Metrics = {
+  views: 0,
+  impressions: 0,
+  reach: 0,
+  likes: 0,
+  comments: 0,
+  shares: 0,
+  saves: 0,
+  clicks: 0,
+  conversions: 0,
+};
+
+const num = (v: string | number | undefined) => Number(v ?? 0) || 0;
+
+// ---------------------------------------------------------------- live
+
+async function adMetrics(adId: string, token: string): Promise<Metrics> {
+  const res = await graphRequest<{
+    data: {
+      impressions?: string;
+      reach?: string;
+      inline_link_clicks?: string;
+      actions?: { action_type: string; value: string }[];
+    }[];
+  }>(`${GRAPH}/${adId}/insights`, {
+    params: {
+      fields: "impressions,reach,inline_link_clicks,actions",
+      date_preset: "maximum",
+      access_token: token,
+    },
+  });
+  const row = res.data[0];
+  if (!row) return ZERO;
+  const action = (...types: string[]) =>
+    (row.actions ?? [])
+      .filter((a) => types.includes(a.action_type))
+      .reduce((sum, a) => sum + num(a.value), 0);
+  const impressions = num(row.impressions);
+  return {
+    views: impressions,
+    impressions,
+    reach: num(row.reach),
+    likes: action("post_reaction"),
+    comments: action("comment"),
+    shares: action("post"),
+    saves: action("onsite_conversion.post_save"),
+    clicks: num(row.inline_link_clicks),
+    conversions: action("lead", "purchase", "complete_registration"),
+  };
+}
+
+type InsightsResponse = {
+  data: { name: string; values?: { value: number }[]; total_value?: { value: number } }[];
+};
+
+function metricMap(res: InsightsResponse) {
+  return Object.fromEntries(
+    res.data.map((m) => [m.name, num(m.total_value?.value ?? m.values?.[0]?.value)]),
+  );
+}
+
+async function instagramMetrics(mediaId: string, token: string): Promise<Metrics> {
+  const m = metricMap(
+    await graphRequest<InsightsResponse>(`${GRAPH}/${mediaId}/insights`, {
+      params: { metric: "views,reach,likes,comments,shares,saved", access_token: token },
+    }),
+  );
+  return {
+    ...ZERO,
+    views: m.views ?? 0,
+    impressions: m.views ?? 0,
+    reach: m.reach ?? 0,
+    likes: m.likes ?? 0,
+    comments: m.comments ?? 0,
+    shares: m.shares ?? 0,
+    saves: m.saved ?? 0,
+  };
+}
+
+// Page post views/reach need read_insights; engagement counts only need the page token we have.
+async function facebookMetrics(postId: string, token: string): Promise<Metrics> {
+  const res = await graphRequest<{
+    reactions?: { summary?: { total_count?: number } };
+    comments?: { summary?: { total_count?: number } };
+    shares?: { count?: number };
+  }>(`${GRAPH}/${postId}`, {
+    params: {
+      fields:
+        "reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0),shares",
+      access_token: token,
+    },
+  });
+  return {
+    ...ZERO,
+    likes: num(res.reactions?.summary?.total_count),
+    comments: num(res.comments?.summary?.total_count),
+    shares: num(res.shares?.count),
+  };
+}
+
+async function threadsMetrics(mediaId: string, token: string): Promise<Metrics> {
+  const m = metricMap(
+    await graphRequest<InsightsResponse>(`${THREADS_API}/${mediaId}/insights`, {
+      params: { metric: "views,likes,replies,reposts,quotes,shares", access_token: token },
+    }),
+  );
+  return {
+    ...ZERO,
+    views: m.views ?? 0,
+    impressions: m.views ?? 0,
+    likes: m.likes ?? 0,
+    comments: m.replies ?? 0,
+    shares: (m.reposts ?? 0) + (m.quotes ?? 0) + (m.shares ?? 0),
+  };
+}
+
+// ---------------------------------------------------------------- demo
+
+/** Deterministic 0..1 from a string (FNV-1a), so demo numbers are stable between syncs. */
+function seeded(...parts: string[]) {
+  let h = 0x811c9dc5;
+  for (const ch of parts.join("|")) {
+    h ^= ch.charCodeAt(0);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0) / 0xffffffff;
+}
+
+/**
+ * Simulated lifetime totals at `now`. Ads deliver at a steady hourly rate and
+ * stop when paused or ended; organic posts saturate over about a week. CTR is
+ * seeded per campaign + text/image variant so the A/B comparison has a
+ * consistent winner.
+ */
+export function demoMetrics(p: PublicationWithLatestStat, now = new Date()): Metrics {
+  const start = (p.scheduledFor ?? p.createdAt).getTime();
+  const end = Math.min(
+    now.getTime(),
+    p.pausedAt?.getTime() ?? Infinity,
+    p.unpublishedAt?.getTime() ?? Infinity,
+    p.endsAt?.getTime() ?? Infinity,
+  );
+  const hours = Math.max(0, (end - start) / HOUR_MS);
+
+  if (p.platform === "META_ADS") {
+    const text = p.textVariant ?? "A";
+    const image = p.imageVariant ?? "A";
+    const impressions = Math.round(hours * (90 + 90 * seeded(p.id, "rate")));
+    const ctr =
+      0.6 +
+      0.8 * seeded(p.campaignId, "text", text) +
+      0.6 * seeded(p.campaignId, "image", image) +
+      0.2 * seeded(p.id, "ctr");
+    const clicks = Math.round((impressions * ctr) / 100);
+    return {
+      views: impressions,
+      impressions,
+      reach: Math.round(impressions * 0.72),
+      likes: Math.round(impressions * 0.004),
+      comments: Math.round(impressions * 0.0006),
+      shares: Math.round(impressions * 0.0004),
+      saves: Math.round(impressions * 0.0008),
+      clicks,
+      conversions: Math.round(clicks * (0.03 + 0.06 * seeded(p.campaignId, "conv", text, image))),
+    };
+  }
+
+  const progress = 1 - Math.exp(-hours / 48);
+  const views = Math.round(progress * (600 + 3400 * seeded(p.id, "views")));
+  const likes = Math.round(views * (0.03 + 0.05 * seeded(p.id, "likes")));
+  return {
+    ...ZERO,
+    views,
+    impressions: views,
+    reach: Math.round(views * 0.7),
+    likes,
+    comments: Math.round(likes * 0.08),
+    shares: Math.round(likes * 0.05),
+    saves: p.platform === "INSTAGRAM" ? Math.round(likes * 0.1) : 0,
+  };
+}
+
+// ---------------------------------------------------------------- sync
+
+function isDue(p: PublicationWithLatestStat, now: number) {
+  if (p.status === "UNPUBLISHED") return false;
+  if (!p.demo && !p.externalId) return false;
+  const last = p.stats[0]?.recordedAt.getTime();
+  if (last === undefined) return true;
+  if (now - last < MIN_SYNC_INTERVAL_MS) return false;
+  if (p.endsAt && last > p.endsAt.getTime() + AFTER_END_MS) return false;
+  return true;
+}
+
+async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>) {
+  const results: PromiseSettledResult<R>[] = [];
+  for (let i = 0; i < items.length; i += limit) {
+    results.push(...(await Promise.allSettled(items.slice(i, i + limit).map(fn))));
+  }
+  return results;
+}
+
+function tokenResolver(tenantId: string) {
+  const cache = new Map<string, Promise<string | null>>();
+  return (platform: OrganicPlatform | "META_ADS") => {
+    if (!cache.has(platform)) {
+      cache.set(
+        platform,
+        platform === "META_ADS"
+          ? getMetaAdsTokenEncrypted(tenantId).then((t) => decryptSecret(t) ?? null)
+          : getSocialAccount(tenantId, platform).then((a) =>
+              a && !a.demo ? accessToken(a) : null,
+            ),
+      );
+    }
+    return cache.get(platform)!;
+  };
+}
+
+async function fetchMetrics(
+  p: PublicationWithLatestStat,
+  token: ReturnType<typeof tokenResolver>,
+): Promise<Metrics> {
+  if (p.demo) return demoMetrics(p);
+  const platform = p.platform;
+  if (platform !== "META_ADS" && !isOrganicPlatform(platform)) return ZERO;
+  const accessToken = await token(platform);
+  if (!accessToken) throw new Error(`No ${platform} token`);
+  const id = p.externalId!;
+  switch (platform) {
+    case "META_ADS":
+      return adMetrics(id, accessToken);
+    case "INSTAGRAM":
+      return instagramMetrics(id, accessToken);
+    case "FACEBOOK":
+      return facebookMetrics(id, accessToken);
+    case "THREADS":
+      return threadsMetrics(id, accessToken);
+  }
+}
+
+export function toInsightView(p: PublicationWithLatestStat): PublicationInsightView {
+  const stat = p.stats[0];
+  return {
+    ...toPublicationView(p),
+    campaignId: p.campaign.id,
+    campaignTitle: p.campaign.title,
+    imageUrl:
+      (p.imageVariant === "B" && p.campaign.imageUrlB) || p.campaign.imageUrl,
+    stats: stat
+      ? {
+          views: stat.views,
+          impressions: stat.impressions,
+          reach: stat.reach,
+          likes: stat.likes,
+          comments: stat.comments,
+          shares: stat.shares,
+          saves: stat.saves,
+          clicks: stat.clicks,
+          conversions: stat.conversions,
+          ctr: stat.ctr,
+          recordedAt: stat.recordedAt.toISOString(),
+        }
+      : null,
+  };
+}
+
+/** Stored results without contacting any API (for the first server render). */
+export async function getStoredInsights(where: {
+  tenantId: string;
+  campaignId?: string;
+}): Promise<PublicationInsightView[]> {
+  return (await getPublicationsForInsights(where)).map(toInsightView);
+}
+
+/**
+ * Snapshots fresh metrics for every publication that is due, then returns all
+ * publications with their newest snapshot. A failing platform is logged and
+ * keeps its previous numbers rather than failing the whole sync.
+ */
+export async function syncInsights(where: {
+  tenantId: string;
+  campaignId?: string;
+}): Promise<PublicationInsightView[]> {
+  const publications = await getPublicationsForInsights(where);
+  const now = Date.now();
+  const due = publications.filter((p) => isDue(p, now));
+
+  if (due.length) {
+    const token = tokenResolver(where.tenantId);
+    const results = await mapLimit(due, CONCURRENCY, (p) => fetchMetrics(p, token));
+    const rows = results.flatMap((r, i) => {
+      const p = due[i];
+      if (r.status === "rejected") {
+        console.error(`[insights] ${p.platform} ${p.id} failed:`, r.reason);
+        return [];
+      }
+      const m = r.value;
+      return [
+        {
+          ...m,
+          publicationId: p.id,
+          ctr: m.impressions ? (m.clicks / m.impressions) * 100 : 0,
+        },
+      ];
+    });
+    if (rows.length) await createPublicationStats(rows);
+  }
+
+  const fresh = due.length ? await getPublicationsForInsights(where) : publications;
+  return fresh.map(toInsightView);
+}

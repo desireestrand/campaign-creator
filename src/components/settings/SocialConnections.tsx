@@ -13,6 +13,7 @@ import {
   PLATFORM_PROVIDER,
   PROVIDERS,
   PUBLISH_PLATFORMS,
+  type MetaAdAccountView,
   type MetaPageView,
   type Provider,
   type SocialAccountView,
@@ -41,11 +42,15 @@ const dateFormat = new Intl.DateTimeFormat("sv-SE", { dateStyle: "medium" });
 type Connections = {
   accounts: SocialAccountView[];
   metaPages: MetaPageView[];
+  metaAdAccounts: MetaAdAccountView[];
 };
+
+type Selection = { pageId: string } | { adAccountId: string };
 
 export default function SocialConnections({
   initialAccounts,
   initialMetaPages,
+  initialMetaAdAccounts,
   demo,
   canEdit,
   connected,
@@ -53,6 +58,7 @@ export default function SocialConnections({
 }: {
   initialAccounts: SocialAccountView[];
   initialMetaPages: MetaPageView[];
+  initialMetaAdAccounts: MetaAdAccountView[];
   demo: Record<Provider, boolean>;
   canEdit: boolean;
   connected?: Provider | null;
@@ -60,6 +66,7 @@ export default function SocialConnections({
 }) {
   const [accounts, setAccounts] = useState(initialAccounts);
   const [metaPages, setMetaPages] = useState(initialMetaPages);
+  const [metaAdAccounts, setMetaAdAccounts] = useState(initialMetaAdAccounts);
   const [busy, setBusy] = useState<Provider | null>(null);
   const [error, setError] = useState(connectError ?? "");
   const [success, setSuccess] = useState(
@@ -80,7 +87,7 @@ export default function SocialConnections({
   async function request(
     provider: Provider,
     method: "POST" | "PATCH" | "DELETE",
-    body?: { pageId: string },
+    body?: Selection,
   ) {
     setBusy(provider);
     setError("");
@@ -103,12 +110,15 @@ export default function SocialConnections({
       }
       setAccounts(data.accounts);
       setMetaPages(data.metaPages);
+      setMetaAdAccounts(data.metaAdAccounts);
       const { title } = PROVIDER_INFO[provider];
       setSuccess(
         method === "POST"
           ? `${title} är anslutet (demo).`
           : method === "PATCH"
-            ? "Sidan är bytt."
+            ? body && "adAccountId" in body
+              ? "Annonskontot är bytt."
+              : "Sidan är bytt."
             : `${title} är frånkopplat.`,
       );
       setConfirmDisconnect(null);
@@ -244,9 +254,11 @@ export default function SocialConnections({
                             </>
                           ) : (
                             <span className={mutedText}>
-                              {isConnected
-                                ? "Inte kopplat till sidan"
-                                : "Ej anslutet"}
+                              {!isConnected
+                                ? "Ej anslutet"
+                                : platform === "META_ADS"
+                                  ? "Inget annonskonto valt"
+                                  : "Inte kopplat till sidan"}
                             </span>
                           )}
                         </span>
@@ -275,6 +287,47 @@ export default function SocialConnections({
                       </option>
                     ))}
                   </Select>
+                </Field>
+              )}
+
+              {provider === "meta" && canEdit && isConnected && (
+                <Field label="Annonskonto" htmlFor="meta-ad-account">
+                  {metaAdAccounts.length > 0 && (
+                    <Select
+                      id="meta-ad-account"
+                      value={
+                        metaAdAccounts.find((a) => a.selected)?.adAccountId ?? ""
+                      }
+                      disabled={!!busy}
+                      onChange={(e) =>
+                        request("meta", "PATCH", {
+                          adAccountId: e.target.value,
+                        })
+                      }
+                    >
+                      {!metaAdAccounts.some((a) => a.selected) && (
+                        <option value="" disabled>
+                          Välj annonskonto
+                        </option>
+                      )}
+                      {metaAdAccounts.map((account) => (
+                        <option
+                          key={account.adAccountId}
+                          value={account.adAccountId}
+                          disabled={!account.active}
+                        >
+                          {account.name}
+                          {account.demo && " · demo"}
+                          {!account.active && " · inaktivt"}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                  <p className={`mt-1.5 ${mutedText}`}>
+                    {metaAdAccounts.length > 0
+                      ? "Meta Ads-kampanjer och A/B-tester skapas i det här kontot."
+                      : "Inga annonskonton hittades. Anslut igen och godkänn behörigheterna för annonser."}
+                  </p>
                 </Field>
               )}
             </div>

@@ -213,8 +213,7 @@ export async function listTenantsForAdmin() {
       slug: true,
       requestedSlug: true,
       slugStatus: true,
-      aiModel: true,
-      aiApiKeyEncrypted: true,
+      aiConfig: { select: { model: true, apiKeyEncrypted: true } },
       createdAt: true,
       memberships: {
         ...memberSelect,
@@ -223,9 +222,10 @@ export async function listTenantsForAdmin() {
       _count: { select: { campaigns: true } },
     },
   });
-  return tenants.map(({ memberships, aiApiKeyEncrypted, ...t }) => ({
+  return tenants.map(({ memberships, aiConfig, ...t }) => ({
     ...t,
-    hasCustomAiKey: Boolean(aiApiKeyEncrypted),
+    aiModel: aiConfig?.model ?? null,
+    hasCustomAiKey: Boolean(aiConfig?.apiKeyEncrypted),
     users: toMembers(memberships),
   }));
 }
@@ -501,16 +501,29 @@ export async function deleteTenantById(id: string) {
   await prisma.tenant.delete({ where: { id } });
 }
 
-export function getTenantAiSettings(tenantId: string) {
-  return prisma.tenant.findUnique({
+/** Null when the workspace doesn't exist; a workspace without saved AI config gets nulls. */
+export async function getTenantAiSettings(tenantId: string) {
+  const tenant = await prisma.tenant.findUnique({
     where: { id: tenantId },
-    select: { aiModel: true, aiApiKeyEncrypted: true },
+    select: { aiConfig: { select: { model: true, apiKeyEncrypted: true } } },
   });
+  return (
+    tenant && {
+      aiModel: tenant.aiConfig?.model ?? null,
+      aiApiKeyEncrypted: tenant.aiConfig?.apiKeyEncrypted ?? null,
+    }
+  );
 }
 
 export async function updateTenantAiSettings(
   tenantId: string,
   data: { aiModel: string | null; aiApiKeyEncrypted?: string | null },
 ) {
-  await prisma.tenant.update({ where: { id: tenantId }, data });
+  const config = { model: data.aiModel, apiKeyEncrypted: data.aiApiKeyEncrypted };
+  await prisma.tenantAiConfig.upsert({
+    where: { tenantId },
+    create: { tenantId, ...config },
+    update: config,
+    select: { id: true },
+  });
 }

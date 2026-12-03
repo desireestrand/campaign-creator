@@ -1,29 +1,32 @@
 import "server-only";
 import {
+  getMetaAdAccount,
   getMetaPage,
   getTenantIdentity,
+  replaceMetaAdAccounts,
   replaceMetaPages,
   replaceSocialAccounts,
+  setSelectedMetaAdAccount,
   type NewMetaPage,
   type NewSocialAccount,
 } from "@/database/socialAccounts";
 import { encryptSecret } from "@/lib/ai/secrets";
 import { handleFor } from "@/lib/brandProfile";
 import { badRequest, notFound } from "@/utils/error";
-import type { Provider, PublishPlatform } from "./channels";
+import type { Provider, OrganicPlatform } from "./channels";
 import { resolveAppCredentials } from "./config";
 import { exchangeMetaCode, metaAuthorizeUrl } from "./meta";
 import { createOAuthState, type OAuthState } from "./oauthState";
 import { exchangeThreadsCode, threadsAuthorizeUrl } from "./threads";
 
-const PROVIDER_PLATFORMS: Record<Provider, PublishPlatform[]> = {
+const PROVIDER_PLATFORMS: Record<Provider, OrganicPlatform[]> = {
   meta: ["INSTAGRAM", "FACEBOOK"],
   threads: ["THREADS"],
 };
 
 async function publishToMetaPage(tenantId: string, page: NewMetaPage) {
   const account = (
-    platform: PublishPlatform,
+    platform: OrganicPlatform,
     externalId: string,
     name: string,
   ): NewSocialAccount => ({
@@ -59,9 +62,19 @@ export async function selectMetaPage(tenantId: string, pageId: string) {
   await publishToMetaPage(tenantId, page);
 }
 
+export async function selectMetaAdAccount(tenantId: string, adAccountId: string) {
+  const account = await getMetaAdAccount(tenantId, adAccountId);
+  if (!account) throw notFound("Annonskontot hittades inte. Anslut Meta igen.");
+  if (!account.active) throw badRequest("Annonskontot är inte aktivt hos Meta.");
+  await setSelectedMetaAdAccount(tenantId, adAccountId);
+}
+
 export async function disconnectProvider(tenantId: string, provider: Provider) {
   await replaceSocialAccounts(tenantId, PROVIDER_PLATFORMS[provider], []);
-  if (provider === "meta") await replaceMetaPages(tenantId, []);
+  if (provider === "meta") {
+    await replaceMetaPages(tenantId, []);
+    await replaceMetaAdAccounts(tenantId, []);
+  }
 }
 
 export async function startConnection(
@@ -115,6 +128,16 @@ export async function startConnection(
     demoPage("-butik", `${tenant.name} Butik`, `${handle("instagram")}.butik`),
     demoPage("-event", `${tenant.name} Event`, null),
   ]);
+  await replaceMetaAdAccounts(ctx.tenantId, [
+    {
+      demo: true,
+      adAccountId: `act_demo_${tenant.slug}`,
+      name: `${tenant.name} (sandbox)`,
+      active: true,
+      accessTokenEncrypted: null,
+      tokenExpiresAt: null,
+    },
+  ]);
   return { redirectUrl: null };
 }
 
@@ -137,16 +160,28 @@ export async function completeConnection(state: OAuthState, code: string) {
     return;
   }
 
-  const pages = await exchangeMetaCode(app, code);
+  const meta = await exchangeMetaCode(app, code);
   await saveMetaPages(
     state.tenantId,
-    pages.map((p) => ({
+    meta.pages.map((p) => ({
       demo: false,
       pageId: p.id,
       name: p.name,
       instagramId: p.instagram?.id ?? null,
       instagramUsername: p.instagram?.username ?? null,
       accessTokenEncrypted: encryptSecret(p.accessToken),
+    })),
+  );
+  const userToken = encryptSecret(meta.userAccessToken);
+  await replaceMetaAdAccounts(
+    state.tenantId,
+    meta.adAccounts.map((a) => ({
+      demo: false,
+      adAccountId: a.id,
+      name: a.name,
+      active: a.active,
+      accessTokenEncrypted: userToken,
+      tokenExpiresAt: meta.userTokenExpiresAt,
     })),
   );
 }

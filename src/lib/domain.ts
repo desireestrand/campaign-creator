@@ -47,6 +47,7 @@ export const WORKSPACE_COOKIE = "floda-workspace";
 
 const TENANT_PATHS = [
   "/campaigns",
+  "/performance",
   "/editor",
   "/settings",
   "/profile",

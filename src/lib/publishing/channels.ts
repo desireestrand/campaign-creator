@@ -1,20 +1,33 @@
-import type { Platform, PublicationStatus } from "@prisma/client";
+import type {
+  AdDeliveryMode,
+  Platform,
+  PublicationStatus,
+  Variant,
+} from "@prisma/client";
 
 export const PROVIDERS = ["meta", "threads"] as const;
 export type Provider = (typeof PROVIDERS)[number];
 
-export type PublishPlatform = "INSTAGRAM" | "FACEBOOK" | "THREADS";
+/** Platforms published as organic posts through a connected SocialAccount. */
+export type OrganicPlatform = "INSTAGRAM" | "FACEBOOK" | "THREADS";
+export type PublishPlatform = OrganicPlatform | "META_ADS";
 
-export const PUBLISH_PLATFORMS: PublishPlatform[] = [
+export const ORGANIC_PLATFORMS: OrganicPlatform[] = [
   "INSTAGRAM",
   "FACEBOOK",
   "THREADS",
+];
+
+export const PUBLISH_PLATFORMS: PublishPlatform[] = [
+  ...ORGANIC_PLATFORMS,
+  "META_ADS",
 ];
 
 export const PLATFORM_PROVIDER: Record<PublishPlatform, Provider> = {
   INSTAGRAM: "meta",
   FACEBOOK: "meta",
   THREADS: "threads",
+  META_ADS: "meta",
 };
 
 export const PROVIDER_LABELS: Record<Provider, string> = {
@@ -24,6 +37,10 @@ export const PROVIDER_LABELS: Record<Provider, string> = {
 
 export function isPublishPlatform(p: Platform): p is PublishPlatform {
   return (PUBLISH_PLATFORMS as Platform[]).includes(p);
+}
+
+export function isOrganicPlatform(p: Platform): p is OrganicPlatform {
+  return (ORGANIC_PLATFORMS as Platform[]).includes(p);
 }
 
 export function isProvider(value: string): value is Provider {
@@ -48,6 +65,14 @@ export interface MetaPageView {
   selected: boolean;
 }
 
+export interface MetaAdAccountView {
+  adAccountId: string;
+  name: string;
+  active: boolean;
+  demo: boolean;
+  selected: boolean;
+}
+
 export interface PublicationView {
   id: string;
   platform: PublishPlatform;
@@ -56,6 +81,10 @@ export interface PublicationView {
   accountName: string;
   permalink: string | null;
   error: string | null;
+  textVariant: Variant | null;
+  imageVariant: Variant | null;
+  deliveryMode: AdDeliveryMode | null;
+  pausedAt: string | null;
   createdAt: string;
 }
 

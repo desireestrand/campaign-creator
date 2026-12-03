@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import type { Platform } from "@prisma/client";
+import type { Platform, Variant } from "@prisma/client";
 import {
   Bookmark,
   Camera,
@@ -10,6 +10,7 @@ import {
   Globe,
   Heart,
   ImageIcon,
+  LayoutGrid,
   Link,
   Loader2,
   MessageCircle,
@@ -35,6 +36,7 @@ import {
   type BrandProfileLike,
 } from "@/lib/brandProfile";
 import BrandAvatar from "@/components/ui/BrandAvatar";
+import SegmentedControl from "@/components/ui/SegmentedControl";
 
 interface PreviewPost {
   platform: Platform;
@@ -47,12 +49,21 @@ interface PreviewPost {
   link?: string | null;
 }
 
+/** Both text and image versions of a Meta ad, for the A/B matrix preview. */
+export interface AdVariants {
+  text: Record<Variant, PreviewPost | null>;
+  image: Record<Variant, string | null>;
+  activeText: Variant;
+  activeImage: Variant;
+}
+
 interface PreviewProps {
   post: PreviewPost;
   orgName: string;
   profile: BrandProfileLike | null;
   imageUrl?: string | null;
   updatingImage?: boolean;
+  adVariants?: AdVariants;
 }
 
 export default function PostPreview(props: PreviewProps) {
@@ -590,16 +601,123 @@ function YouTubeCommunityPost({
 
 const META_PLACEMENTS: {
   label: string;
+  short: string;
   Preview: (props: PreviewProps) => ReactNode;
 }[] = [
-  { label: "Facebook-flöde", Preview: FacebookFeedAd },
-  { label: "Instagram-flöde", Preview: InstagramFeedAd },
-  { label: "Instagram Stories", Preview: InstagramStoryAd },
-  { label: "Instagram Reels", Preview: InstagramReelAd },
-  { label: "Facebook Stories", Preview: FacebookStoryAd },
+  { label: "Facebook-flöde", short: "FB-flöde", Preview: FacebookFeedAd },
+  { label: "Instagram-flöde", short: "IG-flöde", Preview: InstagramFeedAd },
+  { label: "Instagram Stories", short: "IG Stories", Preview: InstagramStoryAd },
+  { label: "Instagram Reels", short: "Reels", Preview: InstagramReelAd },
+  { label: "Facebook Stories", short: "FB Stories", Preview: FacebookStoryAd },
 ];
 
+const VARIANTS: Variant[] = ["A", "B"];
+
+/**
+ * Text × image matrix for Meta Ads. The switcher only changes what the preview
+ * shows; it starts on (and follows) the editor's selected text and image.
+ */
 function MetaAd(props: PreviewProps) {
+  const ad = props.adVariants;
+  const [text, setText] = useState<Variant | null>(null);
+  const [image, setImage] = useState<Variant | null>(null);
+  const [compare, setCompare] = useState(false);
+  const [placement, setPlacement] = useState(0);
+
+  if (!ad) return <MetaPlacements {...props} />;
+
+  const hasText = (v: Variant) => !!ad.text[v];
+  const hasImage = (v: Variant) => v === "A" || !!ad.image[v];
+  const shownText = text && hasText(text) ? text : ad.activeText;
+  const shownImage = image && hasImage(image) ? image : ad.activeImage;
+  const propsFor = (t: Variant, i: Variant): PreviewProps => ({
+    ...props,
+    post: ad.text[t] ?? props.post,
+    imageUrl: ad.image[i],
+  });
+  const combos = VARIANTS.filter(hasText).flatMap((t) =>
+    VARIANTS.filter(hasImage).map((i) => ({ t, i })),
+  );
+  const { Preview } = META_PLACEMENTS[placement];
+
+  return (
+    <div
+      className={`flex w-full flex-col items-center gap-8 ${compare ? "max-w-5xl" : "max-w-125"}`}
+    >
+      <div className="flex w-full flex-wrap items-center justify-center gap-2">
+        {compare ? (
+          <SegmentedControl
+            label="Placering"
+            value={String(placement)}
+            onChange={(v) => setPlacement(Number(v))}
+            options={META_PLACEMENTS.map((p, idx) => ({
+              value: String(idx),
+              label: p.short,
+            }))}
+          />
+        ) : (
+          <>
+            <SegmentedControl
+              label="Text"
+              value={shownText}
+              onChange={setText}
+              options={VARIANTS.map((v) => ({
+                value: v,
+                label: `Text ${v}`,
+                disabled: !hasText(v),
+              }))}
+            />
+            <SegmentedControl
+              label="Bild"
+              value={shownImage}
+              onChange={setImage}
+              options={VARIANTS.map((v) => ({
+                value: v,
+                label: `Bild ${v}`,
+                disabled: !hasImage(v),
+              }))}
+            />
+          </>
+        )}
+        <button
+          type="button"
+          aria-pressed={compare}
+          disabled={combos.length < 2}
+          onClick={() => setCompare((c) => !c)}
+          className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition disabled:opacity-40 ${
+            compare
+              ? "border-pink-200 bg-pink-50 text-pink-700"
+              : "border-gray-200 bg-white text-gray-600 hover:text-gray-900"
+          }`}
+        >
+          <LayoutGrid className="h-3.5 w-3.5" aria-hidden />
+          Jämför alla ({combos.length === 4 ? "2×2" : combos.length})
+        </button>
+      </div>
+
+      {compare ? (
+        <div className="grid w-full gap-8 sm:grid-cols-2">
+          {combos.map(({ t, i }) => (
+            <section
+              key={`${t}${i}`}
+              aria-label={`Text ${t} och bild ${i}`}
+              className="flex flex-col items-center gap-2.5"
+            >
+              <h3 className="text-xs font-medium tracking-wide text-gray-500 uppercase">
+                Text {t} + Bild {i}
+              </h3>
+              <Preview {...propsFor(t, i)} />
+            </section>
+          ))}
+        </div>
+      ) : (
+        <MetaPlacements {...propsFor(shownText, shownImage)} />
+      )}
+    </div>
+  );
+}
+
+function MetaPlacements(props: PreviewProps) {
   return (
     <div className="flex w-full max-w-125 flex-col items-center gap-10">
       {META_PLACEMENTS.map(({ label, Preview }) => (

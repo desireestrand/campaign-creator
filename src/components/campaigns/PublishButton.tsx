@@ -6,6 +6,13 @@ import { AlertTriangle, Check, ExternalLink, Link2, Send } from "lucide-react";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import ErrorMessage from "@/components/ui/ErrorMessage";
 import PlatformIcon from "@/components/campaigns/PlatformIcon";
+import MetaAdsPlanForm, {
+  initialMetaAdsPlan,
+  metaAdsPayload,
+  metaAdsPlanError,
+  type MetaAdsAvailability,
+  type MetaAdsPlan,
+} from "@/components/campaigns/MetaAdsPlanForm";
 import { PLATFORM_LABELS } from "@/lib/campaignOptions";
 import {
   PLATFORM_PROVIDER,
@@ -35,6 +42,7 @@ export default function PublishButton({
   account,
   publication,
   dirty,
+  adAvailability,
   onSave,
   onPublished,
 }: {
@@ -43,10 +51,13 @@ export default function PublishButton({
   account: SocialAccountView | undefined;
   publication: PublicationView | undefined;
   dirty: boolean;
+  /** META_ADS only: which text and image variants exist. */
+  adAvailability?: MetaAdsAvailability;
   onSave: () => Promise<boolean>;
-  onPublished: (publication: PublicationView) => void;
+  onPublished: (publications: PublicationView[]) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [plan, setPlan] = useState<MetaAdsPlan | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const label = PLATFORM_LABELS[platform];
@@ -64,15 +75,20 @@ export default function PublishButton({
     );
   }
 
-  const published = publication?.status === "PUBLISHED";
+  const published =
+    publication?.status === "PUBLISHED" || publication?.status === "PAUSED";
   const failed = publication?.status === "FAILED";
 
   function openDialog() {
     setError(failed && publication.error ? publication.error : "");
+    if (adAvailability) setPlan(initialMetaAdsPlan(adAvailability));
     setOpen(true);
   }
 
+  const planError = plan ? metaAdsPlanError(plan) : "";
+
   async function publish() {
+    if (planError) return;
     setPending(true);
     setError("");
     try {
@@ -82,15 +98,19 @@ export default function PublishButton({
       const res = await fetch(`/api/campaigns/${campaignId}/publish`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ platform }),
+        body: JSON.stringify({
+          platform,
+          ...(plan && { metaAds: metaAdsPayload(plan) }),
+        }),
       });
       if (!res.ok) {
         throw new Error(await parseErrorResponse(res, "Kunde inte publicera"));
       }
-      const { publication: result } = (await res.json()) as {
+      const { publication: result, publications } = (await res.json()) as {
         publication: PublicationView;
+        publications: PublicationView[];
       };
-      onPublished(result);
+      onPublished(publications);
       if (result.status === "PUBLISHED") setOpen(false);
       else setError(result.error ?? "Publiceringen misslyckades");
     } catch (err) {
@@ -148,6 +168,7 @@ export default function PublishButton({
         title={`Publicera på ${label}`}
         confirmText={dirty ? "Spara och publicera" : "Publicera"}
         pending={pending}
+        confirmDisabled={!!planError}
         onConfirm={publish}
         onClose={() => setOpen(false)}
       >
@@ -158,8 +179,16 @@ export default function PublishButton({
           </span>
           {account.demo && <span className={badgeNeutral}>Demo</span>}
         </div>
+        {plan && adAvailability && (
+          <MetaAdsPlanForm
+            plan={plan}
+            available={adAvailability}
+            disabled={pending}
+            onChange={setPlan}
+          />
+        )}
 
-        <ErrorMessage message={error} />
+        <ErrorMessage message={error || planError} />
       </ConfirmModal>
     </>
   );

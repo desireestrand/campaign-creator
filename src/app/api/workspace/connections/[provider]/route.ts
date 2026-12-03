@@ -3,12 +3,14 @@ import { z } from "zod";
 import { canManageMembers, requireTenantUser } from "@/middleware/auth";
 import { validateJsonBody } from "@/validators/validate";
 import {
+  getMetaAdAccountViews,
   getMetaPageViews,
   getSocialAccountViews,
 } from "@/database/socialAccounts";
 import { isProvider, type Provider } from "@/lib/publishing/channels";
 import {
   disconnectProvider,
+  selectMetaAdAccount,
   selectMetaPage,
   startConnection,
 } from "@/lib/publishing/connect";
@@ -17,7 +19,10 @@ import { handleRouteError } from "@/utils/handleRouteError";
 
 type Params = { params: Promise<{ provider: string }> };
 
-const selectPageSchema = z.object({ pageId: z.string().min(1).max(100) });
+const selectSchema = z.union([
+  z.object({ pageId: z.string().min(1).max(100) }),
+  z.object({ adAccountId: z.string().min(1).max(100) }),
+]);
 
 async function authorize({ params }: Params) {
   const { provider } = await params;
@@ -30,11 +35,12 @@ async function authorize({ params }: Params) {
 }
 
 async function connections(tenantId: string) {
-  const [accounts, metaPages] = await Promise.all([
+  const [accounts, metaPages, metaAdAccounts] = await Promise.all([
     getSocialAccountViews(tenantId),
     getMetaPageViews(tenantId),
+    getMetaAdAccountViews(tenantId),
   ]);
-  return { accounts, metaPages };
+  return { accounts, metaPages, metaAdAccounts };
 }
 
 export async function POST(req: NextRequest, ctx: Params) {
@@ -54,12 +60,13 @@ export async function POST(req: NextRequest, ctx: Params) {
 export async function PATCH(req: NextRequest, ctx: Params) {
   try {
     const { provider, tenantId } = await authorize(ctx);
-    if (provider !== "meta") throw badRequest("Endast Meta har flera sidor");
-    const { pageId } = await validateJsonBody(req, selectPageSchema);
-    await selectMetaPage(tenantId, pageId);
+    if (provider !== "meta") throw badRequest("Endast Meta har flera konton");
+    const body = await validateJsonBody(req, selectSchema);
+    if ("pageId" in body) await selectMetaPage(tenantId, body.pageId);
+    else await selectMetaAdAccount(tenantId, body.adAccountId);
     return NextResponse.json(await connections(tenantId));
   } catch (error) {
-    return handleRouteError(req, error, "Det gick inte att byta sida");
+    return handleRouteError(req, error, "Det gick inte att byta konto");
   }
 }
 

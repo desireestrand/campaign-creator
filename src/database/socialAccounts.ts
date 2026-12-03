@@ -1,8 +1,11 @@
 import "server-only";
-import type { Platform, PublicationStatus } from "@prisma/client";
+import type { Publication, PublicationStatus, Variant } from "@prisma/client";
 import { prisma } from "./prisma";
 import {
+  ORGANIC_PLATFORMS,
   PUBLISH_PLATFORMS,
+  type OrganicPlatform,
+  type MetaAdAccountView,
   type MetaPageView,
   type PublicationView,
   type PublishPlatform,
@@ -13,11 +16,14 @@ import { parseHandles } from "@/validators/profileValidator";
 export async function getSocialAccountViews(
   tenantId: string,
 ): Promise<SocialAccountView[]> {
-  const rows = await prisma.socialAccount.findMany({
-    where: { tenantId },
-    select: { platform: true, name: true, demo: true, tokenExpiresAt: true },
-  });
-  return PUBLISH_PLATFORMS.flatMap((platform) => {
+  const [rows, adAccount] = await Promise.all([
+    prisma.socialAccount.findMany({
+      where: { tenantId },
+      select: { platform: true, name: true, demo: true, tokenExpiresAt: true },
+    }),
+    getSelectedMetaAdAccount(tenantId),
+  ]);
+  const organic = ORGANIC_PLATFORMS.flatMap((platform) => {
     const row = rows.find((r) => r.platform === platform);
     return row
       ? [
@@ -30,6 +36,28 @@ export async function getSocialAccountViews(
         ]
       : [];
   });
+  return adAccount
+    ? [
+        ...organic,
+        {
+          platform: "META_ADS",
+          name: adAccount.name,
+          demo: adAccount.demo,
+          tokenExpiresAt: adAccount.tokenExpiresAt?.toISOString() ?? null,
+        },
+      ]
+    : organic;
+}
+
+/** The ad account META_ADS campaigns are created in, if one is selected. */
+export async function getSelectedMetaAdAccount(tenantId: string) {
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: { metaAdAccountId: true },
+  });
+  return tenant?.metaAdAccountId
+    ? getMetaAdAccount(tenantId, tenant.metaAdAccountId)
+    : null;
 }
 
 export async function getTenantIdentity(tenantId: string) {
@@ -40,14 +68,14 @@ export async function getTenantIdentity(tenantId: string) {
   return tenant && { ...tenant, handles: parseHandles(tenant.handles) };
 }
 
-export function getSocialAccount(tenantId: string, platform: PublishPlatform) {
+export function getSocialAccount(tenantId: string, platform: OrganicPlatform) {
   return prisma.socialAccount.findUnique({
     where: { tenantId_platform: { tenantId, platform } },
   });
 }
 
 export interface NewSocialAccount {
-  platform: PublishPlatform;
+  platform: OrganicPlatform;
   demo: boolean;
   externalId: string;
   name: string;
@@ -57,7 +85,7 @@ export interface NewSocialAccount {
 
 export async function replaceSocialAccounts(
   tenantId: string,
-  platforms: PublishPlatform[],
+  platforms: OrganicPlatform[],
   accounts: NewSocialAccount[],
 ) {
   await prisma.$transaction([
@@ -109,6 +137,77 @@ export async function getMetaPageViews(tenantId: string): Promise<MetaPageView[]
   return pages.map((p) => ({ ...p, selected: p.pageId === facebook?.externalId }));
 }
 
+export interface NewMetaAdAccount {
+  demo: boolean;
+  adAccountId: string;
+  name: string;
+  active: boolean;
+  accessTokenEncrypted: string | null;
+  tokenExpiresAt: Date | null;
+}
+
+export async function replaceMetaAdAccounts(
+  tenantId: string,
+  accounts: NewMetaAdAccount[],
+) {
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: { metaAdAccountId: true },
+  });
+  // Keep the previous choice across reconnects; otherwise pick the first usable account.
+  const selected =
+    accounts.find((a) => a.adAccountId === tenant?.metaAdAccountId) ??
+    accounts.find((a) => a.active);
+  await prisma.$transaction([
+    prisma.metaAdAccount.deleteMany({ where: { tenantId } }),
+    prisma.metaAdAccount.createMany({
+      data: accounts.map((a) => ({ ...a, tenantId })),
+    }),
+    prisma.tenant.update({
+      where: { id: tenantId },
+      data: { metaAdAccountId: selected?.adAccountId ?? null },
+    }),
+  ]);
+}
+
+export function getMetaAdAccount(tenantId: string, adAccountId: string) {
+  return prisma.metaAdAccount.findUnique({
+    where: { tenantId_adAccountId: { tenantId, adAccountId } },
+  });
+}
+
+export function setSelectedMetaAdAccount(tenantId: string, adAccountId: string) {
+  return prisma.tenant.update({
+    where: { id: tenantId },
+    data: { metaAdAccountId: adAccountId },
+  });
+}
+
+export async function getMetaAdAccountViews(
+  tenantId: string,
+): Promise<MetaAdAccountView[]> {
+  const [accounts, tenant] = await Promise.all([
+    prisma.metaAdAccount.findMany({
+      where: { tenantId },
+      orderBy: { name: "asc" },
+      select: {
+        adAccountId: true,
+        name: true,
+        active: true,
+        demo: true,
+      },
+    }),
+    prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { metaAdAccountId: true },
+    }),
+  ]);
+  return accounts.map((a) => ({
+    ...a,
+    selected: a.adAccountId === tenant?.metaAdAccountId,
+  }));
+}
+
 export function updateSocialAccountToken(
   id: string,
   data: { accessTokenEncrypted: string; tokenExpiresAt: Date },
@@ -118,26 +217,20 @@ export function updateSocialAccountToken(
 
 export function createPublication(data: {
   campaignId: string;
-  platform: PublishPlatform;
+  platform: OrganicPlatform;
   status: PublicationStatus;
   demo: boolean;
   accountName: string;
+  textVariant: Variant;
+  imageVariant: Variant;
+  externalId?: string | null;
   permalink?: string | null;
   error?: string | null;
 }) {
   return prisma.publication.create({ data });
 }
 
-export function toPublicationView(p: {
-  id: string;
-  platform: Platform;
-  status: PublicationStatus;
-  demo: boolean;
-  accountName: string;
-  permalink: string | null;
-  error: string | null;
-  createdAt: Date;
-}): PublicationView {
+export function toPublicationView(p: Publication): PublicationView {
   return {
     id: p.id,
     platform: p.platform as PublishPlatform,
@@ -146,6 +239,10 @@ export function toPublicationView(p: {
     accountName: p.accountName,
     permalink: p.permalink,
     error: p.error,
+    textVariant: p.textVariant,
+    imageVariant: p.imageVariant,
+    deliveryMode: p.deliveryMode,
+    pausedAt: p.pausedAt?.toISOString() ?? null,
     createdAt: p.createdAt.toISOString(),
   };
 }
@@ -169,11 +266,12 @@ export async function getLatestPublications(
 export function getPostForPublish(
   tenantId: string,
   campaignId: string,
-  platform: PublishPlatform,
+  platform: OrganicPlatform,
 ) {
   return prisma.post.findFirst({
     where: { campaignId, platform, chosen: true, campaign: { tenantId } },
     select: {
+      variant: true,
       bodyText: true,
       hashtags: true,
       imageVariant: true,

@@ -1,5 +1,4 @@
 import "server-only";
-import sharp from "sharp";
 import {
   createPublication,
   getPostForPublish,
@@ -9,16 +8,17 @@ import {
 } from "@/database/socialAccounts";
 import { decryptSecret, encryptSecret } from "@/lib/ai/secrets";
 import { resolveS3Config } from "@/lib/s3Storage";
-import { readImage, saveTenantImage } from "@/lib/storage";
+import { saveTenantImage } from "@/lib/storage";
 import { AppError, badRequest, notFound } from "@/utils/error";
 import { PLATFORM_LABELS } from "@/lib/campaignOptions";
 import {
   PLATFORM_PROVIDER,
   PROVIDER_LABELS,
   publishText,
+  type OrganicPlatform,
   type PublicationView,
-  type PublishPlatform,
 } from "./channels";
+import { campaignJpeg } from "./images";
 import {
   publishFacebookPost,
   publishInstagramImage,
@@ -38,16 +38,11 @@ async function publicJpegUrl(
       "PUBLIC_STORAGE_REQUIRED",
     );
   }
-  const image = await readImage(imageUrl);
-  if (!image) throw notFound("Kampanjbilden kunde inte läsas");
-  const jpeg = await sharp(image.data)
-    .flatten({ background: "#ffffff" })
-    .jpeg({ quality: 90 })
-    .toBuffer();
-  return saveTenantImage(tenantId, jpeg, "jpg");
+  return saveTenantImage(tenantId, await campaignJpeg(imageUrl), "jpg");
 }
 
-async function accessToken(account: Account): Promise<string> {
+/** Decrypted token for a connected account; refreshes Threads tokens that are about to expire. */
+export async function accessToken(account: Account): Promise<string> {
   const token = decryptSecret(account.accessTokenEncrypted);
   if (!token) {
     throw new AppError(
@@ -75,7 +70,7 @@ async function publishLive(
   const token = await accessToken(account);
   const publicImage = imageUrl && (await publicJpegUrl(tenantId, imageUrl));
 
-  switch (account.platform as PublishPlatform) {
+  switch (account.platform as OrganicPlatform) {
     case "INSTAGRAM":
       if (!publicImage) throw badRequest("Instagram kräver en bild");
       return publishInstagramImage({
@@ -106,7 +101,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export async function publishCampaignPost(
   tenantId: string,
   campaignId: string,
-  platform: PublishPlatform,
+  platform: OrganicPlatform,
 ): Promise<PublicationView> {
   const account = await getSocialAccount(tenantId, platform);
   if (!account) {
@@ -121,7 +116,14 @@ export async function publishCampaignPost(
   const text = publishText(post);
   const { imageUrl: imageA, imageUrlB: imageB } = post.campaign;
   const imageUrl = (post.imageVariant === "B" && imageB) || imageA;
-  const base = { campaignId, platform, demo: account.demo, accountName: account.name };
+  const base = {
+    campaignId,
+    platform,
+    demo: account.demo,
+    accountName: account.name,
+    textVariant: post.variant,
+    imageVariant: post.imageVariant,
+  };
 
   if (account.demo) {
     await sleep(900);

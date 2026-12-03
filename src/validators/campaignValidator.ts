@@ -78,6 +78,41 @@ export const regenerateImageSchema = z.object({
 
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
+const variantsSchema = z
+  .array(variantSchema)
+  .min(1, "Välj minst en variant")
+  .max(2);
+
+const optionalDate = z.iso
+  .datetime({ offset: true })
+  .nullish()
+  .transform((v) => (v ? new Date(v) : null));
+
+export const metaAdsSchema = z
+  .object({
+    textVariants: variantsSchema.default(["A", "B"]),
+    /** Defaults to every image the campaign has. */
+    imageVariants: variantsSchema.optional(),
+    deliveryMode: z.enum(["SIMULTANEOUS", "ALTERNATING"]).default("SIMULTANEOUS"),
+    dailyBudget: z
+      .number()
+      .int()
+      .min(10, "Dagsbudgeten måste vara minst 10")
+      .max(100_000)
+      .default(100),
+    scheduledFor: optionalDate,
+    endsAt: optionalDate,
+  })
+  .refine(
+    (v) => !v.endsAt || v.endsAt > (v.scheduledFor ?? new Date()),
+    { message: "Slutdatum måste vara efter start", path: ["endsAt"] },
+  )
+  .refine((v) => v.deliveryMode !== "ALTERNATING" || v.endsAt, {
+    message: "Växlande leverans kräver ett slutdatum",
+    path: ["endsAt"],
+  });
+
 export const publishSchema = z.object({
-  platform: z.enum(["INSTAGRAM", "FACEBOOK", "THREADS"]),
+  platform: z.enum(["INSTAGRAM", "FACEBOOK", "THREADS", "META_ADS"]),
+  metaAds: metaAdsSchema.optional(),
 });

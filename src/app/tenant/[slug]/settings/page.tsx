@@ -8,6 +8,7 @@ import AiSettingsForm from "@/components/settings/AiSettingsForm";
 import SocialConnections from "@/components/settings/SocialConnections";
 import WorkspaceSlugForm from "@/components/settings/WorkspaceSlugForm";
 import {
+  getMetaAdAccountViews,
   getMetaPageViews,
   getSocialAccountViews,
 } from "@/database/socialAccounts";
@@ -56,10 +57,11 @@ async function WorkspaceSettingsPageContent({
   if (!tenantId || !ai) redirect(rootUrl("/workspaces"));
 
   const canEdit = canManageMembers(user, tenantId);
-  const [accounts, metaPages, metaApp, threadsApp, slugState] =
+  const [accounts, metaPages, metaAdAccounts, metaApp, threadsApp, slugState] =
     await Promise.all([
       getSocialAccountViews(tenantId),
       getMetaPageViews(tenantId),
+      getMetaAdAccountViews(tenantId),
       resolveAppCredentials("meta"),
       resolveAppCredentials("threads"),
       getTenantSlugStatus(slug),
@@ -75,6 +77,7 @@ async function WorkspaceSettingsPageContent({
       <SocialConnections
         initialAccounts={accounts}
         initialMetaPages={metaPages}
+        initialMetaAdAccounts={metaAdAccounts}
         demo={{ meta: !metaApp, threads: !threadsApp }}
         canEdit={canEdit}
         connected={connected && isProvider(connected) ? connected : null}
