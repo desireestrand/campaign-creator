@@ -59,6 +59,7 @@ enum Variant {
 }
 
 enum AdDeliveryMode {
+  EQUAL_BUDGET_ABO
   SIMULTANEOUS
   ALTERNATING
 }
@@ -128,6 +129,7 @@ model MetaAdAccount {
   demo                 Boolean
   adAccountId          String
   name                 String
+  currency             String
   active               Boolean
   accessTokenEncrypted String?
   tokenExpiresAt       DateTime?
@@ -201,31 +203,31 @@ model Campaign {
 }
 
 model Publication {
-  id            String            @id @default(cuid())
-  campaignId    String
-  campaign      Campaign          @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  platform      Platform
-  status        PublicationStatus
-  demo          Boolean
-  accountName   String
-  permalink     String?
-  error         String?
-  externalId    String?
-  adSetId       String?
-  textVariant   Variant?
-  imageVariant  Variant?
-  deliveryMode  AdDeliveryMode?
-  scheduledFor  DateTime?
-  endsAt        DateTime?
-  pausedAt      DateTime?
-  unpublishedAt DateTime?
-  stats         PublicationStat[]
-  createdAt     DateTime          @default(now())
+  id             String            @id @default(cuid())
+  campaignId     String
+  campaign       Campaign          @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  platform       Platform
+  status         PublicationStatus
+  demo           Boolean
+  accountName    String
+  permalink      String?
+  error          String?
+  externalId     String?
+  adSetId        String?
+  textVariant    Variant?
+  imageVariant   Variant?
+  deliveryMode   AdDeliveryMode?
+  dailyBudgetSek Int?
+  scheduledFor   DateTime?
+  endsAt         DateTime?
+  pausedAt       DateTime?
+  unpublishedAt  DateTime?
+  stats          PublicationStat[]
+  createdAt      DateTime          @default(now())
 
   @@index([campaignId, platform, createdAt])
 }
 
-// Point-in-time snapshot of a publication's lifetime totals; one row per sync.
 model PublicationStat {
   id            String      @id @default(cuid())
   publicationId String
@@ -239,6 +241,7 @@ model PublicationStat {
   saves         Int         @default(0)
   clicks        Int         @default(0)
   conversions   Int         @default(0)
+  spendSek      Decimal     @default(0) @db.Decimal(12, 2)
   ctr           Float       @default(0)
   recordedAt    DateTime    @default(now())
 
