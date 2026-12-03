@@ -14,12 +14,10 @@ export default function AcceptInviteForm({
   token,
   email,
   tenantName,
-  hasAccount = false,
 }: {
   token: string;
   email: string;
   tenantName: string;
-  hasAccount?: boolean;
 }) {
   const router = useRouter();
   const [password, setPassword] = useState("");
@@ -58,17 +56,13 @@ export default function AcceptInviteForm({
           />
         </Field>
 
-        <Field
-          label={hasAccount ? "Ditt lösenord" : "Välj lösenord"}
-          htmlFor="password"
-          aside={hasAccount ? undefined : "Minst 6 tecken"}
-        >
+        <Field label="Välj lösenord" htmlFor="password" aside="Minst 6 tecken">
           <PasswordInput
             id="password"
             required
             autoFocus
-            minLength={hasAccount ? undefined : 6}
-            autoComplete={hasAccount ? "current-password" : "new-password"}
+            minLength={6}
+            autoComplete="new-password"
             disabled={loading}
             value={password}
             onChange={(e) => setPassword(e.target.value)}

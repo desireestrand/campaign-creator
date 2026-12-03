@@ -30,7 +30,6 @@ import UserRow, { userListClass } from "@/components/ui/UserRow";
 import { useSortedRows, type Column } from "@/components/ui/SortableTable";
 import {
   deleteTenant,
-  deleteUserAccount,
   removeTenantUser,
 } from "@/utils/campaignService";
 import { goToWorkspace } from "@/utils/workspaceNav";
@@ -69,8 +68,8 @@ export interface AdminTenant {
 }
 
 type UserTarget = TenantMember & {
-  action: "remove" | "delete" | "makeOwner";
-  tenantId?: string;
+  action: "remove" | "makeOwner";
+  tenantId: string;
 };
 
 type SegmentFilter = "ALL" | "ACTIVE" | "EMPTY" | "BYOK";
@@ -215,11 +214,9 @@ export default function TenantTable({ tenants }: { tenants: AdminTenant[] }) {
     setUserActionBusy(true);
     setModalError("");
     try {
-      if (targetUser.action === "delete") {
-        await deleteUserAccount(targetUser.id);
-      } else if (targetUser.action === "remove" && targetUser.tenantId) {
+      if (targetUser.action === "remove") {
         await removeTenantUser(targetUser.tenantId, targetUser.id);
-      } else if (targetUser.action === "makeOwner" && targetUser.tenantId) {
+      } else {
         const res = await fetch(
           `/api/admin/tenants/${targetUser.tenantId}/users/${targetUser.id}`,
           {
@@ -490,25 +487,19 @@ export default function TenantTable({ tenants }: { tenants: AdminTenant[] }) {
         title={
           targetUser?.action === "makeOwner"
             ? `Gör ${targetUser.email} till ägare?`
-            : targetUser?.action === "delete"
-              ? "Radera kontot?"
-              : "Ta bort från arbetsytan?"
+            : "Ta bort från arbetsytan?"
         }
         description={
           !targetUser
             ? ""
             : targetUser.action === "makeOwner"
               ? `${targetUser.email} blir ny ägare för arbetsytan.`
-              : targetUser.action === "delete"
-                ? `${targetUser.email} raderas permanent.`
-                : `${targetUser.email} förlorar åtkomsten till arbetsytan.`
+              : `${targetUser.email} förlorar åtkomsten till arbetsytan.`
         }
         confirmText={
           targetUser?.action === "makeOwner"
             ? "Gör till ägare"
-            : targetUser?.action === "delete"
-              ? "Radera konto"
-              : "Ta bort"
+            : "Ta bort"
         }
         pending={userActionBusy}
         onConfirm={handleConfirmUserAction}

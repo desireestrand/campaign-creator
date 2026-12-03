@@ -4,7 +4,6 @@ import NavBar from "@/components/layout/NavBar";
 import UserMenu from "@/components/layout/UserMenu";
 import BrandAvatar from "@/components/ui/BrandAvatar";
 import type { ReactNode } from "react";
-import { mutedText } from "@/utils/styles";
 
 interface WorkspaceOption {
   tenantId: string;
@@ -23,7 +22,6 @@ export interface NavItem {
 
 interface Props {
   title?: string;
-  subtitle?: string;
   homeHref?: string;
   navItems?: NavItem[];
   email?: string | null;
@@ -38,7 +36,6 @@ interface Props {
 
 export default function Header({
   title = "Flöda",
-  subtitle,
   homeHref = "/",
   navItems = [],
   email,
@@ -87,17 +84,8 @@ export default function Header({
                 className="h-7 w-7 shrink-0"
                 priority
               />
-              <span className="min-w-0">
-                <span className="block truncate text-base font-bold tracking-tight text-gray-900">
-                  {title}
-                </span>
-                {subtitle && (
-                  <span
-                    className={`block truncate font-mono text-xs ${mutedText}`}
-                  >
-                    {subtitle}
-                  </span>
-                )}
+              <span className="block min-w-0 truncate text-base font-bold tracking-tight text-gray-900">
+                {title}
               </span>
             </Link>
           )}

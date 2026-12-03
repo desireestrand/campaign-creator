@@ -11,7 +11,6 @@ export default function TagInput({
   max,
   placeholder,
   listLabel,
-  strikethrough = false,
 }: {
   id: string;
   tags: string[];
@@ -19,7 +18,6 @@ export default function TagInput({
   max?: number;
   placeholder: string;
   listLabel: string;
-  strikethrough?: boolean;
 }) {
   const [draft, setDraft] = useState("");
   const full = max !== undefined && tags.length >= max;
@@ -55,9 +53,7 @@ export default function TagInput({
               key={tag}
               className="inline-flex items-center gap-1 rounded-full border border-pink-100 bg-pink-50 py-0.5 pr-1 pl-2.5 text-xs font-medium text-pink-700"
             >
-              <span className={strikethrough ? "line-through" : undefined}>
-                {tag}
-              </span>
+              <span>{tag}</span>
               <button
                 type="button"
                 onClick={() => onChange(tags.filter((t) => t !== tag))}
