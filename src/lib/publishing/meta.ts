@@ -11,7 +11,7 @@ const META_SCOPES = [
   "business_management",
   "instagram_basic",
   "instagram_content_publish",
-  "instagram_manage_insights",
+  "instagram_business_manage_insights",
   "ads_management",
   "ads_read",
 ];
