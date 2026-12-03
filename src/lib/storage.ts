@@ -11,8 +11,10 @@ import {
   s3Put,
 } from "./s3Storage";
 
+// Runtime data directory, not source: keep Turbopack from tracing the whole project.
 const UPLOAD_ROOT = path.resolve(
-  process.env.UPLOAD_DIR || path.join(process.cwd(), "storage", "uploads"),
+  /*turbopackIgnore: true*/
+  process.env.UPLOAD_DIR || path.join(/*turbopackIgnore: true*/ process.cwd(), "storage", "uploads"),
 );
 const URL_PREFIX = "/uploads/";
 
@@ -57,7 +59,7 @@ export async function saveTenantImage(
   const dir = resolveInRoot(tenantId);
   if (!dir) throw new Error("Invalid tenant id");
   await fs.mkdir(dir, { recursive: true });
-  await fs.writeFile(path.join(dir, fileName), data);
+  await fs.writeFile(path.join(/*turbopackIgnore: true*/ dir, fileName), data);
   return `${URL_PREFIX}${tenantId}/${fileName}`;
 }
 
