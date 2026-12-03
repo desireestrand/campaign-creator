@@ -15,7 +15,7 @@ import { handleFor } from "@/lib/brandProfile";
 import { badRequest, notFound } from "@/utils/error";
 import type { Provider, OrganicPlatform } from "./channels";
 import { resolveAppCredentials } from "./config";
-import { exchangeMetaCode, metaAuthorizeUrl } from "./meta";
+import { exchangeMetaCode, fetchSandboxAdAccount, metaAuthorizeUrl } from "./meta";
 import { createOAuthState, type OAuthState } from "./oauthState";
 import { exchangeThreadsCode, threadsAuthorizeUrl } from "./threads";
 
@@ -174,16 +174,31 @@ export async function completeConnection(state: OAuthState, code: string) {
     })),
   );
   const userToken = encryptSecret(meta.userAccessToken);
-  await replaceMetaAdAccounts(
-    state.tenantId,
-    meta.adAccounts.map((a) => ({
-      demo: false,
-      adAccountId: a.id,
-      name: a.name,
-      currency: a.currency,
-      active: a.active,
-      accessTokenEncrypted: userToken,
-      tokenExpiresAt: meta.userTokenExpiresAt,
-    })),
-  );
+  const sandbox = await fetchSandboxAdAccount();
+  await replaceMetaAdAccounts(state.tenantId, [
+    ...meta.adAccounts
+      .filter((a) => a.id !== sandbox?.id)
+      .map((a) => ({
+        demo: false,
+        adAccountId: a.id,
+        name: a.name,
+        currency: a.currency,
+        active: a.active,
+        accessTokenEncrypted: userToken,
+        tokenExpiresAt: meta.userTokenExpiresAt,
+      })),
+    ...(sandbox
+      ? [
+          {
+            demo: false,
+            adAccountId: sandbox.id,
+            name: sandbox.name,
+            currency: sandbox.currency,
+            active: sandbox.active,
+            accessTokenEncrypted: encryptSecret(sandbox.accessToken),
+            tokenExpiresAt: null,
+          },
+        ]
+      : []),
+  ]);
 }
