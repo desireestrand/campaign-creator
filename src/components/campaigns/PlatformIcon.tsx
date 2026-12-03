@@ -17,7 +17,7 @@ interface PlatformBrand {
   ink?: string;
 }
 
-export const PLATFORM_BRAND: Record<Platform, PlatformBrand> = {
+const PLATFORM_BRAND: Record<Platform, PlatformBrand> = {
   INSTAGRAM: {
     mark: Camera,
     tile: "bg-linear-to-br from-amber-400 via-pink-500 to-purple-600",

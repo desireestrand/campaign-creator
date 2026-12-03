@@ -6,7 +6,7 @@ import BrandAvatar from "@/components/ui/BrandAvatar";
 import type { ReactNode } from "react";
 import { mutedText } from "@/utils/styles";
 
-export interface WorkspaceOption {
+interface WorkspaceOption {
   tenantId: string;
   slug: string;
   name: string;

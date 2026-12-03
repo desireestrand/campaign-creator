@@ -46,7 +46,7 @@ interface UserWorkspace {
   joinedAt: string | Date;
 }
 
-export interface AdminUser {
+interface AdminUser {
   id: string;
   email: string;
   role: Role;

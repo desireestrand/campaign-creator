@@ -34,17 +34,17 @@ export type StyleSheetSource = {
   text: string;
 };
 
-export type SitePage = {
+type SitePage = {
   finalUrl: string;
   html: string;
 };
 
-export type SiteAssets = SitePage & {
+type SiteAssets = SitePage & {
   sheets: StyleSheetSource[];
 };
 
 export class SiteFetchError extends Error {}
-export function describeHttpFailure(
+function describeHttpFailure(
   res: Response,
   subject: "site" | "asset",
 ): string {
@@ -65,7 +65,7 @@ export function describeHttpFailure(
     : `The asset responded with ${res.status}.`;
 }
 
-export function assertFetchableUrl(raw: string): URL {
+function assertFetchableUrl(raw: string): URL {
   let url: URL;
   try {
     url = new URL(raw);
@@ -122,7 +122,7 @@ const THEME_HINT =
 const FONT_HINT = /font/;
 const ICON_HINT = /icon|sprite/;
 
-export function styleHrefPriority(href: string): number {
+function styleHrefPriority(href: string): number {
   const lower = href.toLowerCase();
   let score = 0;
   if (BUNDLE_HINT.test(lower) || THEME_HINT.test(lower)) {
@@ -251,17 +251,6 @@ async function fetchPageWithin(
     deadline,
   );
   return { finalUrl, html };
-}
-
-export async function fetchSitePage(
-  rawUrl: string,
-  options: { signal?: AbortSignal } = {},
-): Promise<SitePage> {
-  const deadline = anySignal([
-    options.signal,
-    AbortSignal.timeout(OVERALL_DEADLINE_MS),
-  ]);
-  return fetchPageWithin(rawUrl, deadline);
 }
 
 export async function fetchSiteAssets(

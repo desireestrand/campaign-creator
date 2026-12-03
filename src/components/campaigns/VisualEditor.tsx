@@ -86,7 +86,7 @@ import {
 } from "@/utils/styles";
 import { CAMPAIGNS_PATH } from "@/lib/navigation";
 
-export type EditorCampaign = NonNullable<
+type EditorCampaign = NonNullable<
   Awaited<ReturnType<typeof getCampaignForEditor>>
 >;
 type Post = EditorCampaign["posts"][number];
@@ -114,16 +114,6 @@ interface PostState {
 }
 type RewriteMode = "shorter" | "salesy" | "hook" | "custom";
 type SaveState = "idle" | "saving" | "saved" | "error";
-const EDITABLE: EditableField[] = [
-  "headline",
-  "preheader",
-  "description",
-  "bodyText",
-  "hashtags",
-  "cta",
-  "link",
-];
-
 const ORDERED_PLATFORMS = PLATFORMS as Platform[];
 const fieldsFor = (platform: Platform) =>
   (POST_FIELDS[platform] ?? []) as EditableField[];
@@ -639,7 +629,7 @@ export default function VisualEditor({
       const { fields } = await rewritePostText(post.id, {
         mode,
         instruction,
-        current: Object.fromEntries(EDITABLE.map((f) => [f, post[f]])),
+        current: { ...extractVersion(post), link: post.link },
       });
       applyText(post.id, fields);
     } catch (err) {

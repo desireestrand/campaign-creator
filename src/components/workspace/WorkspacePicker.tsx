@@ -12,7 +12,7 @@ import type { BrandProfileLike } from "@/lib/brandProfile";
 import type { MemberRole } from "@prisma/client";
 import { badgeOwner, mutedText } from "@/utils/styles";
 
-export interface PickerWorkspace {
+interface PickerWorkspace {
   slug: string;
   name: string;
   role: MemberRole;

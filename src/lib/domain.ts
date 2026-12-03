@@ -35,7 +35,7 @@ export function workspaceLoginUrl(slug: string) {
   return rootUrl(`/auth/login?${new URLSearchParams({ workspace: slug })}`);
 }
 
-export type TenantRouting = "path" | "subdomain";
+type TenantRouting = "path" | "subdomain";
 
 export const TENANT_ROUTING: TenantRouting =
   process.env.NEXT_PUBLIC_TENANT_ROUTING === "subdomain" ? "subdomain" : "path";

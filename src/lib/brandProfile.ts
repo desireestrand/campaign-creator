@@ -19,7 +19,7 @@ export function handleFor(profile: Profile, platform: string, name: string) {
   return profile?.handles?.[platform] || slugHandle(name);
 }
 
-export function hostnameOf(website: string | null | undefined): string | null {
+function hostnameOf(website: string | null | undefined): string | null {
   const raw = website?.trim();
   if (!raw) return null;
   try {
@@ -51,7 +51,7 @@ export function withBrandColors(
   return `${prompt}. Use the brand colour palette ${brandColors.join(", ")} prominently.`;
 }
 
-export const DEFAULT_AVATAR_COLOR = "#111827";
+const DEFAULT_AVATAR_COLOR = "#111827";
 
 export function avatarColor(profile: Profile) {
   return profile?.brandColors?.[0] ?? DEFAULT_AVATAR_COLOR;

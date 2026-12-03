@@ -34,7 +34,7 @@ export async function POST(
       const fields = await rewritePost(
         {
           platform: post.platform,
-          current: { ...post, ...current },
+          current,
           mode,
           instruction,
           ctx: {

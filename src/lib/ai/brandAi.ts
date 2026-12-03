@@ -6,7 +6,7 @@ import { getAiProvider, type JsonSchema } from "./provider";
 import type { PageTextContext } from "@/lib/graphicalProfile/types";
 import { cleanHandle, type Handles } from "@/validators/profileValidator";
 
-export interface SynthesizedBrandProfile {
+interface SynthesizedBrandProfile {
   brandDescription: string;
   targetAudience: string;
   toneOfVoice: string;

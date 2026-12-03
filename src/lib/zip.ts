@@ -28,7 +28,7 @@ function dosDateTime(date: Date) {
   return { time, day };
 }
 
-export interface ZipEntry {
+interface ZipEntry {
   name: string;
   data: Buffer | string;
 }

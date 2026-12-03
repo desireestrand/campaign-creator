@@ -6,7 +6,7 @@ import { graphRequest, type PublishResult } from "./meta";
 const THREADS = "https://graph.threads.net";
 const API = `${THREADS}/v1.0`;
 
-export const THREADS_SCOPES = ["threads_basic", "threads_content_publish"];
+const THREADS_SCOPES = ["threads_basic", "threads_content_publish"];
 
 const REFRESH_AFTER_MS = 24 * 60 * 60 * 1000;
 const LIFETIME_MS = 60 * 24 * 60 * 60 * 1000;
@@ -22,7 +22,7 @@ export function threadsAuthorizeUrl(app: AppCredentials, state: string) {
   return `https://threads.net/oauth/authorize?${params}`;
 }
 
-export interface ThreadsAccount {
+interface ThreadsAccount {
   userId: string;
   username: string;
   accessToken: string;

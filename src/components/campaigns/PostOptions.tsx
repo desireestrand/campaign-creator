@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Check, Loader2, RefreshCw, Sparkles } from "lucide-react";
 import { iconButton } from "@/utils/styles";
 
-export type OptionKey = "A" | "B";
+type OptionKey = "A" | "B";
 const KEYS: OptionKey[] = ["A", "B"];
 
 function OptionCard({
@@ -120,7 +120,7 @@ function CreatePrompt({ busy, label }: { busy: boolean; label: string }) {
   );
 }
 
-export interface TextOption {
+interface TextOption {
   headline?: string | null;
   bodyText?: string | null;
 }

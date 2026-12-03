@@ -32,7 +32,7 @@ const CONTENT_TYPES: Record<ImageExt, string> = {
   svg: "image/svg+xml",
 };
 
-export interface StoredFile {
+interface StoredFile {
   data: Buffer;
   contentType: string;
 }

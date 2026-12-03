@@ -6,7 +6,7 @@ const INK_ALPHA = 128;
 
 const OPAQUE_COVERAGE = 0.95;
 
-export type ToneStats = {
+type ToneStats = {
   pixels: number;
   covered: number;
   lumaSum: number;

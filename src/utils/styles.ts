@@ -47,7 +47,7 @@ export const buttonSm = "!h-8 !px-3 !text-xs";
 export const buttonLg = "!h-10 !px-4 !text-sm";
 export const iconButton = `${buttonBase} h-8 w-8 text-gray-500 hover:bg-gray-100 hover:text-gray-900`;
 
-export const pillBase =
+const pillBase =
   "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium";
 export const badgeNeutral = `${pillBase} border border-gray-200 bg-gray-50 text-gray-600`;
 export const badgeOwner = `${pillBase} border border-pink-100 bg-pink-50 text-pink-700`;

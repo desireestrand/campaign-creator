@@ -38,14 +38,14 @@ import {
   inputSingleClass,
 } from "@/utils/styles";
 
-export interface TeamMember {
+interface TeamMember {
   id: string;
   email: string;
   role: MemberRole;
   createdAt: string;
 }
 
-export interface PendingInvite {
+interface PendingInvite {
   id: string;
   email: string;
   expiresAt: string;

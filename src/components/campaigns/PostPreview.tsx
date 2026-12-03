@@ -36,7 +36,7 @@ import {
 } from "@/lib/brandProfile";
 import BrandAvatar from "@/components/ui/BrandAvatar";
 
-export interface PreviewPost {
+interface PreviewPost {
   platform: Platform;
   headline?: string | null;
   preheader?: string | null;
@@ -47,7 +47,7 @@ export interface PreviewPost {
   link?: string | null;
 }
 
-export interface PreviewProps {
+interface PreviewProps {
   post: PreviewPost;
   orgName: string;
   profile: BrandProfileLike | null;

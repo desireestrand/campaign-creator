@@ -39,7 +39,7 @@ export async function resolveAiConfig(tenantId: string): Promise<AiConfig> {
   };
 }
 
-export interface AiConfigOverrides {
+interface AiConfigOverrides {
   apiKey?: string | null;
   model?: string | null;
 }

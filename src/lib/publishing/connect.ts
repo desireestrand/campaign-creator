@@ -21,10 +21,6 @@ const PROVIDER_PLATFORMS: Record<Provider, PublishPlatform[]> = {
   threads: ["THREADS"],
 };
 
-export function providerPlatforms(provider: Provider) {
-  return PROVIDER_PLATFORMS[provider];
-}
-
 async function publishToMetaPage(tenantId: string, page: NewMetaPage) {
   const account = (
     platform: PublishPlatform,

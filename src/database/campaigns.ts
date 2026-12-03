@@ -112,7 +112,7 @@ export async function getCampaignForEditor(slug: string, id: string) {
   };
 }
 
-export interface PostVersionText {
+interface PostVersionText {
   headline?: string | null;
   preheader?: string | null;
   description?: string | null;
@@ -121,13 +121,13 @@ export interface PostVersionText {
   cta?: string | null;
 }
 
-export interface NewPost {
+interface NewPost {
   platform: Platform;
   link?: string | null;
   versions: { A: PostVersionText; B?: PostVersionText };
 }
 
-export interface NewCampaign {
+interface NewCampaign {
   tenantId: string;
   createdById: string;
   title: string;
@@ -212,15 +212,7 @@ export function getPostForRewrite(tenantId: string, postId: string) {
   return prisma.post.findFirst({
     where: { id: postId, campaign: { tenantId } },
     select: {
-      id: true,
       platform: true,
-      headline: true,
-      preheader: true,
-      description: true,
-      bodyText: true,
-      hashtags: true,
-      cta: true,
-      link: true,
       campaign: {
         select: {
           prompt: true,
@@ -267,7 +259,7 @@ export function getCampaignForExport(tenantId: string, id: string) {
   });
 }
 
-export interface PostSave {
+interface PostSave {
   link?: string | null;
   textVariant: Variant;
   imageVariant: Variant;

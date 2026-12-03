@@ -31,9 +31,9 @@ export interface CampaignBrief {
   promptKeywords: string[];
 }
 
-export type Variant = "A" | "B";
+type Variant = "A" | "B";
 
-export interface GeneratedCopy {
+interface GeneratedCopy {
   headline: string;
   preheader?: string;
   description?: string;
@@ -42,7 +42,7 @@ export interface GeneratedCopy {
   cta: string;
 }
 
-export interface GeneratedPost {
+interface GeneratedPost {
   platform: Platform;
   A: GeneratedCopy;
   B?: GeneratedCopy;
@@ -70,7 +70,7 @@ type RewriteField =
   | "cta";
 type PostText = Partial<Record<RewriteField | "link", string | null>>;
 
-export interface RewriteArgs {
+interface RewriteArgs {
   platform: Platform;
   current: PostText;
   mode: keyof typeof REWRITE_MODES;
@@ -278,7 +278,7 @@ export async function generateCampaignCopy(
   };
 }
 
-export const REWRITE_MODES = {
+const REWRITE_MODES = {
   shorter:
     "Make it noticeably shorter and tighter (roughly 40% fewer words) while keeping the core message and call to action.",
   salesy:
@@ -321,19 +321,21 @@ function buildRewritePrompt({
   return `
     You are a senior Swedish copywriter. Rewrite ONE existing ${PLATFORM_LABELS[platform]} post for the brand below.
 
+    CURRENT POST (JSON) – the latest version, possibly edited by the user. This is the text you rewrite.
+    ${JSON.stringify(Object.fromEntries(fields.map((f) => [f, current[f] ?? ""])))}
+
     TASK
     ${task}
 
-    BRAND CONTEXT
+    Start from the CURRENT POST above, not from the campaign brief. Keep the user's wording, facts, details and structure except where the task asks you to change them. Do not reintroduce content that is no longer in the current post.
+
+    BRAND CONTEXT (background only)
     - Brand: ${ctx.brandName}
     - Brand description: ${ctx.brandDescription || "Not provided."}
     - Campaign brief: ${ctx.prompt}
     - Default brand tone (unless the brief says otherwise): ${ctx.toneOfVoice || "Professional and engaging."}
     - Preferred CTA style: ${ctx.preferredCtaStyle || "Clear and natural."}
     - Forbidden words (never use): ${ctx.forbiddenWords?.length ? ctx.forbiddenWords.join(", ") : "None."}
-
-    CURRENT POST (JSON)
-    ${JSON.stringify(Object.fromEntries(fields.map((f) => [f, current[f] ?? ""])))}
 
 ${keywordsSection(ctx.promptKeywords)}
     RULES

@@ -14,7 +14,6 @@ import DataTable, {
   rowClass,
 } from "@/components/ui/DataTable";
 import ErrorMessage from "@/components/ui/ErrorMessage";
-import Field from "@/components/ui/Field";
 import SearchInput from "@/components/ui/SearchInput";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import TruncatedText from "@/components/ui/TruncatedText";

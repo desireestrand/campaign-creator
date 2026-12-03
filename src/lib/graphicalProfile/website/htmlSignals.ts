@@ -9,7 +9,7 @@ import type { SpriteRef } from "./svgSprite";
 import { hasDrawableContent, parseSpriteRef } from "./svgSprite";
 import { svgTone } from "./svgTone";
 
-export type PendingSpriteLogo = {
+type PendingSpriteLogo = {
   kind: "sprite-ref";
   ref: SpriteRef;
   tint: string | null;
@@ -17,19 +17,7 @@ export type PendingSpriteLogo = {
 
 export type LogoCandidate = ProfileLogo | PendingSpriteLogo;
 
-export function isResolvedLogo(
-  candidate: LogoCandidate,
-): candidate is ProfileLogo {
-  return candidate.kind !== "sprite-ref";
-}
-
-export function isPendingSprite(
-  candidate: LogoCandidate,
-): candidate is PendingSpriteLogo {
-  return candidate.kind === "sprite-ref";
-}
-
-export type HtmlSignals = {
+type HtmlSignals = {
   themeColor: string | null;
   logos: LogoCandidate[];
   usedSelectorTokens: Set<string>;

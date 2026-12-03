@@ -2,7 +2,7 @@ import { z } from "zod";
 import { emailSchema } from "./emailValidator";
 import { requiredWebAddressSchema } from "./profileValidator";
 
-export const slugSchema = z
+const slugSchema = z
   .string()
   .trim()
   .toLowerCase()

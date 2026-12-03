@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Platform } from "@prisma/client";
 import { PLATFORMS } from "@/lib/campaignOptions";
 
-export const HANDLE_PLATFORMS = [
+const HANDLE_PLATFORMS = [
   "instagram",
   "facebook",
   "threads",
@@ -114,7 +114,7 @@ export const requiredWebAddressSchema = (
   requiredMessage: string,
 ) => z.string().trim().min(1, requiredMessage).pipe(webUrlSchema(max));
 
-export const websiteSchema = webAddressSchema(200);
+const websiteSchema = webAddressSchema(200);
 
 const senderEmailSchema = z
   .string()
@@ -127,7 +127,7 @@ const senderEmailSchema = z
   )
   .transform((v) => v || null);
 
-export const forbiddenWordsSchema = z
+const forbiddenWordsSchema = z
   .array(z.string().trim().min(1).max(80))
   .max(30, "Högst 30 ord att undvika")
   .transform((words) => [...new Set(words.map((word) => word.toLowerCase()))]);

@@ -1,4 +1,4 @@
-export const CURRENCY_BY_COUNTRY: Record<string, string> = {
+const CURRENCY_BY_COUNTRY: Record<string, string> = {
   // EU / EEA
   AT: "EUR",
   BE: "EUR",
@@ -67,7 +67,7 @@ export const CURRENCY_BY_COUNTRY: Record<string, string> = {
   VN: "VND",
 };
 
-export const TIMEZONE_BY_COUNTRY: Record<string, string> = {
+const TIMEZONE_BY_COUNTRY: Record<string, string> = {
   // EU / EEA
   AT: "Europe/Vienna",
   BE: "Europe/Brussels",

@@ -49,7 +49,7 @@ export const postSaveSchema = z
     path: ["textVariant"],
   });
 
-const rewriteText = z.string().max(5000).optional().nullable();
+const rewriteText = z.string().max(5000).nullable();
 
 export const postRewriteSchema = z
   .object({
@@ -64,8 +64,7 @@ export const postRewriteSchema = z
         hashtags: rewriteText,
         cta: rewriteText,
         link: rewriteText,
-      })
-      .optional(),
+      }),
   })
   .refine((v) => v.mode !== "custom" || v.instruction, {
     message: "Skriv en instruktion",
@@ -78,8 +77,6 @@ export const regenerateImageSchema = z.object({
 });
 
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
-
-export type PostSaveInput = z.input<typeof postSaveSchema>;
 
 export const publishSchema = z.object({
   platform: z.enum(["INSTAGRAM", "FACEBOOK", "THREADS"]),

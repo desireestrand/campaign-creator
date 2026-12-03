@@ -4,7 +4,7 @@ import { GRAPH_VERSION, type AppCredentials } from "./config";
 
 const GRAPH = `https://graph.facebook.com/${GRAPH_VERSION}`;
 
-export const META_SCOPES = [
+const META_SCOPES = [
   "pages_show_list",
   "pages_read_engagement",
   "pages_manage_posts",
@@ -49,7 +49,7 @@ export function metaAuthorizeUrl(app: AppCredentials, state: string) {
   return `https://www.facebook.com/${GRAPH_VERSION}/dialog/oauth?${params}`;
 }
 
-export interface MetaPage {
+interface MetaPage {
   id: string;
   name: string;
   accessToken: string;

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 
-export type SortDir = "asc" | "desc";
+type SortDir = "asc" | "desc";
 
 export interface Column<Row> {
   label: string;

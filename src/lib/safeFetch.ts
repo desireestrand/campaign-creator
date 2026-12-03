@@ -96,7 +96,7 @@ const agent = new Agent({
   },
 });
 
-export interface SafeFetchInit {
+interface SafeFetchInit {
   signal?: AbortSignal;
   headers?: Record<string, string>;
 }

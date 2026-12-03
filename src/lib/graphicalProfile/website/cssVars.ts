@@ -61,7 +61,7 @@ export function resolveVars(
   return resolved;
 }
 
-export function firstColor(value: string): string | null {
+function firstColor(value: string): string | null {
   const tokens =
     value.match(
       /#[0-9a-f]{3,8}\b|rgba?\([^)]*\)|hsla?\([^)]*\)|okl(?:ch|ab)\([^)]*\)|[a-z][a-z-]*/gi,

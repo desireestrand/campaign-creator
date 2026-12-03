@@ -1,4 +1,4 @@
-export type ProfileSource = "website";
+type ProfileSource = "website";
 
 export type ColorRole =
   | "primary"
@@ -21,18 +21,6 @@ export type ProfileFont = {
   family: string;
   role: FontRole;
   srcUrl: string | null;
-};
-
-export type ProfileFontSizes = {
-  general: number | null;
-  heading: number | null;
-  button: number | null;
-  form: number | null;
-};
-
-export type ProfileLineHeights = {
-  general: number | null;
-  heading: number | null;
 };
 
 export type LogoKind =
