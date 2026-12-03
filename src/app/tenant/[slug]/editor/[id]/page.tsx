@@ -8,7 +8,8 @@ import VisualEditor from "@/components/campaigns/VisualEditor";
 import { rootUrl, workspaceLoginUrl } from "@/lib/domain";
 import { canAccessWorkspace, getCurrentUser } from "@/middleware/auth";
 import { getCampaignForEditor, getCampaignTitle } from "@/database/campaigns";
-import { getTenantIdBySlug } from "@/database/tenants";
+import { getTenantAdSettings, getTenantIdBySlug } from "@/database/tenants";
+import { DEFAULT_AD_SETTINGS } from "@/validators/adSettingsValidator";
 import {
   getLatestPublications,
   getSocialAccountViews,
@@ -75,9 +76,10 @@ async function EditorPageContent({
   }
 
   const tenantId = await getTenantIdBySlug(slug);
-  const [socialAccounts, publications] = await Promise.all([
+  const [socialAccounts, publications, adSettings] = await Promise.all([
     tenantId ? getSocialAccountViews(tenantId) : [],
     getLatestPublications(campaign.id),
+    tenantId ? getTenantAdSettings(tenantId) : DEFAULT_AD_SETTINGS,
   ]);
 
   return (
@@ -85,6 +87,10 @@ async function EditorPageContent({
       campaign={campaign}
       socialAccounts={socialAccounts}
       initialPublications={publications}
+      adDefaults={{
+        defaultDailyBudget: adSettings.defaultDailyBudget,
+        defaultDeliveryMode: adSettings.defaultDeliveryMode,
+      }}
     />
   );
 }

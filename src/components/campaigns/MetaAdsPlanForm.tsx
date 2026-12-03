@@ -1,8 +1,12 @@
 "use client";
 
-import type { AdDeliveryMode, Variant } from "@prisma/client";
+import type { Variant } from "@prisma/client";
 import Field from "@/components/ui/Field";
 import SegmentedControl from "@/components/ui/SegmentedControl";
+import {
+  MIN_DAILY_BUDGET,
+  type AdSettingsView,
+} from "@/validators/adSettingsValidator";
 import { badgeOwner, inputSingleClass, mutedText } from "@/utils/styles";
 
 export interface MetaAdsAvailability {
@@ -10,10 +14,12 @@ export interface MetaAdsAvailability {
   image: Record<Variant, boolean>;
 }
 
+export type AdDefaults = Pick<AdSettingsView, "defaultDailyBudget" | "defaultDeliveryMode">;
+
 export interface MetaAdsPlan {
   textVariants: Variant[];
   imageVariants: Variant[];
-  deliveryMode: AdDeliveryMode;
+  deliveryMode: AdSettingsView["defaultDeliveryMode"];
   dailyBudget: string;
   /** datetime-local values (local time), "" when unset */
   scheduledFor: string;
@@ -22,14 +28,15 @@ export interface MetaAdsPlan {
 
 const VARIANTS: Variant[] = ["A", "B"];
 
-export const MIN_DAILY_BUDGET = 10;
-
-export function initialMetaAdsPlan(available: MetaAdsAvailability): MetaAdsPlan {
+export function initialMetaAdsPlan(
+  available: MetaAdsAvailability,
+  defaults: AdDefaults,
+): MetaAdsPlan {
   return {
     textVariants: VARIANTS.filter((v) => available.text[v]),
     imageVariants: VARIANTS.filter((v) => available.image[v]),
-    deliveryMode: "SIMULTANEOUS",
-    dailyBudget: "100",
+    deliveryMode: defaults.defaultDeliveryMode,
+    dailyBudget: String(defaults.defaultDailyBudget),
     scheduledFor: "",
     endsAt: "",
   };
@@ -68,7 +75,11 @@ export function metaAdsPayload(plan: MetaAdsPlan) {
   };
 }
 
-const DELIVERY_OPTIONS: { value: AdDeliveryMode; label: string; title: string }[] = [
+export const DELIVERY_OPTIONS: {
+  value: AdSettingsView["defaultDeliveryMode"];
+  label: string;
+  title: string;
+}[] = [
   {
     value: "SIMULTANEOUS",
     label: "Samtidigt",
@@ -214,7 +225,8 @@ export default function MetaAdsPlanForm({
       </div>
 
       <p className={mutedText}>
-        Kampanjen skapas pausad hos Meta och startas i Ads Manager.
+        Kampanjen skapas pausad hos Meta och startas i Ads Manager. Målgrupp och
+        annonsör ställs in under Inställningar.
       </p>
     </fieldset>
   );

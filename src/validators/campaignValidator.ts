@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { AWARENESS_IDS, CAMPAIGN_PROMPT_MAX } from "@/lib/campaignOptions";
 import { webAddressSchema } from "./profileValidator";
+import {
+  adDeliveryModeSchema,
+  dailyBudgetSchema,
+  DEFAULT_AD_SETTINGS,
+} from "./adSettingsValidator";
 
 const optionalText = (max: number) =>
   z
@@ -93,13 +98,8 @@ export const metaAdsSchema = z
     textVariants: variantsSchema.default(["A", "B"]),
     /** Defaults to every image the campaign has. */
     imageVariants: variantsSchema.optional(),
-    deliveryMode: z.enum(["SIMULTANEOUS", "ALTERNATING"]).default("SIMULTANEOUS"),
-    dailyBudget: z
-      .number()
-      .int()
-      .min(10, "Dagsbudgeten måste vara minst 10")
-      .max(100_000)
-      .default(100),
+    deliveryMode: adDeliveryModeSchema.default(DEFAULT_AD_SETTINGS.defaultDeliveryMode),
+    dailyBudget: dailyBudgetSchema.default(DEFAULT_AD_SETTINGS.defaultDailyBudget),
     scheduledFor: optionalDate,
     endsAt: optionalDate,
   })

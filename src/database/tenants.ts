@@ -8,6 +8,10 @@ import {
   type WorkspaceProfile,
 } from "@/validators/profileValidator";
 import { deleteTenantUploads } from "@/lib/storage";
+import {
+  DEFAULT_AD_SETTINGS,
+  type AdSettingsView,
+} from "@/validators/adSettingsValidator";
 import { randomReadableSlug } from "@/lib/randomSlug";
 import { parseWorkspaceSlug, slugify } from "@/lib/domain";
 import { normalizeEmail } from "@/utils/email";
@@ -524,6 +528,39 @@ export async function updateTenantAiSettings(
     where: { tenantId },
     create: { tenantId, ...config },
     update: config,
+    select: { id: true },
+  });
+}
+
+const adSettingsSelect = {
+  beneficiary: true,
+  payor: true,
+  countries: true,
+  ageMin: true,
+  defaultDailyBudget: true,
+  defaultDeliveryMode: true,
+} as const;
+
+export async function getTenantAdSettings(tenantId: string): Promise<AdSettingsView> {
+  const settings = await prisma.tenantAdSettings.findUnique({
+    where: { tenantId },
+    select: adSettingsSelect,
+  });
+  if (!settings) return DEFAULT_AD_SETTINGS;
+  // ALTERNATING/SIMULTANEOUS are the only modes the editor offers.
+  const { defaultDeliveryMode, ...rest } = settings;
+  return {
+    ...rest,
+    defaultDeliveryMode:
+      defaultDeliveryMode === "ALTERNATING" ? "ALTERNATING" : "SIMULTANEOUS",
+  };
+}
+
+export async function updateTenantAdSettings(tenantId: string, data: AdSettingsView) {
+  await prisma.tenantAdSettings.upsert({
+    where: { tenantId },
+    create: { tenantId, ...data },
+    update: data,
     select: { id: true },
   });
 }

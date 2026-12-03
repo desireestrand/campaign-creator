@@ -15,6 +15,7 @@ import {
   getSocialAccount,
   toPublicationView,
 } from "@/database/socialAccounts";
+import { getTenantAdSettings } from "@/database/tenants";
 import { decryptSecret } from "@/lib/ai/secrets";
 import { AppError, badRequest, notFound } from "@/utils/error";
 import type { PublicationView } from "./channels";
@@ -146,14 +147,16 @@ async function publishLive(
       "Kopplingen saknar behörighet. Anslut Meta igen under Inställningar.",
     );
   }
-  const [page, instagram] = await Promise.all([
+  const [page, instagram, settings] = await Promise.all([
     getSocialAccount(tenantId, "FACEBOOK"),
     getSocialAccount(tenantId, "INSTAGRAM"),
+    getTenantAdSettings(tenantId),
   ]);
   if (!page || page.demo) {
     throw badRequest("Annonser kräver en ansluten Facebook-sida.");
   }
 
+  const beneficiary = settings.beneficiary ?? page.name;
   const act = account.adAccountId;
   const post = (path: string, params: Record<string, string>) =>
     graphRequest<{ id: string }>(`${GRAPH}/${path}`, {
@@ -195,10 +198,13 @@ async function publishLive(
       destination_type: "WEBSITE",
       bid_strategy: "LOWEST_COST_WITHOUT_CAP",
       targeting: JSON.stringify({
-        geo_locations: { countries: ["SE"] },
-        age_min: 18,
+        geo_locations: { countries: settings.countries },
+        age_min: settings.ageMin,
         targeting_automation: { advantage_audience: 0 },
       }),
+      // EU Digital Services Act: required for ad sets that reach the EU.
+      dsa_beneficiary: beneficiary,
+      dsa_payor: settings.payor ?? beneficiary,
       status: "ACTIVE",
       ...(start && { start_time: start.toISOString() }),
       ...(options.endsAt && { end_time: options.endsAt.toISOString() }),

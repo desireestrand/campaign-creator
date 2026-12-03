@@ -10,6 +10,7 @@ import MetaAdsPlanForm, {
   initialMetaAdsPlan,
   metaAdsPayload,
   metaAdsPlanError,
+  type AdDefaults,
   type MetaAdsAvailability,
   type MetaAdsPlan,
 } from "@/components/campaigns/MetaAdsPlanForm";
@@ -43,6 +44,7 @@ export default function PublishButton({
   publication,
   dirty,
   adAvailability,
+  adDefaults,
   onSave,
   onPublished,
 }: {
@@ -53,6 +55,8 @@ export default function PublishButton({
   dirty: boolean;
   /** META_ADS only: which text and image variants exist. */
   adAvailability?: MetaAdsAvailability;
+  /** META_ADS only: workspace defaults from Settings. */
+  adDefaults?: AdDefaults;
   onSave: () => Promise<boolean>;
   onPublished: (publications: PublicationView[]) => void;
 }) {
@@ -81,7 +85,9 @@ export default function PublishButton({
 
   function openDialog() {
     setError(failed && publication.error ? publication.error : "");
-    if (adAvailability) setPlan(initialMetaAdsPlan(adAvailability));
+    if (adAvailability && adDefaults) {
+      setPlan(initialMetaAdsPlan(adAvailability, adDefaults));
+    }
     setOpen(true);
   }
 

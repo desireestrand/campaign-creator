@@ -4,6 +4,7 @@ import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import { redirect } from "next/navigation";
 import WorkspaceShell from "@/components/layout/WorkspaceShell";
 import PageHeader from "@/components/layout/PageHeader";
+import AdSettingsForm from "@/components/settings/AdSettingsForm";
 import AiSettingsForm from "@/components/settings/AiSettingsForm";
 import SocialConnections from "@/components/settings/SocialConnections";
 import WorkspaceSlugForm from "@/components/settings/WorkspaceSlugForm";
@@ -15,6 +16,7 @@ import {
 import { isProvider } from "@/lib/publishing/channels";
 import { resolveAppCredentials } from "@/lib/publishing/config";
 import {
+  getTenantAdSettings,
   getTenantAiSettings,
   getTenantIdBySlug,
   getTenantSlugStatus,
@@ -57,15 +59,23 @@ async function WorkspaceSettingsPageContent({
   if (!tenantId || !ai) redirect(rootUrl("/workspaces"));
 
   const canEdit = canManageMembers(user, tenantId);
-  const [accounts, metaPages, metaAdAccounts, metaApp, threadsApp, slugState] =
-    await Promise.all([
-      getSocialAccountViews(tenantId),
-      getMetaPageViews(tenantId),
-      getMetaAdAccountViews(tenantId),
-      resolveAppCredentials("meta"),
-      resolveAppCredentials("threads"),
-      getTenantSlugStatus(slug),
-    ]);
+  const [
+    accounts,
+    metaPages,
+    metaAdAccounts,
+    metaApp,
+    threadsApp,
+    slugState,
+    adSettings,
+  ] = await Promise.all([
+    getSocialAccountViews(tenantId),
+    getMetaPageViews(tenantId),
+    getMetaAdAccountViews(tenantId),
+    resolveAppCredentials("meta"),
+    resolveAppCredentials("threads"),
+    getTenantSlugStatus(slug),
+    getTenantAdSettings(tenantId),
+  ]);
   if (!slugState) redirect(rootUrl("/workspaces"));
 
   return (
@@ -82,6 +92,11 @@ async function WorkspaceSettingsPageContent({
         canEdit={canEdit}
         connected={connected && isProvider(connected) ? connected : null}
         connectError={connectError?.slice(0, 300) ?? null}
+      />
+      <AdSettingsForm
+        initial={adSettings}
+        pageName={accounts.find((a) => a.platform === "FACEBOOK")?.name ?? null}
+        canEdit={canEdit}
       />
       <AiSettingsForm
         endpoint="/api/workspace/ai"

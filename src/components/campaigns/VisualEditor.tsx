@@ -47,6 +47,7 @@ import UnsavedChangesGuard from "@/components/ui/UnsavedChangesGuard";
 import CopyButton from "@/components/ui/CopyButton";
 import EmailHtmlActions from "@/components/campaigns/EmailHtmlActions";
 import PublishButton from "@/components/campaigns/PublishButton";
+import type { AdDefaults } from "@/components/campaigns/MetaAdsPlanForm";
 import PerformanceStrip, {
   type CampaignInsights,
 } from "@/components/campaigns/PerformanceStrip";
@@ -457,10 +458,12 @@ export default function VisualEditor({
   campaign,
   socialAccounts,
   initialPublications,
+  adDefaults,
 }: {
   campaign: EditorCampaign;
   socialAccounts: SocialAccountView[];
   initialPublications: PublicationView[];
+  adDefaults: AdDefaults;
 }) {
   const [publications, setPublications] = useState(initialPublications);
   const [insights, setInsights] = useState<CampaignInsights | null>(null);
@@ -889,6 +892,7 @@ export default function VisualEditor({
               }
             : undefined
         }
+        adDefaults={platform === "META_ADS" ? adDefaults : undefined}
         onSave={() => saveChannel(post)}
         onPublished={(published) =>
           setPublications((list) => [
