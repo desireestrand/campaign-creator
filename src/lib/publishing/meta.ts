@@ -65,6 +65,7 @@ interface MetaPage {
 interface MetaAdAccount {
   id: string;
   name: string;
+  currency: string;
   active: boolean;
 }
 
@@ -77,10 +78,10 @@ export interface MetaConnection {
 
 async function fetchAdAccounts(accessToken: string): Promise<MetaAdAccount[]> {
   const res = await graphRequest<{
-    data: { id: string; name?: string; account_status: number }[];
+    data: { id: string; name?: string; currency: string; account_status: number }[];
   }>(`${GRAPH}/me/adaccounts`, {
     params: {
-      fields: "id,name,account_status",
+      fields: "id,name,currency,account_status",
       limit: "100",
       access_token: accessToken,
     },
@@ -88,6 +89,7 @@ async function fetchAdAccounts(accessToken: string): Promise<MetaAdAccount[]> {
   return res.data.map((a) => ({
     id: a.id,
     name: a.name || a.id,
+    currency: a.currency,
     active: a.account_status === AD_ACCOUNT_ACTIVE,
   }));
 }

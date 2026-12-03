@@ -141,6 +141,7 @@ export interface NewMetaAdAccount {
   demo: boolean;
   adAccountId: string;
   name: string;
+  currency: string;
   active: boolean;
   accessTokenEncrypted: string | null;
   tokenExpiresAt: Date | null;
