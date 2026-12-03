@@ -58,8 +58,15 @@ enum Variant {
   B
 }
 
+enum AdDeliveryMode {
+  SIMULTANEOUS
+  ALTERNATING
+}
+
 enum PublicationStatus {
   PUBLISHED
+  PAUSED
+  UNPUBLISHED
   FAILED
 }
 
@@ -81,13 +88,23 @@ model Tenant {
   preferredCtaStyle String?
   platforms         Platform[]
   onboardedAt       DateTime?
-  aiModel           String?
-  aiApiKeyEncrypted String?
+  aiConfig          TenantAiConfig?
   memberships       Membership[]
   campaigns         Campaign[]
   socialAccounts    SocialAccount[]
   metaPages         MetaPage[]
+  metaAdAccounts    MetaAdAccount[]
+  metaAdAccountId   String?
   createdAt         DateTime        @default(now())
+}
+
+model TenantAiConfig {
+  id              String   @id @default(cuid())
+  tenantId        String   @unique
+  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  model           String?
+  apiKeyEncrypted String?
+  updatedAt       DateTime @updatedAt
 }
 
 model MetaPage {
@@ -102,6 +119,20 @@ model MetaPage {
   accessTokenEncrypted String?
 
   @@unique([tenantId, pageId])
+}
+
+model MetaAdAccount {
+  id                   String    @id @default(cuid())
+  tenantId             String
+  tenant               Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  demo                 Boolean
+  adAccountId          String
+  name                 String
+  active               Boolean
+  accessTokenEncrypted String?
+  tokenExpiresAt       DateTime?
+
+  @@unique([tenantId, adAccountId])
 }
 
 model SocialAccount {
@@ -170,18 +201,48 @@ model Campaign {
 }
 
 model Publication {
-  id          String            @id @default(cuid())
-  campaignId  String
-  campaign    Campaign          @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  platform    Platform
-  status      PublicationStatus
-  demo        Boolean
-  accountName String
-  permalink   String?
-  error       String?
-  createdAt   DateTime          @default(now())
+  id            String            @id @default(cuid())
+  campaignId    String
+  campaign      Campaign          @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  platform      Platform
+  status        PublicationStatus
+  demo          Boolean
+  accountName   String
+  permalink     String?
+  error         String?
+  externalId    String?
+  adSetId       String?
+  textVariant   Variant?
+  imageVariant  Variant?
+  deliveryMode  AdDeliveryMode?
+  scheduledFor  DateTime?
+  endsAt        DateTime?
+  pausedAt      DateTime?
+  unpublishedAt DateTime?
+  stats         PublicationStat[]
+  createdAt     DateTime          @default(now())
 
   @@index([campaignId, platform, createdAt])
+}
+
+// Point-in-time snapshot of a publication's lifetime totals; one row per sync.
+model PublicationStat {
+  id            String      @id @default(cuid())
+  publicationId String
+  publication   Publication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+  views         Int         @default(0)
+  impressions   Int         @default(0)
+  reach         Int         @default(0)
+  likes         Int         @default(0)
+  comments      Int         @default(0)
+  shares        Int         @default(0)
+  saves         Int         @default(0)
+  clicks        Int         @default(0)
+  conversions   Int         @default(0)
+  ctr           Float       @default(0)
+  recordedAt    DateTime    @default(now())
+
+  @@index([publicationId, recordedAt])
 }
 
 model Post {
