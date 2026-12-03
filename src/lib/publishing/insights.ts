@@ -86,21 +86,16 @@ function metricMap(res: InsightsResponse) {
   );
 }
 
+// Views, reach, shares and saves need instagram_manage_insights; counts only need instagram_basic.
 async function instagramMetrics(mediaId: string, token: string): Promise<Metrics> {
-  const m = metricMap(
-    await graphRequest<InsightsResponse>(`${GRAPH}/${mediaId}/insights`, {
-      params: { metric: "views,reach,likes,comments,shares,saved", access_token: token },
-    }),
+  const res = await graphRequest<{ like_count?: number; comments_count?: number }>(
+    `${GRAPH}/${mediaId}`,
+    { params: { fields: "like_count,comments_count", access_token: token } },
   );
   return {
     ...ZERO,
-    views: m.views ?? 0,
-    impressions: m.views ?? 0,
-    reach: m.reach ?? 0,
-    likes: m.likes ?? 0,
-    comments: m.comments ?? 0,
-    shares: m.shares ?? 0,
-    saves: m.saved ?? 0,
+    likes: num(res.like_count),
+    comments: num(res.comments_count),
   };
 }
 

@@ -8,10 +8,9 @@ const META_SCOPES = [
   "pages_show_list",
   "pages_read_engagement",
   "pages_manage_posts",
-  "business_management",
+  "read_insights",
   "instagram_basic",
   "instagram_content_publish",
-  "instagram_manage_insights",
   "ads_management",
   "ads_read",
 ];
