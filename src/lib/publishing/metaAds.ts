@@ -431,15 +431,20 @@ async function metaAdsToken(tenantId: string) {
   return token;
 }
 
-/** Current statuses of up to 50 ads (Meta's limit for ?ids=), keyed by ad ID. */
-function readAdStatuses(adIds: string[], token: string) {
-  return graphRequest<Record<string, MetaAdStatus>>(`${GRAPH}/`, {
-    params: {
-      ids: adIds.join(","),
-      fields: AD_STATUS_FIELDS,
-      access_token: token,
-    },
-  });
+/**
+ * Current status of one ad, or null if Meta can't be read. Used after a
+ * status change that already succeeded at Meta, so a failed read must not
+ * fail the request; the next insights sync corrects anything missed.
+ */
+async function readAdStatus(adId: string, token: string) {
+  try {
+    return await graphRequest<MetaAdStatus>(`${GRAPH}/${adId}`, {
+      params: { fields: AD_STATUS_FIELDS, access_token: token },
+    });
+  } catch (error) {
+    console.error(`[metaAds] status of ad ${adId} failed:`, error);
+    return null;
+  }
 }
 
 /**
@@ -475,12 +480,18 @@ export async function setAdPublicationStatus(
     method: "POST",
     params: { status, access_token: token },
   });
-  const current = (await readAdStatuses([adId], token))[adId];
+  const current = await readAdStatus(adId, token);
   const updated = await updateAdStatus(
     publication,
     current
       ? fromMetaAdStatus(current)
-      : { status: toPublicationStatus(status), effectiveStatus: null },
+      : {
+          status: toPublicationStatus(status),
+          effectiveStatus:
+            status === "ACTIVE" && publication.metaCampaignStatus === "PAUSED"
+              ? "CAMPAIGN_PAUSED"
+              : status,
+        },
   );
   return toPublicationView(updated);
 }
@@ -509,17 +520,10 @@ export async function setAdTestCampaignStatus(
   });
 
   // The ads' effective_status follows the campaign; read it back rather than guess.
-  const live = publications.filter((p) => p.externalId);
-  const statuses: Record<string, MetaAdStatus> = {};
-  for (let i = 0; i < live.length; i += 50) {
-    Object.assign(
-      statuses,
-      await readAdStatuses(live.slice(i, i + 50).map((p) => p.externalId!), token),
-    );
-  }
+  // A test has at most four ads, so one request each is fine.
   const updated = await Promise.all(
-    publications.map((p) => {
-      const current = p.externalId ? statuses[p.externalId] : undefined;
+    publications.map(async (p) => {
+      const current = p.externalId ? await readAdStatus(p.externalId, token) : null;
       return updateAdStatus(p, {
         ...(current
           ? fromMetaAdStatus(current)
