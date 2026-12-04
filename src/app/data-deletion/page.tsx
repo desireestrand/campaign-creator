@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default function DataDeletionPage() {
   return (
     <div className="flex min-h-screen flex-col bg-gray-50">
-      <Header homeHref="/" />
+      <Header homeHref="/" rightSlot={<span />} />
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-12 sm:px-6">
         <article className={`${cardClass} space-y-6 p-6 text-sm leading-relaxed text-gray-700 sm:p-8`}>
           <div>
