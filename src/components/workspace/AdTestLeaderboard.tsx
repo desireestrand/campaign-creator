@@ -287,10 +287,10 @@ export default function AdTestLeaderboard({
         <div className="px-6 py-4">
           <Notice tone="warning" icon={Pause}>
             {campaignPaused && !anyAdActive
-              ? "Kampanjen och alla annonser är pausade. Ingen budget används förrän du startar kampanjen och aktiverar minst en annons (fäll ut testet)."
+              ? "Kampanjen och alla annonser är pausade. Ingen budget används förrän du startar kampanjen och aktiverar minst en annons."
               : campaignPaused
                 ? "Kampanjen är pausad hos Meta. Inga annonser visas och ingen budget används förrän du startar den."
-                : "Alla annonser är pausade. Fäll ut testet och aktivera en annons för att börja visa den."}
+                : "Alla annonser är pausade. Aktivera en annons för att börja visa den."}
           </Notice>
         </div>
       )}
