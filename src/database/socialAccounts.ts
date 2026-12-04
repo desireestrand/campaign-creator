@@ -32,6 +32,7 @@ export async function getSocialAccountViews(
             name: row.name,
             demo: row.demo,
             tokenExpiresAt: row.tokenExpiresAt?.toISOString() ?? null,
+            currency: null,
           },
         ]
       : [];
@@ -44,6 +45,7 @@ export async function getSocialAccountViews(
           name: adAccount.name,
           demo: adAccount.demo,
           tokenExpiresAt: adAccount.tokenExpiresAt?.toISOString() ?? null,
+          currency: adAccount.currency,
         },
       ]
     : organic;

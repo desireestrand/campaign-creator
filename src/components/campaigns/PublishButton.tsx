@@ -9,7 +9,8 @@ import PlatformIcon from "@/components/campaigns/PlatformIcon";
 import MetaAdsPlanForm, {
   initialMetaAdsPlan,
   metaAdsPayload,
-  metaAdsPlanError,
+  comboCount,
+  metaAdsPlanIssue,
   type AdDefaults,
   type MetaAdsAvailability,
   type MetaAdsPlan,
@@ -29,7 +30,9 @@ import {
   badgeSuccess,
   buttonGhost,
   buttonPrimary,
+  buttonSecondary,
   buttonSm,
+  textPrimary,
 } from "@/utils/styles";
 
 const timeFormat = new Intl.DateTimeFormat("sv-SE", {
@@ -91,10 +94,14 @@ export default function PublishButton({
     setOpen(true);
   }
 
-  const planError = plan ? metaAdsPlanError(plan) : "";
+  const planBlocked = plan ? metaAdsPlanIssue(plan) !== null : false;
+  const adCount = plan ? comboCount(plan) : 0;
+  const publishLabel = plan
+    ? `Publicera ${adCount} ${adCount === 1 ? "annons" : "annonser"}`
+    : "Publicera";
 
   async function publish() {
-    if (planError) return;
+    if (planBlocked) return;
     setPending(true);
     setError("");
     try {
@@ -130,6 +137,34 @@ export default function PublishButton({
 
   return (
     <>
+      {published && (
+        <span
+          title={`Publicerad ${when}${publication.demo ? " (demo)" : ""}`}
+          className={badgeSuccess}
+        >
+          <Check className="h-3 w-3" aria-hidden />
+          Publicerad
+        </span>
+      )}
+      {failed && (
+        <span title={publication.error ?? undefined} className={badgeDanger}>
+          <AlertTriangle className="h-3 w-3" aria-hidden />
+          Misslyckades
+        </span>
+      )}
+
+      {published && publication.permalink && (
+        <a
+          href={publication.permalink}
+          target="_blank"
+          rel="noreferrer"
+          className={`${buttonSecondary} ${buttonSm}`}
+        >
+          <ExternalLink className="h-3 w-3" aria-hidden />
+          Visa på {label}
+        </a>
+      )}
+
       <button
         type="button"
         onClick={openDialog}
@@ -139,48 +174,20 @@ export default function PublishButton({
         {published ? "Publicera igen" : "Publicera"}
       </button>
 
-      {published &&
-        (publication.permalink ? (
-          <a
-            href={publication.permalink}
-            target="_blank"
-            rel="noreferrer"
-            title={`Publicerad ${when} – visa inlägget`}
-            className={`${badgeSuccess} hover:underline`}
-          >
-            <Check className="h-3 w-3" aria-hidden />
-            Publicerad
-            <ExternalLink className="h-3 w-3" aria-hidden />
-          </a>
-        ) : (
-          <span
-            title={`Publicerad ${when}${publication.demo ? " (demo)" : ""}`}
-            className={badgeSuccess}
-          >
-            <Check className="h-3 w-3" aria-hidden />
-            Publicerad
-          </span>
-        ))}
-      {failed && (
-        <span title={publication.error ?? undefined} className={badgeDanger}>
-          <AlertTriangle className="h-3 w-3" aria-hidden />
-          Misslyckades
-        </span>
-      )}
-
       <ConfirmModal
         isOpen={open}
         variant="primary"
+        size={plan ? "lg" : "md"}
         title={`Publicera på ${label}`}
-        confirmText={dirty ? "Spara och publicera" : "Publicera"}
+        confirmText={dirty ? `Spara och ${publishLabel.toLowerCase()}` : publishLabel}
         pending={pending}
-        confirmDisabled={!!planError}
+        confirmDisabled={planBlocked}
         onConfirm={publish}
         onClose={() => setOpen(false)}
       >
-        <div className="flex items-center gap-2.5 rounded-lg border border-gray-200 px-3 py-2.5">
+        <div className="flex h-9 items-center gap-2.5 rounded-lg border border-gray-200 bg-gray-50 px-3">
           <PlatformIcon platform={platform} size="sm" />
-          <span className="min-w-0 flex-1 truncate font-medium text-gray-900">
+          <span className={`min-w-0 flex-1 truncate ${textPrimary}`}>
             {account.name}
           </span>
           {account.demo && <span className={badgeNeutral}>Demo</span>}
@@ -189,12 +196,13 @@ export default function PublishButton({
           <MetaAdsPlanForm
             plan={plan}
             available={adAvailability}
+            currency={account.currency}
             disabled={pending}
             onChange={setPlan}
           />
         )}
 
-        <ErrorMessage message={error || planError} />
+        <ErrorMessage message={error} />
       </ConfirmModal>
     </>
   );

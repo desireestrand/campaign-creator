@@ -29,6 +29,7 @@ import {
   buttonSecondary,
   buttonSm,
   cardClass,
+  inputSingleClass,
   mutedText,
 } from "@/utils/styles";
 
@@ -268,67 +269,71 @@ export default function SocialConnections({
                 </ul>
               </Field>
 
-              {provider === "meta" && canEdit && metaPages.length > 1 && (
-                <Field label="Facebook-sida" htmlFor="meta-page">
-                  <Select
-                    id="meta-page"
-                    value={metaPages.find((p) => p.selected)?.pageId ?? ""}
-                    disabled={!!busy}
-                    onChange={(e) =>
-                      request("meta", "PATCH", { pageId: e.target.value })
-                    }
-                  >
-                    {metaPages.map((page) => (
-                      <option key={page.pageId} value={page.pageId}>
-                        {page.name} ·{" "}
-                        {page.instagramUsername
-                          ? `@${page.instagramUsername}`
-                          : "utan Instagram"}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-              )}
-
               {provider === "meta" && canEdit && isConnected && (
-                <Field label="Annonskonto" htmlFor="meta-ad-account">
-                  {metaAdAccounts.length > 0 && (
-                    <Select
-                      id="meta-ad-account"
-                      value={
-                        metaAdAccounts.find((a) => a.selected)?.adAccountId ?? ""
-                      }
-                      disabled={!!busy}
-                      onChange={(e) =>
-                        request("meta", "PATCH", {
-                          adAccountId: e.target.value,
-                        })
-                      }
-                    >
-                      {!metaAdAccounts.some((a) => a.selected) && (
-                        <option value="" disabled>
-                          Välj annonskonto
-                        </option>
-                      )}
-                      {metaAdAccounts.map((account) => (
-                        <option
-                          key={account.adAccountId}
-                          value={account.adAccountId}
-                          disabled={!account.active}
-                        >
-                          {account.name}
-                          {account.demo && " · demo"}
-                          {!account.active && " · inaktivt"}
-                        </option>
-                      ))}
-                    </Select>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {metaPages.length > 1 && (
+                    <Field label="Facebook-sida" htmlFor="meta-page">
+                      <Select
+                        id="meta-page"
+                        value={metaPages.find((p) => p.selected)?.pageId ?? ""}
+                        disabled={!!busy}
+                        onChange={(e) =>
+                          request("meta", "PATCH", { pageId: e.target.value })
+                        }
+                      >
+                        {metaPages.map((page) => (
+                          <option key={page.pageId} value={page.pageId}>
+                            {page.name} ·{" "}
+                            {page.instagramUsername
+                              ? `@${page.instagramUsername}`
+                              : "utan Instagram"}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
                   )}
-                  <p className={`mt-1.5 ${mutedText}`}>
-                    {metaAdAccounts.length > 0
-                      ? "Meta Ads-kampanjer och A/B-tester skapas i det här kontot."
-                      : "Inga annonskonton hittades. Anslut igen och godkänn behörigheterna för annonser."}
-                  </p>
-                </Field>
+                  <Field label="Annonskonto" htmlFor="meta-ad-account">
+                    {metaAdAccounts.length > 0 ? (
+                      <Select
+                        id="meta-ad-account"
+                        value={
+                          metaAdAccounts.find((a) => a.selected)?.adAccountId ?? ""
+                        }
+                        disabled={!!busy}
+                        onChange={(e) =>
+                          request("meta", "PATCH", {
+                            adAccountId: e.target.value,
+                          })
+                        }
+                      >
+                        {!metaAdAccounts.some((a) => a.selected) && (
+                          <option value="" disabled>
+                            Välj annonskonto
+                          </option>
+                        )}
+                        {metaAdAccounts.map((account) => (
+                          <option
+                            key={account.adAccountId}
+                            value={account.adAccountId}
+                            disabled={!account.active}
+                          >
+                            {account.name}
+                            {account.demo && " · demo"}
+                            {!account.active && " · inaktivt"}
+                          </option>
+                        ))}
+                      </Select>
+                    ) : (
+                      <input
+                        id="meta-ad-account"
+                        type="text"
+                        disabled
+                        value="Inga annonskonton hittades"
+                        className={inputSingleClass}
+                      />
+                    )}
+                  </Field>
+                </div>
               )}
             </div>
           );
@@ -338,7 +343,7 @@ export default function SocialConnections({
       <ConfirmModal
         isOpen={!!confirmDisconnect}
         title={`Koppla från ${confirmDisconnect ? PROVIDER_INFO[confirmDisconnect].title : ""}?`}
-        description="Inlägg kan inte publiceras direkt förrän kontot ansluts igen. Redan publicerade inlägg påverkas inte."
+        description="Publicerade inlägg påverkas inte."
         confirmText="Koppla från"
         pending={!!busy}
         onConfirm={() => confirmDisconnect && request(confirmDisconnect, "DELETE")}

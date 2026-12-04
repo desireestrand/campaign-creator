@@ -10,11 +10,14 @@ import {
 export default function CardHeader({
   title,
   icon: Icon,
+  meta,
   count,
   action,
 }: {
   title: string;
   icon?: LucideIcon;
+  /** Muted text after the title, e.g. a date. */
+  meta?: string;
   count?: number;
   action?: ReactNode;
 }) {
@@ -30,6 +33,9 @@ export default function CardHeader({
           {title}
           {count !== undefined && (
             <span className={`ml-1 font-normal ${subtleText}`}>({count})</span>
+          )}
+          {meta && (
+            <span className={`ml-1.5 font-normal ${subtleText}`}>· {meta}</span>
           )}
         </h2>
       </div>

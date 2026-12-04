@@ -20,6 +20,8 @@ export interface PublicationInsightView extends PublicationView {
   campaignTitle: string;
   /** The campaign image this publication used (by imageVariant). */
   imageUrl: string | null;
+  /** META_ADS: which A/B test (publish) the ad belongs to. */
+  adTestId: string | null;
   /** Newest snapshot of lifetime totals, or null before the first sync. */
   stats: StatView | null;
 }
@@ -88,24 +90,51 @@ function compare(
   return { A, B, winner };
 }
 
+export interface AdTestGroup {
+  id: string;
+  campaignId: string;
+  campaignTitle: string;
+  /** When the test was published (ISO). */
+  startedAt: string;
+  publications: PublicationInsightView[];
+}
+
+/** META_ADS publications grouped per A/B test (one publish), newest test first. */
+export function groupAdTests(publications: PublicationInsightView[]): AdTestGroup[] {
+  const groups = new Map<string, AdTestGroup>();
+  for (const p of publications) {
+    if (p.platform !== "META_ADS" || !p.adTestId) continue;
+    const group = groups.get(p.adTestId);
+    if (group) {
+      group.publications.push(p);
+      if (p.createdAt < group.startedAt) group.startedAt = p.createdAt;
+    } else {
+      groups.set(p.adTestId, {
+        id: p.adTestId,
+        campaignId: p.campaignId,
+        campaignTitle: p.campaignTitle,
+        startedAt: p.createdAt,
+        publications: [p],
+      });
+    }
+  }
+  return [...groups.values()].sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+}
+
 /**
- * Compares the campaign's META_ADS permutations. Uses the newest publication
- * per text × image combination, so republishing doesn't double count.
+ * Compares the permutations of one A/B test (see groupAdTests).
  * Element winners pool clicks/impressions across permutations rather than
  * averaging their CTRs, so a permutation with little delivery can't skew them.
  */
 export function summarizeAdTest(
   publications: PublicationInsightView[],
 ): AdTestSummary | null {
-  const latest = new Map<string, PublicationInsightView>();
-  for (const p of [...publications].sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
-    if (p.platform !== "META_ADS" || !p.textVariant || !p.imageVariant) continue;
-    const key = `${p.textVariant}${p.imageVariant}`;
-    if (!latest.has(key)) latest.set(key, p);
-  }
-  if (latest.size === 0) return null;
+  const ads = publications.filter(
+    (p) => p.platform === "META_ADS" && p.textVariant && p.imageVariant,
+  );
+  if (ads.length === 0) return null;
 
-  const permutations: PermutationResult[] = [...latest.values()]
+  const permutations: PermutationResult[] = ads
     .map((p) => ({
       publicationId: p.id,
       textVariant: p.textVariant!,

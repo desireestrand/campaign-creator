@@ -138,6 +138,7 @@ async function publishLive(
   campaign: AdCampaign,
   combos: Permutation[],
   options: MetaAdsOptions,
+  adTestId: string,
 ): Promise<NewAdPublication[]> {
   const token = decryptSecret(account.accessTokenEncrypted);
   if (!token) {
@@ -269,6 +270,7 @@ async function publishLive(
         accountName: account.name,
         externalId: ad.id,
         adSetId: adSetIds[index],
+        adTestId,
         permalink: `https://adsmanager.facebook.com/adsmanager/manage/ads?act=${act.replace(/^act_/, "")}&selected_ad_ids=${ad.id}`,
         textVariant: combo.text,
         imageVariant: combo.image,
@@ -296,6 +298,7 @@ export async function publishMetaAds(
   const { account, campaign, combos } = await loadInputs(tenantId, campaignId, options);
   // Validate links before anything is created at Meta.
   for (const combo of combos) linkFor(campaign, combo.text);
+  const adTestId = randomUUID();
 
   if (account.demo) {
     await sleep(900);
@@ -307,6 +310,7 @@ export async function publishMetaAds(
         accountName: account.name,
         externalId: `demo-ad-${randomUUID()}`,
         adSetId: adSetId ?? `demo-adset-${randomUUID()}`,
+        adTestId,
         permalink: null,
         textVariant: combo.text,
         imageVariant: combo.image,
@@ -319,7 +323,7 @@ export async function publishMetaAds(
   }
 
   try {
-    const rows = await publishLive(tenantId, account, campaign, combos, options);
+    const rows = await publishLive(tenantId, account, campaign, combos, options, adTestId);
     return (await createAdPublications(rows)).map(toPublicationView);
   } catch (error) {
     if (error instanceof AppError && error.code !== "META_API_ERROR") throw error;

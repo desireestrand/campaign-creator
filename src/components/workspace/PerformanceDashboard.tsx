@@ -2,17 +2,27 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { BarChart3, ExternalLink, Loader2, RefreshCw } from "lucide-react";
+import {
+  BarChart3,
+  ChevronDown,
+  ExternalLink,
+  Eye,
+  Heart,
+  Loader2,
+  MousePointerClick,
+  RefreshCw,
+  type LucideIcon,
+} from "lucide-react";
 import DataTable, {
+  cellActions,
   cellClass,
   cellData,
-  cellMuted,
+  cellMeta,
   rowClass,
 } from "@/components/ui/DataTable";
 import ErrorMessage from "@/components/ui/ErrorMessage";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import Select from "@/components/ui/Select";
-import StatusCard from "@/components/ui/StatusCard";
 import { useSortedRows, type Column } from "@/components/ui/SortableTable";
 import PlatformIcon from "@/components/campaigns/PlatformIcon";
 import AdTestLeaderboard from "@/components/workspace/AdTestLeaderboard";
@@ -24,26 +34,35 @@ import {
   type PublishPlatform,
 } from "@/lib/publishing/channels";
 import {
+  groupAdTests,
   summarizeAdTest,
   type PublicationInsightView,
 } from "@/lib/publishing/insightsSummary";
 import { parseErrorResponse } from "@/utils/error";
 import {
+  badgeDanger,
   badgeNeutral,
   badgeSuccess,
+  badgeWarn,
   buttonPrimary,
   buttonSecondary,
   buttonSm,
   cardClass,
+  iconTile,
   mutedText,
+  textMeta,
+  textPrimary,
 } from "@/utils/styles";
 
 type Row = PublicationInsightView;
 type ChannelFilter = "ALL" | PublishPlatform;
 
 const count = new Intl.NumberFormat("sv-SE");
-const pct = new Intl.NumberFormat("sv-SE", { maximumFractionDigits: 1 });
 const dateFormat = new Intl.DateTimeFormat("sv-SE", { dateStyle: "medium" });
+const testTimeFormat = new Intl.DateTimeFormat("sv-SE", {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
 const timeFormat = new Intl.DateTimeFormat("sv-SE", {
   dateStyle: "short",
   timeStyle: "short",
@@ -56,50 +75,118 @@ const CHANNELS: PublishPlatform[] = [
 
 const STATUS_BADGE: Record<Row["status"], { label: string; className: string }> = {
   PUBLISHED: { label: "Publicerad", className: badgeSuccess },
-  PAUSED: { label: "Pausad", className: badgeNeutral },
+  PAUSED: { label: "Pausad", className: badgeWarn },
   UNPUBLISHED: { label: "Avpublicerad", className: badgeNeutral },
-  FAILED: { label: "Misslyckad", className: badgeNeutral },
+  FAILED: { label: "Misslyckad", className: badgeDanger },
 };
 
 const views = (r: Row) => r.stats?.views ?? 0;
 
+// Fixed widths; the post column takes the rest. Status gets extra left room after the numbers.
 const COLUMNS: Column<Row>[] = [
   { label: "Inlägg", sort: (r) => r.campaignTitle },
-  { label: "Publicerad", sort: (r) => r.createdAt, firstDir: "desc" },
-  { label: "Visningar", sort: views, firstDir: "desc", alignRight: true },
-  { label: "Gilla", sort: (r) => r.stats?.likes ?? 0, firstDir: "desc", alignRight: true },
+  { label: "Publicerad", sort: (r) => r.createdAt, firstDir: "desc", className: "w-32" },
+  { label: "Visningar", sort: views, firstDir: "desc", alignRight: true, className: "w-28" },
   {
-    label: "Kommentarer",
-    sort: (r) => r.stats?.comments ?? 0,
+    label: "Gilla",
+    sort: (r) => r.stats?.likes ?? 0,
     firstDir: "desc",
     alignRight: true,
+    className: "w-24",
   },
-  { label: "Status", sort: (r) => r.status },
-  { label: "Länk", srOnly: true },
+  {
+    label: "Klick",
+    sort: (r) => r.stats?.clicks ?? 0,
+    firstDir: "desc",
+    alignRight: true,
+    className: "w-24",
+  },
+  { label: "Status", sort: (r) => r.status, className: "w-36 !pl-10" },
+  { label: "Åtgärd", srOnly: true, pinned: true, className: "w-44" },
 ];
 
-function Kpi({ label, value, detail }: { label: string; value: string; detail?: string }) {
+function Kpi({
+  label,
+  icon: Icon,
+  value,
+}: {
+  label: string;
+  icon: LucideIcon;
+  value: string;
+}) {
   return (
-    <div className={`${cardClass} space-y-1 px-5 py-4`}>
-      <div className={`text-xs ${mutedText}`}>{label}</div>
-      <div className="text-2xl font-semibold text-gray-900 tabular-nums">{value}</div>
-      {detail && <div className={`text-xs tabular-nums ${mutedText}`}>{detail}</div>}
+    <div className={`${cardClass} flex items-start justify-between gap-4 p-6`}>
+      <div className="space-y-1.5">
+        <dt className={`text-sm font-medium ${mutedText}`}>{label}</dt>
+        <dd className="text-3xl font-bold tracking-tight tabular-nums text-gray-900 sm:text-4xl">
+          {value}
+        </dd>
+      </div>
+      <div className={iconTile}>
+        <Icon className="h-5 w-5" aria-hidden />
+      </div>
+    </div>
+  );
+}
+
+type Period = "7" | "30" | "90" | "ALL";
+export type PerformanceSection = "posts" | "tests";
+
+const PERIODS: { value: Period; label: string }[] = [
+  { value: "7", label: "Senaste 7 dagarna" },
+  { value: "30", label: "Senaste 30 dagarna" },
+  { value: "90", label: "Senaste 90 dagarna" },
+  { value: "ALL", label: "All tid" },
+];
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const POSTS_PAGE = 25;
+const TESTS_PAGE = 10;
+
+/** First `size` items, growing on "Visa fler"; starts over when resetKey changes. */
+function usePaged<T>(items: T[], resetKey: string, size: number) {
+  const [page, setPage] = useState({ key: resetKey, count: size });
+  const count = page.key === resetKey ? page.count : size;
+  return {
+    visible: items.slice(0, count),
+    remaining: Math.max(0, items.length - count),
+    showMore: () => setPage({ key: resetKey, count: count + size }),
+  };
+}
+
+function ShowMore({ remaining, onClick }: { remaining: number; onClick: () => void }) {
+  if (!remaining) return null;
+  return (
+    <div className="flex justify-center">
+      <button type="button" onClick={onClick} className={buttonSecondary}>
+        <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+        Visa fler
+        <span className={textMeta}>({count.format(remaining)})</span>
+      </button>
     </div>
   );
 }
 
 export default function PerformanceDashboard({
+  section,
   initialPublications,
   initialCampaignId,
 }: {
+  /** Which list to show; the KPIs and filters are shared. */
+  section: PerformanceSection;
   initialPublications: Row[];
   initialCampaignId: string | null;
 }) {
   const [publications, setPublications] = useState(initialPublications);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
-  const [channel, setChannel] = useState<ChannelFilter>("ALL");
+  const [channelFilter, setChannel] = useState<ChannelFilter>("ALL");
+  // A/B tests are Meta ads only, so that page has no channel filter.
+  const channel: ChannelFilter = section === "tests" ? "META_ADS" : channelFilter;
   const [campaignId, setCampaignId] = useState(initialCampaignId ?? "");
+  const [period, setPeriod] = useState<Period>("30");
+  // Reference time for the period filter; moves forward on each refresh.
+  const [now, setNow] = useState(() => Date.now());
 
   async function refresh() {
     setRefreshing(true);
@@ -110,6 +197,7 @@ export default function PerformanceDashboard({
         throw new Error(await parseErrorResponse(res, "Kunde inte uppdatera resultaten"));
       }
       setPublications(((await res.json()) as { publications: Row[] }).publications);
+      setNow(Date.now());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Kunde inte uppdatera resultaten");
     } finally {
@@ -145,10 +233,14 @@ export default function PerformanceDashboard({
     return [...byId].map(([id, title]) => ({ id, title }));
   }, [publications]);
 
-  const inCampaign = useMemo(
-    () => publications.filter((p) => !campaignId || p.campaignId === campaignId),
-    [publications, campaignId],
-  );
+  const inCampaign = useMemo(() => {
+    const since = period === "ALL" ? null : now - Number(period) * DAY_MS;
+    return publications.filter(
+      (p) =>
+        (!campaignId || p.campaignId === campaignId) &&
+        (since === null || new Date(p.createdAt).getTime() >= since),
+    );
+  }, [publications, campaignId, period, now]);
   const rows = useMemo(
     () => inCampaign.filter((p) => channel === "ALL" || p.platform === channel),
     [inCampaign, channel],
@@ -161,16 +253,10 @@ export default function PerformanceDashboard({
   const totals = useMemo(() => {
     const sum = (pick: (s: NonNullable<Row["stats"]>) => number, list = rows) =>
       list.reduce((acc, r) => acc + (r.stats ? pick(r.stats) : 0), 0);
-    const ads = rows.filter((r) => r.platform === "META_ADS");
-    const adImpressions = sum((s) => s.impressions, ads);
-    const adClicks = sum((s) => s.clicks, ads);
     return {
       views: sum((s) => s.views),
       likes: sum((s) => s.likes),
-      comments: sum((s) => s.comments),
-      shares: sum((s) => s.shares),
-      adClicks,
-      adCtr: adImpressions ? (adClicks / adImpressions) * 100 : null,
+      clicks: sum((s) => s.clicks),
       updatedAt: rows.reduce<string | null>(
         (max, r) => (r.stats && (!max || r.stats.recordedAt > max) ? r.stats.recordedAt : max),
         null,
@@ -180,54 +266,66 @@ export default function PerformanceDashboard({
 
   const adTests = useMemo(() => {
     if (channel !== "ALL" && channel !== "META_ADS") return [];
-    return campaigns.flatMap(({ id, title }) => {
-      if (campaignId && id !== campaignId) return [];
-      const summary = summarizeAdTest(publications.filter((p) => p.campaignId === id));
-      return summary ? [{ id, title, summary }] : [];
+    return groupAdTests(inCampaign).flatMap((test) => {
+      const summary = summarizeAdTest(test.publications);
+      return summary
+        ? [
+            {
+              id: test.id,
+              title: test.campaignTitle,
+              startedAt: testTimeFormat.format(new Date(test.startedAt)),
+              summary,
+            },
+          ]
+        : [];
     });
-  }, [campaigns, campaignId, channel, publications]);
+  }, [channel, inCampaign]);
+
+  const filterKey = `${channel}|${campaignId}|${period}`;
+  const postsPage = usePaged(sorted, `${filterKey}|${sort.label}|${sort.dir}`, POSTS_PAGE);
+  const testsPage = usePaged(adTests, filterKey, TESTS_PAGE);
 
   if (!publications.length) {
     return (
-      <StatusCard
-        icon={BarChart3}
-        title="Inga resultat än"
-        action={
-          <Link href={CAMPAIGNS_PATH} className={buttonPrimary}>
-            Till kampanjer
-          </Link>
-        }
+      <div
+        className={`${cardClass} flex flex-col items-center gap-3 border-dashed px-6 py-16 text-center text-xs`}
       >
-        Publicera en kampanj på Instagram, Facebook, Threads eller som
-        Meta-annons, så visas resultaten här.
-      </StatusCard>
+        <div className={iconTile}>
+          <BarChart3 className="h-5 w-5" aria-hidden />
+        </div>
+        <p className="text-sm font-semibold text-gray-900">Inga resultat än</p>
+        <Link href={CAMPAIGNS_PATH} className={`${buttonPrimary} mt-1`}>
+          Till kampanjer
+        </Link>
+      </div>
     );
   }
 
-  const engagement = totals.likes + totals.comments + totals.shares;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <SegmentedControl
-            label="Kanal"
-            value={channel}
-            onChange={setChannel}
-            options={[
-              { value: "ALL", label: "Alla", count: inCampaign.length },
-              ...CHANNELS.map((p) => ({
-                value: p,
-                label: PLATFORM_LABELS[p],
-                count: inCampaign.filter((r) => r.platform === p).length,
-              })),
-            ]}
-          />
+    <div className="space-y-6 text-xs">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          {section === "posts" && (
+            <SegmentedControl
+              label="Kanal"
+              value={channel}
+              onChange={setChannel}
+              options={[
+                { value: "ALL", label: "Alla", count: inCampaign.length },
+                ...CHANNELS.map((p) => ({
+                  value: p,
+                  label: PLATFORM_LABELS[p],
+                  count: inCampaign.filter((r) => r.platform === p).length,
+                })),
+              ]}
+            />
+          )}
           <Select
             aria-label="Kampanj"
             value={campaignId}
             onChange={(e) => selectCampaign(e.target.value)}
-            className="w-56"
+            className="sm:w-56"
           >
             <option value="">Alla kampanjer</option>
             {campaigns.map((c) => (
@@ -236,126 +334,141 @@ export default function PerformanceDashboard({
               </option>
             ))}
           </Select>
-        </div>
-        <div className="flex items-center gap-3">
-          {totals.updatedAt && (
-            <span className={`text-xs ${mutedText}`}>
-              Uppdaterad {timeFormat.format(new Date(totals.updatedAt))}
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={refresh}
-            disabled={refreshing}
-            className={`${buttonSecondary} ${buttonSm}`}
+          <Select
+            aria-label="Period"
+            value={period}
+            onChange={(e) => setPeriod(e.target.value as Period)}
+            className="sm:w-44"
           >
-            {refreshing ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-            ) : (
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden />
-            )}
-            Uppdatera resultat
-          </button>
+            {PERIODS.map((p) => (
+              <option key={p.value} value={p.value}>
+                {p.label}
+              </option>
+            ))}
+          </Select>
         </div>
+        <button
+          type="button"
+          onClick={refresh}
+          disabled={refreshing}
+          title={
+            totals.updatedAt
+              ? `Uppdaterad ${timeFormat.format(new Date(totals.updatedAt))}`
+              : undefined
+          }
+          className={`${buttonSecondary} self-start lg:self-auto`}
+        >
+          {refreshing ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+          ) : (
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+          )}
+          Uppdatera
+        </button>
       </div>
 
       <ErrorMessage message={error} />
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Kpi label="Visningar" value={count.format(totals.views)} />
-        <Kpi
-          label="Engagemang"
-          value={count.format(engagement)}
-          detail={`${count.format(totals.likes)} gilla · ${count.format(totals.comments)} kommentarer · ${count.format(totals.shares)} delningar`}
-        />
-        <Kpi
-          label="Snitt-CTR annonser"
-          value={totals.adCtr === null ? "–" : `${pct.format(totals.adCtr)} %`}
-          detail={
-            totals.adCtr === null ? "Inga annonsvisningar än" : `${count.format(totals.adClicks)} klick`
-          }
-        />
-      </div>
+      <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-6">
+        <Kpi label="Visningar" icon={Eye} value={count.format(totals.views)} />
+        <Kpi label="Gilla" icon={Heart} value={count.format(totals.likes)} />
+        <Kpi label="Klick" icon={MousePointerClick} value={count.format(totals.clicks)} />
+      </dl>
 
-      {adTests.map(({ id, title, summary }) => (
-        <AdTestLeaderboard
-          key={id}
-          title={`A/B-test: ${title}`}
-          summary={summary}
-          statusOf={(pid) => publications.find((p) => p.id === pid)?.status}
-          onPaused={onPaused}
-        />
-      ))}
-
-      <DataTable
-        columns={COLUMNS}
-        sort={sort}
-        onSort={toggleSort}
-        emptyText={sorted.length ? null : "Inga publiceringar matchar filtret."}
-      >
-        {sorted.map((r) => {
-          const badge = STATUS_BADGE[r.status];
-          return (
-            <tr key={r.id} className={rowClass}>
-              <td className={cellClass}>
-                <span className="flex min-w-0 items-center gap-3">
-                  {r.imageUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- user-supplied URLs of unknown origin
-                    <img
-                      src={r.imageUrl}
-                      alt=""
-                      className="h-9 w-9 shrink-0 rounded-md border border-gray-200 object-cover"
-                    />
-                  ) : (
-                    <span className="h-9 w-9 shrink-0 rounded-md border border-gray-200 bg-gray-50" />
-                  )}
-                  <span className="min-w-0">
-                    <span className="flex items-center gap-1.5">
-                      <PlatformIcon platform={r.platform} size="sm" />
-                      <span className="max-w-64 truncate font-medium text-gray-900">
-                        {r.campaignTitle}
+      {section === "posts" ? (
+        <div className="space-y-4">
+          <DataTable
+            columns={COLUMNS}
+            sort={sort}
+            onSort={toggleSort}
+            fixed
+            minWidthClass="min-w-256"
+            emptyText={sorted.length ? null : "Inga publiceringar matchar filtret."}
+          >
+            {postsPage.visible.map((r) => {
+              const badge = STATUS_BADGE[r.status];
+              return (
+                <tr key={r.id} className={rowClass}>
+                  <td className={cellClass}>
+                    <span className="flex min-w-0 items-center gap-3">
+                      {r.imageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- user-supplied URLs of unknown origin
+                        <img
+                          src={r.imageUrl}
+                          alt=""
+                          className="h-9 w-9 shrink-0 rounded-md border border-gray-200 object-cover"
+                        />
+                      ) : (
+                        <span className="h-9 w-9 shrink-0 rounded-md border border-gray-200 bg-gray-50" />
+                      )}
+                      <span className="min-w-0 flex-1 space-y-0.5">
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <PlatformIcon platform={r.platform} size="sm" />
+                          <span className={`min-w-0 truncate ${textPrimary}`}>
+                            {r.campaignTitle}
+                          </span>
+                        </span>
+                        <span className={`block truncate ${textMeta}`}>
+                          {PLATFORM_LABELS[r.platform]}
+                          {r.platform === "META_ADS" &&
+                            r.textVariant &&
+                            ` · Text ${r.textVariant} + Bild ${r.imageVariant}`}
+                          {r.demo && " · demo"}
+                        </span>
                       </span>
                     </span>
-                    <span className={`block ${mutedText}`}>
-                      {PLATFORM_LABELS[r.platform]}
-                      {r.platform === "META_ADS" &&
-                        r.textVariant &&
-                        ` · Text ${r.textVariant} + Bild ${r.imageVariant}`}
-                      {r.demo && " · demo"}
-                    </span>
-                  </span>
-                </span>
-              </td>
-              <td className={cellMuted}>{dateFormat.format(new Date(r.createdAt))}</td>
-              <td className={`${cellData} text-right tabular-nums`}>
-                {r.stats ? count.format(r.stats.views) : "–"}
-              </td>
-              <td className={`${cellData} text-right tabular-nums`}>
-                {r.stats ? count.format(r.stats.likes) : "–"}
-              </td>
-              <td className={`${cellData} text-right tabular-nums`}>
-                {r.stats ? count.format(r.stats.comments) : "–"}
-              </td>
-              <td className={cellClass}>
-                <span className={badge.className}>{badge.label}</span>
-              </td>
-              <td className={`${cellClass} text-right`}>
-                {r.permalink && (
-                  <a
-                    href={r.permalink}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label={`Öppna ${PLATFORM_LABELS[r.platform]}-inlägget`}
-                    className="inline-flex text-gray-500 hover:text-pink-700"
-                  >
-                    <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-                  </a>
-                )}
-              </td>
-            </tr>
-          );
-        })}
-      </DataTable>
+                  </td>
+                  <td className={cellMeta}>{dateFormat.format(new Date(r.createdAt))}</td>
+                  <td className={`${r.stats ? cellData : cellMeta} text-right`}>
+                    {r.stats ? count.format(r.stats.views) : "–"}
+                  </td>
+                  <td className={`${r.stats ? cellData : cellMeta} text-right`}>
+                    {r.stats ? count.format(r.stats.likes) : "–"}
+                  </td>
+                  <td className={`${r.stats ? cellData : cellMeta} text-right`}>
+                    {r.stats ? count.format(r.stats.clicks) : "–"}
+                  </td>
+                  <td className={`${cellClass} !pl-10`}>
+                    <span className={badge.className}>{badge.label}</span>
+                  </td>
+                  <td className={cellActions}>
+                    {r.permalink && (
+                      <a
+                        href={r.permalink}
+                        target="_blank"
+                        rel="noreferrer"
+                        className={`${buttonSecondary} ${buttonSm}`}
+                      >
+                        <ExternalLink className="h-3 w-3" aria-hidden />
+                        Visa på {PLATFORM_LABELS[r.platform]}
+                      </a>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </DataTable>
+          <ShowMore remaining={postsPage.remaining} onClick={postsPage.showMore} />
+        </div>
+      ) : adTests.length ? (
+        <div className="space-y-4">
+          {testsPage.visible.map(({ id, title, startedAt, summary }) => (
+            <AdTestLeaderboard
+              key={id}
+              title={`A/B-test: ${title}`}
+              meta={startedAt}
+              summary={summary}
+              statusOf={(pid) => publications.find((p) => p.id === pid)?.status}
+              onPaused={onPaused}
+            />
+          ))}
+          <ShowMore remaining={testsPage.remaining} onClick={testsPage.showMore} />
+        </div>
+      ) : (
+        <div className={`${cardClass} px-6 py-12 text-center ${mutedText}`}>
+          Inga A/B-tester matchar filtret.
+        </div>
+      )}
     </div>
   );
 }

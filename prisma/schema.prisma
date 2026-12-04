@@ -230,6 +230,8 @@ model Publication {
   error          String?
   externalId     String?
   adSetId        String?
+  /// META_ADS: shared by every ad created in one publish, i.e. one A/B test.
+  adTestId       String?
   textVariant    Variant?
   imageVariant   Variant?
   deliveryMode   AdDeliveryMode?

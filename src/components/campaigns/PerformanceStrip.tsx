@@ -7,10 +7,9 @@ import type {
   AdTestSummary,
   PublicationInsightView,
 } from "@/lib/publishing/insightsSummary";
-import { PERFORMANCE_PATH } from "@/lib/navigation";
+import { AB_TESTS_PATH, PERFORMANCE_PATH } from "@/lib/navigation";
 
 const count = new Intl.NumberFormat("sv-SE");
-const percent = new Intl.NumberFormat("sv-SE", { maximumFractionDigits: 1 });
 
 export interface CampaignInsights {
   publications: PublicationInsightView[];
@@ -19,23 +18,14 @@ export interface CampaignInsights {
 
 function adSummary(adTest: AdTestSummary | null) {
   const best = adTest?.best;
-  if (!best) return "Annonserna har inga visningar än";
-  const metric =
-    adTest.rankedBy === "conversionRate"
-      ? `${percent.format(best.conversionRate)} % konvertering`
-      : `${percent.format(best.ctr)} % CTR`;
-  return `Vinnare: Text ${best.textVariant} + Bild ${best.imageVariant} · ${metric}`;
+  if (!best) return "Inga visningar än";
+  return `Vinnare: Text ${best.textVariant} + Bild ${best.imageVariant} · ${count.format(best.impressions)} visningar · ${count.format(best.clicks)} klick`;
 }
 
 function organicSummary(publication: PublicationInsightView | undefined) {
   const s = publication?.stats;
-  if (!s) return "Statistiken hämtas …";
-  const parts = [
-    s.views > 0 && `${count.format(s.views)} visningar`,
-    `${count.format(s.likes)} gilla`,
-    s.comments > 0 && `${count.format(s.comments)} kommentarer`,
-  ].filter(Boolean);
-  return parts.join(" · ");
+  if (!s) return "Hämtar …";
+  return `${count.format(s.views)} visningar · ${count.format(s.likes)} gilla`;
 }
 
 /** One-line result for the channel, linking to the full Resultat page. */
@@ -55,7 +45,7 @@ export default function PerformanceStrip({
 
   return (
     <Link
-      href={`${PERFORMANCE_PATH}?campaign=${campaignId}`}
+      href={`${isAd ? AB_TESTS_PATH : PERFORMANCE_PATH}?campaign=${campaignId}`}
       className="group flex items-center gap-2 border-b border-gray-200 bg-gray-50 px-5 py-2 text-xs text-gray-700 hover:bg-gray-100"
     >
       <Icon className="h-3.5 w-3.5 shrink-0 text-pink-600" aria-hidden />

@@ -18,7 +18,7 @@ import {
   type AdSettingsView,
 } from "@/validators/adSettingsValidator";
 import { parseErrorResponse } from "@/utils/error";
-import { cardClass, cardFooter, inputSingleClass, mutedText } from "@/utils/styles";
+import { cardClass, cardFooter, inputSingleClass } from "@/utils/styles";
 
 interface Draft {
   beneficiary: string;
@@ -106,43 +106,33 @@ export default function AdSettingsForm({
         )}
 
         <fieldset disabled={!canEdit || saving} className="divide-y divide-gray-200">
-          <div className="space-y-4 p-6">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Annonsör" htmlFor="ads-beneficiary" optional>
-                <input
-                  id="ads-beneficiary"
-                  type="text"
-                  maxLength={100}
-                  placeholder={pagePlaceholder}
-                  value={draft.beneficiary}
-                  onChange={(e) => edit({ beneficiary: e.target.value })}
-                  className={inputSingleClass}
-                />
-              </Field>
-              <Field label="Betalare" htmlFor="ads-payor" optional>
-                <input
-                  id="ads-payor"
-                  type="text"
-                  maxLength={100}
-                  placeholder={draft.beneficiary || pagePlaceholder}
-                  value={draft.payor}
-                  onChange={(e) => edit({ payor: e.target.value })}
-                  className={inputSingleClass}
-                />
-              </Field>
-            </div>
-            <p className={mutedText}>
-              Visas i annonser som når EU, enligt EU:s förordning om digitala
-              tjänster. Lämna tomt för att använda Facebook-sidans namn.
-            </p>
+          <div className="grid gap-4 p-6 sm:grid-cols-2">
+            <Field label="Annonsör" htmlFor="ads-beneficiary">
+              <input
+                id="ads-beneficiary"
+                type="text"
+                maxLength={100}
+                placeholder={pagePlaceholder}
+                value={draft.beneficiary}
+                onChange={(e) => edit({ beneficiary: e.target.value })}
+                className={inputSingleClass}
+              />
+            </Field>
+            <Field label="Betalare" htmlFor="ads-payor">
+              <input
+                id="ads-payor"
+                type="text"
+                maxLength={100}
+                placeholder={draft.beneficiary || pagePlaceholder}
+                value={draft.payor}
+                onChange={(e) => edit({ payor: e.target.value })}
+                className={inputSingleClass}
+              />
+            </Field>
           </div>
 
-          <div className="grid gap-4 p-6 sm:grid-cols-[1fr_8rem]">
-            <Field
-              label="Länder"
-              htmlFor="ads-country-input"
-              aside={`${draft.countries.length}/${MAX_AD_COUNTRIES}`}
-            >
+          <div className="grid items-start gap-4 p-6 sm:grid-cols-[1fr_8rem]">
+            <Field label="Länder" htmlFor="ads-country-input">
               <TagInput
                 id="ads-country-input"
                 tags={draft.countries}
@@ -150,11 +140,13 @@ export default function AdSettingsForm({
                   edit({ countries: countries.map((c) => c.toUpperCase()) })
                 }
                 max={MAX_AD_COUNTRIES}
-                placeholder="Landskod, t.ex. SE, NO"
+                placeholder="SE, NO …"
                 listLabel="Länder"
+                tagsBelow
+                showCount
               />
             </Field>
-            <Field label="Lägsta ålder" htmlFor="ads-age-min">
+            <Field label="Minsta ålder" htmlFor="ads-age-min">
               <input
                 id="ads-age-min"
                 type="number"
@@ -170,16 +162,16 @@ export default function AdSettingsForm({
           </div>
 
           <div className="grid gap-4 p-6 sm:grid-cols-2">
-            <Field label="Standardleverans">
+            <Field label="Leverans">
               <SegmentedControl
-                label="Standardleverans"
+                label="Leverans"
                 fullWidth
                 value={draft.defaultDeliveryMode}
                 onChange={(defaultDeliveryMode) => edit({ defaultDeliveryMode })}
                 options={DELIVERY_OPTIONS}
               />
             </Field>
-            <Field label="Standardbudget per dag" htmlFor="ads-default-budget">
+            <Field label="Dagsbudget" htmlFor="ads-default-budget">
               <input
                 id="ads-default-budget"
                 type="number"

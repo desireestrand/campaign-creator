@@ -56,6 +56,8 @@ export interface SocialAccountView {
   name: string;
   demo: boolean;
   tokenExpiresAt: string | null;
+  /** META_ADS only: the ad account currency (ISO code). */
+  currency: string | null;
 }
 
 export interface MetaPageView {

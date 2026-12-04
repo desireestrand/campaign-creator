@@ -18,6 +18,7 @@ export default function DataTable<Row>({
   onSort,
   emptyText,
   fixed = false,
+  minWidthClass = "min-w-180",
   children,
 }: {
   columns: Column<Row>[];
@@ -25,13 +26,15 @@ export default function DataTable<Row>({
   onSort: (col: Column<Row>) => void;
   emptyText?: string | null;
   fixed?: boolean;
+  /** Below this width the table scrolls instead of squeezing columns. */
+  minWidthClass?: string;
   children: ReactNode;
 }) {
   return (
     <div className={`${cardClass} overflow-hidden`}>
       <div className="overflow-x-auto">
         <table
-          className={`w-full min-w-180 text-left text-xs ${fixed ? "table-fixed" : ""}`}
+          className={`w-full ${minWidthClass} text-left text-xs ${fixed ? "table-fixed" : ""}`}
         >
           <SortableTableHead columns={columns} sort={sort} onSort={onSort} />
           <tbody className="divide-y divide-gray-200">

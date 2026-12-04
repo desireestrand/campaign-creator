@@ -1,13 +1,14 @@
 "use client";
 
 import type { Variant } from "@prisma/client";
+import { Square, SquareCheck } from "lucide-react";
 import Field from "@/components/ui/Field";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import {
   MIN_DAILY_BUDGET,
   type AdSettingsView,
 } from "@/validators/adSettingsValidator";
-import { badgeOwner, inputSingleClass, mutedText } from "@/utils/styles";
+import { inputSingleClass, mutedText, textPrimary } from "@/utils/styles";
 
 export interface MetaAdsAvailability {
   text: Record<Variant, boolean>;
@@ -16,67 +17,34 @@ export interface MetaAdsAvailability {
 
 export type AdDefaults = Pick<AdSettingsView, "defaultDailyBudget" | "defaultDeliveryMode">;
 
+type DeliveryMode = AdSettingsView["defaultDeliveryMode"];
+type StartMode = "now" | "scheduled";
+type EndMode = "open" | "7" | "14" | "30" | "custom";
+
 export interface MetaAdsPlan {
   textVariants: Variant[];
   imageVariants: Variant[];
-  deliveryMode: AdSettingsView["defaultDeliveryMode"];
+  deliveryMode: DeliveryMode;
   dailyBudget: string;
+  startMode: StartMode;
+  endMode: EndMode;
   /** datetime-local values (local time), "" when unset */
   scheduledFor: string;
   endsAt: string;
+  /** When the dialog opened; "now" for display and validation. */
+  openedAt: number;
+}
+
+export interface PlanIssue {
+  field: "budget" | "start" | "end";
+  message: string;
 }
 
 const VARIANTS: Variant[] = ["A", "B"];
-
-export function initialMetaAdsPlan(
-  available: MetaAdsAvailability,
-  defaults: AdDefaults,
-): MetaAdsPlan {
-  return {
-    textVariants: VARIANTS.filter((v) => available.text[v]),
-    imageVariants: VARIANTS.filter((v) => available.image[v]),
-    deliveryMode: defaults.defaultDeliveryMode,
-    dailyBudget: String(defaults.defaultDailyBudget),
-    scheduledFor: "",
-    endsAt: "",
-  };
-}
-
-export const comboCount = (plan: MetaAdsPlan) =>
-  plan.textVariants.length * plan.imageVariants.length;
-
-/** Swedish validation message, or "" when the plan can be published. */
-export function metaAdsPlanError(plan: MetaAdsPlan): string {
-  if (!plan.textVariants.length) return "Välj minst en text.";
-  if (!plan.imageVariants.length) return "Välj minst en bild.";
-  const budget = Number(plan.dailyBudget);
-  if (!Number.isInteger(budget) || budget < MIN_DAILY_BUDGET) {
-    return `Dagsbudgeten måste vara ett heltal på minst ${MIN_DAILY_BUDGET}.`;
-  }
-  if (plan.deliveryMode === "ALTERNATING" && !plan.endsAt) {
-    return "Växlande leverans kräver ett slutdatum.";
-  }
-  if (plan.endsAt) {
-    const start = plan.scheduledFor ? new Date(plan.scheduledFor) : new Date();
-    if (new Date(plan.endsAt) <= start) return "Slutdatum måste vara efter start.";
-  }
-  return "";
-}
-
-export function metaAdsPayload(plan: MetaAdsPlan) {
-  const iso = (v: string) => (v ? new Date(v).toISOString() : null);
-  return {
-    textVariants: plan.textVariants,
-    imageVariants: plan.imageVariants,
-    deliveryMode: plan.deliveryMode,
-    dailyBudget: Number(plan.dailyBudget),
-    scheduledFor: iso(plan.scheduledFor),
-    endsAt: iso(plan.endsAt),
-  };
-}
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const DELIVERY_OPTIONS: {
-  value: AdSettingsView["defaultDeliveryMode"];
+  value: DeliveryMode;
   label: string;
   title: string;
 }[] = [
@@ -92,142 +60,352 @@ export const DELIVERY_OPTIONS: {
   },
 ];
 
-function VariantToggle({
+const START_OPTIONS: { value: StartMode; label: string }[] = [
+  { value: "now", label: "Direkt" },
+  { value: "scheduled", label: "Schemalägg" },
+];
+
+const END_OPTIONS: { value: EndMode; label: string }[] = [
+  { value: "open", label: "Löpande" },
+  { value: "7", label: "7 dagar" },
+  { value: "14", label: "14 dagar" },
+  { value: "30", label: "30 dagar" },
+  { value: "custom", label: "Datum" },
+];
+
+/** datetime-local value for a timestamp, in local time. */
+function toLocalInput(ms: number) {
+  const offset = new Date(ms).getTimezoneOffset() * 60_000;
+  return new Date(ms - offset).toISOString().slice(0, 16);
+}
+
+function startMs(plan: MetaAdsPlan, now: number) {
+  return plan.startMode === "scheduled" && plan.scheduledFor
+    ? new Date(plan.scheduledFor).getTime()
+    : now;
+}
+
+function endMs(plan: MetaAdsPlan, now: number): number | null {
+  if (plan.endMode === "open") return null;
+  if (plan.endMode === "custom") {
+    return plan.endsAt ? new Date(plan.endsAt).getTime() : null;
+  }
+  return startMs(plan, now) + Number(plan.endMode) * DAY_MS;
+}
+
+export function initialMetaAdsPlan(
+  available: MetaAdsAvailability,
+  defaults: AdDefaults,
+): MetaAdsPlan {
+  return {
+    textVariants: VARIANTS.filter((v) => available.text[v]),
+    imageVariants: VARIANTS.filter((v) => available.image[v]),
+    deliveryMode: defaults.defaultDeliveryMode,
+    dailyBudget: String(defaults.defaultDailyBudget),
+    startMode: "now",
+    endMode: defaults.defaultDeliveryMode === "ALTERNATING" ? "14" : "open",
+    scheduledFor: "",
+    endsAt: "",
+    openedAt: Date.now(),
+  };
+}
+
+export const comboCount = (plan: MetaAdsPlan) =>
+  plan.textVariants.length * plan.imageVariants.length;
+
+/** First problem that blocks publishing, tied to the field it belongs to. */
+export function metaAdsPlanIssue(plan: MetaAdsPlan): PlanIssue | null {
+  const budget = Number(plan.dailyBudget);
+  if (!Number.isInteger(budget) || budget < MIN_DAILY_BUDGET) {
+    return { field: "budget", message: `Minst ${MIN_DAILY_BUDGET}, i heltal.` };
+  }
+  const now = plan.openedAt;
+  if (plan.startMode === "scheduled") {
+    if (!plan.scheduledFor) return { field: "start", message: "Välj starttid." };
+    if (startMs(plan, now) < now) {
+      return { field: "start", message: "Starttiden har passerat." };
+    }
+  }
+  if (plan.deliveryMode === "ALTERNATING" && plan.endMode === "open") {
+    return { field: "end", message: "Varannan gång kräver ett slut." };
+  }
+  if (plan.endMode === "custom" && !plan.endsAt) {
+    return { field: "end", message: "Välj slutdatum." };
+  }
+  const end = endMs(plan, now);
+  if (end !== null && end <= startMs(plan, now)) {
+    return { field: "end", message: "Slut måste vara efter start." };
+  }
+  return null;
+}
+
+/** Request body; preset durations count from the moment of publishing. */
+export function metaAdsPayload(plan: MetaAdsPlan) {
+  const end = endMs(plan, Date.now());
+  return {
+    textVariants: plan.textVariants,
+    imageVariants: plan.imageVariants,
+    deliveryMode: plan.deliveryMode,
+    dailyBudget: Number(plan.dailyBudget),
+    scheduledFor:
+      plan.startMode === "scheduled" && plan.scheduledFor
+        ? new Date(plan.scheduledFor).toISOString()
+        : null,
+    endsAt: end === null ? null : new Date(end).toISOString(),
+  };
+}
+
+/** Checkbox-style multi-select; at least one stays selected. */
+function VariantToggles({
   label,
-  checked,
-  disabled,
+  kind,
+  selected,
+  available,
   onChange,
 }: {
   label: string;
-  checked: boolean;
-  disabled: boolean;
-  onChange: (checked: boolean) => void;
+  kind: string;
+  selected: Variant[];
+  available: Record<Variant, boolean>;
+  onChange: (selected: Variant[]) => void;
 }) {
   return (
-    <label
-      className={`flex h-9 items-center gap-2 rounded-lg border px-3 text-xs font-medium ${
-        disabled
-          ? "cursor-not-allowed border-gray-200 text-gray-400"
-          : checked
-            ? "cursor-pointer border-pink-200 bg-pink-50 text-pink-700"
-            : "cursor-pointer border-gray-200 text-gray-700"
-      }`}
-      title={disabled ? `${label} finns inte än` : undefined}
-    >
-      <input
-        type="checkbox"
-        className="accent-pink-600"
-        checked={checked && !disabled}
-        disabled={disabled}
-        onChange={(e) => onChange(e.target.checked)}
-      />
-      {label}
-    </label>
+    <div role="group" aria-label={label} className="grid grid-cols-2 gap-2">
+      {VARIANTS.map((v) => {
+        const exists = available[v];
+        const on = exists && selected.includes(v);
+        const last = on && selected.length === 1;
+        const Icon = on ? SquareCheck : Square;
+        return (
+          <button
+            key={v}
+            type="button"
+            aria-pressed={on}
+            disabled={!exists}
+            title={!exists ? "Finns inte" : last ? "Minst en krävs" : undefined}
+            onClick={() => {
+              if (last) return;
+              onChange(
+                on
+                  ? selected.filter((x) => x !== v)
+                  : VARIANTS.filter((x) => x === v || selected.includes(x)),
+              );
+            }}
+            className={`inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition disabled:opacity-40 ${
+              on
+                ? "border-pink-200 bg-pink-50 text-pink-700"
+                : "border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:text-gray-900"
+            }`}
+          >
+            <Icon
+              className={`h-4 w-4 shrink-0 ${on ? "text-pink-600" : "text-gray-400"}`}
+              aria-hidden
+            />
+            {kind} {v}
+          </button>
+        );
+      })}
+    </div>
   );
 }
+
+function FieldError({
+  issue,
+  field,
+}: {
+  issue: PlanIssue | null;
+  field: PlanIssue["field"];
+}) {
+  if (issue?.field !== field) return null;
+  return (
+    <p id={`ads-${field}-error`} className="text-xs text-red-600">
+      {issue.message}
+    </p>
+  );
+}
+
+/** Invalid dates get a red border instead of an error line. */
+const dateInputClass = `${inputSingleClass} aria-invalid:border-red-400 aria-invalid:focus:border-red-500 aria-invalid:focus:ring-red-500`;
+
+const invalidProps =(issue: PlanIssue | null, field: PlanIssue["field"]) =>
+  issue?.field === field
+    ? { "aria-invalid": true, "aria-describedby": `ads-${field}-error` }
+    : {};
 
 export default function MetaAdsPlanForm({
   plan,
   available,
+  currency,
   disabled,
   onChange,
 }: {
   plan: MetaAdsPlan;
   available: MetaAdsAvailability;
+  /** Ad account currency (ISO code). */
+  currency: string | null;
   disabled: boolean;
   onChange: (plan: MetaAdsPlan) => void;
 }) {
-  const toggle = (key: "textVariants" | "imageVariants", v: Variant, on: boolean) =>
-    onChange({
-      ...plan,
-      [key]: on
-        ? VARIANTS.filter((x) => x === v || plan[key].includes(x))
-        : plan[key].filter((x) => x !== v),
-    });
+  const set = (patch: Partial<MetaAdsPlan>) => onChange({ ...plan, ...patch });
+  const issue = metaAdsPlanIssue(plan);
   const count = comboCount(plan);
+  const minInput = toLocalInput(plan.openedAt);
+
+  const money = (amount: number) =>
+    currency
+      ? new Intl.NumberFormat("sv-SE", {
+          style: "currency",
+          currency,
+          maximumFractionDigits: 0,
+        }).format(amount)
+      : new Intl.NumberFormat("sv-SE").format(amount);
+
+  const budget = Number(plan.dailyBudget);
+  const end = issue ? null : endMs(plan, plan.openedAt);
+  const days =
+    end === null
+      ? null
+      : Math.max(1, Math.ceil((end - startMs(plan, plan.openedAt)) / DAY_MS));
 
   return (
-    <fieldset disabled={disabled} className="mt-4 space-y-4">
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-medium text-gray-900">Varianter</span>
-          <span className={badgeOwner} aria-live="polite">
-            {count} {count === 1 ? "annonskombination skapas" : "annonskombinationer skapas"}
-          </span>
+    <fieldset disabled={disabled} className="space-y-4">
+      <Field
+        label="Varianter"
+        aside={`${plan.textVariants.length} ${plan.textVariants.length === 1 ? "text" : "texter"} × ${plan.imageVariants.length} ${plan.imageVariants.length === 1 ? "bild" : "bilder"} = ${count} ${count === 1 ? "annons" : "annonser"}`}
+      >
+        <div className="grid gap-2 sm:grid-cols-2">
+          <VariantToggles
+            label="Texter"
+            kind="Text"
+            selected={plan.textVariants}
+            available={available.text}
+            onChange={(textVariants) => set({ textVariants })}
+          />
+          <VariantToggles
+            label="Bilder"
+            kind="Bild"
+            selected={plan.imageVariants}
+            available={available.image}
+            onChange={(imageVariants) => set({ imageVariants })}
+          />
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {VARIANTS.map((v) => (
-            <VariantToggle
-              key={`text-${v}`}
-              label={`Text ${v}`}
-              checked={plan.textVariants.includes(v)}
-              disabled={!available.text[v]}
-              onChange={(on) => toggle("textVariants", v, on)}
-            />
-          ))}
-          {VARIANTS.map((v) => (
-            <VariantToggle
-              key={`image-${v}`}
-              label={`Bild ${v}`}
-              checked={plan.imageVariants.includes(v)}
-              disabled={!available.image[v]}
-              onChange={(on) => toggle("imageVariants", v, on)}
-            />
-          ))}
-        </div>
-      </div>
-
-      <Field label="Leverans">
-        <SegmentedControl
-          label="Leverans"
-          fullWidth
-          value={plan.deliveryMode}
-          onChange={(deliveryMode) => onChange({ ...plan, deliveryMode })}
-          options={DELIVERY_OPTIONS}
-        />
       </Field>
 
-      <Field label="Dagsbudget" htmlFor="ads-budget">
-        <input
-          id="ads-budget"
-          type="number"
-          inputMode="numeric"
-          min={MIN_DAILY_BUDGET}
-          step={1}
-          value={plan.dailyBudget}
-          onChange={(e) => onChange({ ...plan, dailyBudget: e.target.value })}
-          className={inputSingleClass}
-        />
-      </Field>
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Start (valfritt)" htmlFor="ads-start">
-          <input
-            id="ads-start"
-            type="datetime-local"
-            value={plan.scheduledFor}
-            onChange={(e) => onChange({ ...plan, scheduledFor: e.target.value })}
-            className={inputSingleClass}
+      <div className="grid items-start gap-4 sm:grid-cols-[2fr_3fr]">
+        <Field label="Leverans">
+          <SegmentedControl
+            label="Leverans"
+            fullWidth
+            value={plan.deliveryMode}
+            onChange={(deliveryMode) =>
+              set({
+                deliveryMode,
+                ...(deliveryMode === "ALTERNATING" &&
+                  plan.endMode === "open" && { endMode: "14" as const }),
+              })
+            }
+            options={DELIVERY_OPTIONS}
           />
         </Field>
-        <Field
-          label={plan.deliveryMode === "ALTERNATING" ? "Slut" : "Slut (valfritt)"}
-          htmlFor="ads-end"
-        >
-          <input
-            id="ads-end"
-            type="datetime-local"
-            value={plan.endsAt}
-            onChange={(e) => onChange({ ...plan, endsAt: e.target.value })}
-            className={inputSingleClass}
-          />
+        <Field label="Dagsbudget" htmlFor="ads-budget">
+          <div className="relative">
+            <input
+              id="ads-budget"
+              type="number"
+              inputMode="numeric"
+              min={MIN_DAILY_BUDGET}
+              step={1}
+              value={plan.dailyBudget}
+              onChange={(e) => set({ dailyBudget: e.target.value })}
+              className={`${inputSingleClass} ${currency ? "pr-12" : ""}`}
+              {...invalidProps(issue, "budget")}
+            />
+            {currency && (
+              <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-gray-400">
+                {currency}
+              </span>
+            )}
+          </div>
+          <FieldError issue={issue} field="budget" />
         </Field>
       </div>
 
-      <p className={mutedText}>
-        Kampanjen skapas pausad hos Meta och startas i Ads Manager. Målgrupp och
-        annonsör ställs in under Inställningar.
-      </p>
+      <div className="grid items-start gap-4 sm:grid-cols-[2fr_3fr]">
+        <div className="space-y-2">
+          <Field label="Start">
+            <SegmentedControl
+              label="Start"
+              fullWidth
+              value={plan.startMode}
+              onChange={(startMode) => set({ startMode })}
+              options={START_OPTIONS}
+            />
+          </Field>
+          {plan.startMode === "scheduled" && (
+            <input
+              id="ads-start"
+              aria-label="Starttid"
+              type="datetime-local"
+              min={minInput}
+              value={plan.scheduledFor}
+              onChange={(e) => set({ scheduledFor: e.target.value })}
+              className={dateInputClass}
+              aria-invalid={!!plan.scheduledFor && issue?.field === "start"}
+              title={issue?.field === "start" ? issue.message : undefined}
+            />
+          )}
+        </div>
+        <div className="space-y-2">
+          <Field label="Slut">
+            <SegmentedControl
+              label="Slut"
+              fullWidth
+              value={plan.endMode}
+              onChange={(endMode) => set({ endMode })}
+              options={END_OPTIONS.filter(
+                (o) => o.value !== "open" || plan.deliveryMode !== "ALTERNATING",
+              )}
+            />
+          </Field>
+          {plan.endMode === "custom" && (
+            <input
+              id="ads-end"
+              aria-label="Slutdatum"
+              type="datetime-local"
+              min={
+                plan.startMode === "scheduled" && plan.scheduledFor
+                  ? plan.scheduledFor
+                  : minInput
+              }
+              value={plan.endsAt}
+              onChange={(e) => set({ endsAt: e.target.value })}
+              className={dateInputClass}
+              aria-invalid={!!plan.endsAt && issue?.field === "end"}
+              title={issue?.field === "end" ? issue.message : undefined}
+            />
+          )}
+        </div>
+      </div>
+
+      <div
+        aria-live="polite"
+        className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 tabular-nums"
+      >
+        <span className={textPrimary}>
+          {count} {count === 1 ? "annons" : "annonser"}
+        </span>
+        <span className={mutedText}>
+          {Number.isFinite(budget) && budget > 0 ? `${money(budget)}/dag` : "–"}
+          {days !== null && (
+            <>
+              {" · "}
+              {days} {days === 1 ? "dag" : "dagar"}
+              {" · "}
+              <span className={textPrimary}>≈ {money(budget * days)}</span>
+            </>
+          )}
+        </span>
+      </div>
     </fieldset>
   );
 }

@@ -5,6 +5,7 @@ import { SLUG_NOTICE_COOKIE, slugNoticeKey } from "@/lib/slugNotice";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import PageWrapper, { type PageWidth } from "@/components/layout/PageWrapper";
+import SectionSidebar, { type SectionNavItem } from "@/components/layout/SectionSidebar";
 import SlugStatusNotice from "@/components/workspace/SlugStatusNotice";
 import { canDeleteOwnAccount } from "@/database/users";
 import { getTenantSlugStatus, getWorkspaceHeader } from "@/database/tenants";
@@ -18,6 +19,7 @@ export default async function WorkspaceShell({
   showNav = true,
   slugNotice = true,
   width = "narrow",
+  sidebar,
   children,
 }: {
   user: CurrentUser;
@@ -25,6 +27,8 @@ export default async function WorkspaceShell({
   showNav?: boolean;
   slugNotice?: boolean;
   width?: PageWidth;
+  /** Section menu (admin-style) shown left of the content. */
+  sidebar?: { items: SectionNavItem[]; label: string; keepQuery?: boolean };
   children: ReactNode;
 }) {
   const [workspace, canDeleteAccount, slugStatus, cookieStore] =
@@ -55,13 +59,16 @@ export default async function WorkspaceShell({
         canDeleteAccount={canDeleteAccount}
         adminHref={isSuperAdmin(user) ? rootUrl("/admin") : undefined}
       />
-      <PageWrapper width={width}>
-        {showSlugNotice && dismissKey && (
-          <SlugStatusNotice {...slugStatus} dismissKey={dismissKey} />
-        )}
-        {children}
-      </PageWrapper>
-      <Footer />
+      {sidebar && <SectionSidebar {...sidebar} />}
+      <div className={`flex flex-1 flex-col ${sidebar ? "lg:pl-64" : ""}`}>
+        <PageWrapper width={width}>
+          {showSlugNotice && dismissKey && (
+            <SlugStatusNotice {...slugStatus} dismissKey={dismissKey} />
+          )}
+          {children}
+        </PageWrapper>
+        <Footer />
+      </div>
     </div>
   );
 }

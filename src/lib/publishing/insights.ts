@@ -269,6 +269,7 @@ export function toInsightView(p: PublicationWithLatestStat): PublicationInsightV
     campaignTitle: p.campaign.title,
     imageUrl:
       (p.imageVariant === "B" && p.campaign.imageUrlB) || p.campaign.imageUrl,
+    adTestId: p.adTestId,
     stats: stat
       ? {
           views: stat.views,

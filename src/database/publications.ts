@@ -34,6 +34,7 @@ export interface NewAdPublication {
   accountName: string;
   externalId: string;
   adSetId: string | null;
+  adTestId: string;
   permalink: string | null;
   textVariant: Variant;
   imageVariant: Variant;

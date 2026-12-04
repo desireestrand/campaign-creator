@@ -5,6 +5,7 @@ const WIDTHS = {
   narrow: "max-w-2xl",
   default: "max-w-4xl",
   wide: "max-w-5xl",
+  full: "max-w-7xl",
 } as const;
 
 export type PageWidth = keyof typeof WIDTHS;

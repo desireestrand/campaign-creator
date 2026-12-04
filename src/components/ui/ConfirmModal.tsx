@@ -21,10 +21,12 @@ export default function ConfirmModal({
   variant = "danger",
   pending = false,
   confirmDisabled = false,
+  size = "md",
   children,
   onConfirm,
   onClose,
 }: {
+  size?: "md" | "lg";
   isOpen: boolean;
   title: string;
   description?: string;
@@ -53,7 +55,7 @@ export default function ConfirmModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-title"
-        className={`${cardClass} w-full max-w-md overflow-hidden text-xs shadow-xl`}
+        className={`${cardClass} w-full ${size === "lg" ? "max-w-2xl" : "max-w-md"} overflow-hidden text-xs shadow-xl`}
       >
         <div className="space-y-4 p-6">
           <div className="space-y-1.5">
