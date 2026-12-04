@@ -8,7 +8,7 @@ import {
   MIN_DAILY_BUDGET,
   type AdSettingsView,
 } from "@/validators/adSettingsValidator";
-import { inputSingleClass, mutedText, textPrimary } from "@/utils/styles";
+import { inputSingleClass, mutedText, subtleText, textPrimary } from "@/utils/styles";
 
 export interface MetaAdsAvailability {
   text: Record<Variant, boolean>;
@@ -270,8 +270,12 @@ export default function MetaAdsPlanForm({
   return (
     <fieldset disabled={disabled} className="space-y-4">
       <Field
-        label="Varianter"
-        aside={`${plan.textVariants.length} ${plan.textVariants.length === 1 ? "text" : "texter"} × ${plan.imageVariants.length} ${plan.imageVariants.length === 1 ? "bild" : "bilder"} = ${count} ${count === 1 ? "annons" : "annonser"}`}
+        label={
+          <>
+            Varianter
+            <span className={`ml-1 font-normal ${subtleText}`}>({count})</span>
+          </>
+        }
       >
         <div className="grid gap-2 sm:grid-cols-2">
           <VariantToggles

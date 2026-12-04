@@ -1,8 +1,15 @@
 "use client";
 
 import { useId, useState } from "react";
-import { ChevronDown, ExternalLink, Lightbulb, Pause, Play, Trophy } from "lucide-react";
-import CardHeader from "@/components/ui/CardHeader";
+import {
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  Lightbulb,
+  Pause,
+  Play,
+  Trophy,
+} from "lucide-react";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import {
   cellActions,
@@ -31,6 +38,10 @@ import {
   buttonSecondary,
   buttonSm,
   cardClass,
+  cardHeaderTitle,
+  cardIcon,
+  iconButton,
+  subtleText,
   textMeta,
   textPrimary,
 } from "@/utils/styles";
@@ -189,75 +200,110 @@ export default function AdTestLeaderboard({
     confirm &&
     confirmCopy(confirm, { campaignRunning: !!live && !campaignPaused, anyAdActive });
 
+  const showNotice = !!live && hasRunningAds && (campaignPaused || !anyAdActive);
+  const showInsights = expanded && insights.length > 0;
+  // The header only gets a bottom border when something is shown below it.
+  const hasBody = showNotice || showInsights || visible.length > 0;
+  const toggle = () => setExpanded((v) => !v);
+
+  const heading = (
+    <>
+      <span className={cardIcon}>
+        <Trophy className="h-3.5 w-3.5" aria-hidden />
+      </span>
+      <h2 className={`min-w-0 truncate ${cardHeaderTitle}`}>
+        {title}
+        <span className={`ml-1 font-normal ${subtleText}`}>
+          ({summary.permutations.length})
+        </span>
+        {meta && <span className={`ml-1.5 font-normal ${subtleText}`}>· {meta}</span>}
+      </h2>
+    </>
+  );
+
   return (
     <section className={`${cardClass} overflow-hidden text-xs`}>
-      <CardHeader
-        title={title}
-        meta={meta}
-        icon={Trophy}
-        count={summary.permutations.length}
-        action={
-          <span className="flex items-center gap-2">
-            {adsManagerLink && (
-              <a
-                href={adsManagerLink}
-                target="_blank"
-                rel="noreferrer"
-                className={`${buttonGhost} ${buttonSm}`}
-              >
-                <ExternalLink className="h-3 w-3" aria-hidden />
-                Öppna i Ads Manager
-              </a>
-            )}
-            {live && hasRunningAds && (
-              <button
-                type="button"
-                onClick={() =>
-                  ask({ kind: "campaign", status: campaignPaused ? "ACTIVE" : "PAUSED" })
-                }
-                className={`${campaignPaused ? buttonPrimary : buttonSecondary} ${buttonSm}`}
-              >
-                {campaignPaused ? (
-                  <Play className="h-3 w-3" aria-hidden />
-                ) : (
-                  <Pause className="h-3 w-3" aria-hidden />
-                )}
-                {campaignPaused ? "Starta kampanj" : "Pausa kampanj"}
-              </button>
-            )}
-            {hasDetails && (
-              <button
-                type="button"
-                aria-expanded={expanded}
-                aria-controls={detailsId}
-                onClick={() => setExpanded((v) => !v)}
-                className={`${buttonGhost} ${buttonSm}`}
-              >
-                {expanded ? "Dölj" : "Visa alla"}
-                <ChevronDown
-                  className={`h-3.5 w-3.5 transition-transform ${expanded ? "rotate-180" : ""}`}
-                  aria-hidden
-                />
-              </button>
-            )}
-          </span>
-        }
-      />
+      <div
+        className={`flex h-14 items-center justify-between gap-4 px-6 ${
+          hasBody ? "border-b border-gray-200" : ""
+        }`}
+      >
+        {hasDetails ? (
+          <button
+            type="button"
+            onClick={toggle}
+            aria-expanded={expanded}
+            aria-controls={detailsId}
+            className="flex h-full min-w-0 flex-1 items-center gap-2.5 text-left"
+          >
+            {heading}
+          </button>
+        ) : (
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">{heading}</div>
+        )}
 
-      {live && hasRunningAds && (campaignPaused || !anyAdActive) && (
-        <div className="border-b border-gray-200 px-6 py-4">
+        <div className="flex shrink-0 items-center gap-1">
+          {adsManagerLink && (
+            <a
+              href={adsManagerLink}
+              target="_blank"
+              rel="noreferrer"
+              className={`${buttonGhost} ${buttonSm}`}
+            >
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+              Öppna i Ads Manager
+            </a>
+          )}
+          {live && hasRunningAds && (
+            <button
+              type="button"
+              onClick={() =>
+                ask({ kind: "campaign", status: campaignPaused ? "ACTIVE" : "PAUSED" })
+              }
+              className={`${campaignPaused ? buttonPrimary : buttonSecondary} ${buttonSm}`}
+            >
+              {campaignPaused ? (
+                <Play className="h-3.5 w-3.5" aria-hidden />
+              ) : (
+                <Pause className="h-3.5 w-3.5" aria-hidden />
+              )}
+              {campaignPaused ? "Starta kampanj" : "Pausa kampanj"}
+            </button>
+          )}
+          {hasDetails && (
+            <button
+              type="button"
+              onClick={toggle}
+              aria-expanded={expanded}
+              aria-controls={detailsId}
+              aria-label={expanded ? `Fäll ihop ${title}` : `Fäll ut ${title}`}
+              className={`${iconButton} ml-2`}
+            >
+              {expanded ? (
+                <ChevronUp className="h-4 w-4" aria-hidden />
+              ) : (
+                <ChevronDown className="h-4 w-4" aria-hidden />
+              )}
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div id={detailsId} className="divide-y divide-gray-200">
+      {showNotice && (
+        <div className="px-6 py-4">
           <Notice tone="warning" icon={Pause}>
             {campaignPaused && !anyAdActive
-              ? "Kampanjen och alla annonser är pausade. Ingen budget används förrän du startar kampanjen och aktiverar minst en annons under Visa alla."
+              ? "Kampanjen och alla annonser är pausade. Ingen budget används förrän du startar kampanjen och aktiverar minst en annons (fäll ut testet)."
               : campaignPaused
                 ? "Kampanjen är pausad hos Meta. Inga annonser visas och ingen budget används förrän du startar den."
-                : "Alla annonser är pausade. Aktivera en annons under Visa alla för att börja visa den."}
+                : "Alla annonser är pausade. Fäll ut testet och aktivera en annons för att börja visa den."}
           </Notice>
         </div>
       )}
 
-      {expanded && insights.length > 0 && (
-        <div className="border-b border-gray-200 px-6 py-4">
+      {showInsights && (
+        <div className="px-6 py-4">
           <Notice tone="info" icon={Lightbulb}>
             {insights.map((s) => `${s}.`).join(" ")}
           </Notice>
@@ -265,7 +311,7 @@ export default function AdTestLeaderboard({
       )}
 
       {visible.length > 0 && (
-      <div id={detailsId} className="overflow-x-auto">
+      <div className="overflow-x-auto">
         <table className="w-full min-w-120 table-fixed text-left text-xs">
           <thead className="border-b border-gray-200 bg-gray-50 text-gray-600">
             <tr>
@@ -343,6 +389,7 @@ export default function AdTestLeaderboard({
         </table>
       </div>
       )}
+      </div>
 
       <ConfirmModal
         isOpen={!!confirm}
