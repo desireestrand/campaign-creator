@@ -21,7 +21,13 @@ const AD_ACCOUNT_ACTIVE = 1;
 type Params = Record<string, string>;
 
 interface GraphError {
-  error?: { message?: string; error_user_msg?: string; code?: number };
+  error?: {
+    message?: string;
+    error_user_title?: string;
+    error_user_msg?: string;
+    code?: number;
+    error_subcode?: number;
+  };
 }
 
 export async function graphRequest<T>(
@@ -36,9 +42,15 @@ export async function graphRequest<T>(
   });
   const data = (await res.json().catch(() => ({}))) as T & GraphError;
   if (!res.ok || data.error) {
-    const message =
-      data.error?.error_user_msg || data.error?.message || res.statusText;
-    throw new AppError(502, "META_API_ERROR", `Meta svarade: ${message}`);
+    const err = data.error;
+    const detail = [
+      err?.error_user_title,
+      err?.error_user_msg || err?.message || res.statusText,
+      err?.code && `(code ${err.code}${err.error_subcode ? `, subcode ${err.error_subcode}` : ""})`,
+    ]
+      .filter(Boolean)
+      .join(" – ");
+    throw new AppError(502, "META_API_ERROR", `Meta svarade: ${detail}`);
   }
   return data;
 }

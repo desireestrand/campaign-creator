@@ -428,7 +428,7 @@ export default function PerformanceDashboard({
                   <td className={`${r.stats ? cellData : cellMeta} text-right`}>
                     {r.stats ? count.format(r.stats.clicks) : "–"}
                   </td>
-                  <td className={`${cellClass} !pl-10`}>
+                  <td className={`${cellClass} pl-10!`}>
                     <span className={badge.className}>{badge.label}</span>
                   </td>
                   <td className={cellActions}>

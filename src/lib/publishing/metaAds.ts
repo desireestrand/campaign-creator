@@ -43,7 +43,10 @@ export interface Permutation {
 }
 
 /** Cartesian product of the selected variants: up to A+A, A+B, B+A, B+B. */
-export function permutations(texts: Variant[], images: Variant[]): Permutation[] {
+export function permutations(
+  texts: Variant[],
+  images: Variant[],
+): Permutation[] {
   const unique = (v: Variant[]) => [...new Set(v)].sort();
   return unique(texts).flatMap((text) =>
     unique(images).map((image) => ({ text, image })),
@@ -89,9 +92,15 @@ function alternatingSchedule(index: number, count: number) {
 }
 
 type AdCampaign = NonNullable<Awaited<ReturnType<typeof getCampaignForAds>>>;
-type AdAccount = NonNullable<Awaited<ReturnType<typeof getSelectedMetaAdAccount>>>;
+type AdAccount = NonNullable<
+  Awaited<ReturnType<typeof getSelectedMetaAdAccount>>
+>;
 
-async function loadInputs(tenantId: string, campaignId: string, options: MetaAdsOptions) {
+async function loadInputs(
+  tenantId: string,
+  campaignId: string,
+  options: MetaAdsOptions,
+) {
   const account = await getSelectedMetaAdAccount(tenantId);
   if (!account) {
     throw badRequest(
@@ -99,7 +108,8 @@ async function loadInputs(tenantId: string, campaignId: string, options: MetaAds
       "SOCIAL_ACCOUNT_MISSING",
     );
   }
-  if (!account.active) throw badRequest("Annonskontot är inte aktivt hos Meta.");
+  if (!account.active)
+    throw badRequest("Annonskontot är inte aktivt hos Meta.");
 
   const campaign = await getCampaignForAds(tenantId, campaignId);
   if (!campaign) throw notFound("Kampanjen hittades inte");
@@ -114,7 +124,9 @@ async function loadInputs(tenantId: string, campaignId: string, options: MetaAds
   }
   for (const variant of new Set(combos.map((c) => c.image))) {
     if (!(variant === "A" ? campaign.imageUrl : campaign.imageUrlB)) {
-      throw badRequest(`Bild ${variant} saknas. Skapa bilden innan du publicerar.`);
+      throw badRequest(
+        `Bild ${variant} saknas. Skapa bilden innan du publicerar.`,
+      );
     }
   }
   if (options.deliveryMode === "ALTERNATING" && !options.endsAt) {
@@ -127,7 +139,9 @@ function linkFor(campaign: AdCampaign, text: Variant) {
   const post = campaign.posts.find((p) => p.variant === text);
   const link = post?.link || campaign.ctaLink || campaign.tenant.website;
   if (!link) {
-    throw badRequest("Annonsen behöver en länk. Lägg till en länk i kampanjen eller en webbplats i profilen.");
+    throw badRequest(
+      "Annonsen behöver en länk. Lägg till en länk i kampanjen eller en webbplats i profilen.",
+    );
   }
   return withProtocol(link);
 }
@@ -169,15 +183,15 @@ async function publishLive(
   for (const variant of new Set(combos.map((c) => c.image))) {
     const url = variant === "A" ? campaign.imageUrl : campaign.imageUrlB;
     const jpeg = await campaignJpeg(url!);
-    const res = await graphRequest<{ images: Record<string, { hash: string }> }>(
-      `${GRAPH}/${act}/adimages`,
-      {
-        method: "POST",
-        params: { bytes: jpeg.toString("base64"), access_token: token },
-      },
-    );
+    const res = await graphRequest<{
+      images: Record<string, { hash: string }>;
+    }>(`${GRAPH}/${act}/adimages`, {
+      method: "POST",
+      params: { bytes: jpeg.toString("base64"), access_token: token },
+    });
     const hash = Object.values(res.images)[0]?.hash;
-    if (!hash) throw new AppError(502, "META_API_ERROR", "Meta returnerade ingen bild");
+    if (!hash)
+      throw new AppError(502, "META_API_ERROR", "Meta returnerade ingen bild");
     imageHashes.set(variant, hash);
   }
 
@@ -191,7 +205,10 @@ async function publishLive(
   });
 
   try {
-    const start = options.scheduledFor && options.scheduledFor > new Date() ? options.scheduledFor : null;
+    const start =
+      options.scheduledFor && options.scheduledFor > new Date()
+        ? options.scheduledFor
+        : null;
     const adSetBase = {
       campaign_id: metaCampaign.id,
       billing_event: "IMPRESSIONS",
@@ -223,7 +240,10 @@ async function publishLive(
     } else {
       const days = Math.max(
         1,
-        Math.ceil((options.endsAt!.getTime() - (start ?? new Date()).getTime()) / DAY_MS),
+        Math.ceil(
+          (options.endsAt!.getTime() - (start ?? new Date()).getTime()) /
+            DAY_MS,
+        ),
       );
       const lifetime = Math.round((budgetMinor * days) / combos.length);
       adSetIds = [];
@@ -233,7 +253,9 @@ async function publishLive(
           name: permutationName(campaign.title, combo),
           lifetime_budget: String(lifetime),
           pacing_type: JSON.stringify(["day_parting"]),
-          adset_schedule: JSON.stringify(alternatingSchedule(index, combos.length)),
+          adset_schedule: JSON.stringify(
+            alternatingSchedule(index, combos.length),
+          ),
         });
         adSetIds.push(adSet.id);
       }
@@ -247,7 +269,8 @@ async function publishLive(
         name: permutationName(campaign.title, combo),
         object_story_spec: JSON.stringify({
           page_id: page.externalId,
-          ...(instagram && !instagram.demo && { instagram_user_id: instagram.externalId }),
+          ...(instagram &&
+            !instagram.demo && { instagram_user_id: instagram.externalId }),
           link_data: {
             link,
             message: text.bodyText,
@@ -295,14 +318,26 @@ export async function publishMetaAds(
   campaignId: string,
   options: MetaAdsOptions,
 ): Promise<PublicationView[]> {
-  const { account, campaign, combos } = await loadInputs(tenantId, campaignId, options);
+  const { account, campaign, combos } = await loadInputs(
+    tenantId,
+    campaignId,
+    options,
+  );
   // Validate links before anything is created at Meta.
   for (const combo of combos) linkFor(campaign, combo.text);
   const adTestId = randomUUID();
 
-  if (account.demo) {
+  const sandboxId = process.env.META_SANDBOX_AD_ACCOUNT_ID?.trim();
+  const isSandbox =
+    Boolean(sandboxId) &&
+    account.adAccountId === (sandboxId!.startsWith("act_") ? sandboxId : `act_${sandboxId}`);
+
+  if (account.demo || isSandbox) {
     await sleep(900);
-    const adSetId = options.deliveryMode === "SIMULTANEOUS" ? `demo-adset-${randomUUID()}` : null;
+    const adSetId =
+      options.deliveryMode === "SIMULTANEOUS"
+        ? `demo-adset-${randomUUID()}`
+        : null;
     const rows = await createAdPublications(
       combos.map((combo) => ({
         campaignId,
@@ -323,17 +358,28 @@ export async function publishMetaAds(
   }
 
   try {
-    const rows = await publishLive(tenantId, account, campaign, combos, options, adTestId);
+    const rows = await publishLive(
+      tenantId,
+      account,
+      campaign,
+      combos,
+      options,
+      adTestId,
+    );
     return (await createAdPublications(rows)).map(toPublicationView);
   } catch (error) {
-    if (error instanceof AppError && error.code !== "META_API_ERROR") throw error;
+    if (error instanceof AppError && error.code !== "META_API_ERROR")
+      throw error;
     console.error("[publish] META_ADS failed:", error);
     const failed = await createFailedAdPublication({
       campaignId,
       demo: false,
       accountName: account.name,
       deliveryMode: options.deliveryMode,
-      error: error instanceof AppError ? error.message : "Publiceringen misslyckades",
+      error:
+        error instanceof AppError
+          ? error.message
+          : "Publiceringen misslyckades",
     });
     return [toPublicationView(failed)];
   }
