@@ -88,7 +88,6 @@ const TONE_BADGE: Record<AdStatusTone, string> = {
   danger: badgeDanger,
 };
 
-/** Ads also show Meta's effective status, e.g. "Kampanj pausad". */
 function statusBadge(r: Row) {
   if (r.platform !== "META_ADS") return STATUS_BADGE[r.status];
   const info = adStatusInfo(r);
@@ -97,7 +96,6 @@ function statusBadge(r: Row) {
 
 const views = (r: Row) => r.stats?.views ?? 0;
 
-// Fixed widths; the post column takes the rest. Status gets extra left room after the numbers.
 const COLUMNS: Column<Row>[] = [
   { label: "Inlägg", sort: (r) => r.campaignTitle },
   { label: "Publicerad", sort: (r) => r.createdAt, firstDir: "desc", className: "w-32" },
@@ -158,7 +156,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const POSTS_PAGE = 25;
 const TESTS_PAGE = 10;
 
-/** First `size` items, growing on "Visa fler"; starts over when resetKey changes. */
 function usePaged<T>(items: T[], resetKey: string, size: number) {
   const [page, setPage] = useState({ key: resetKey, count: size });
   const count = page.key === resetKey ? page.count : size;
@@ -187,7 +184,6 @@ export default function PerformanceDashboard({
   initialPublications,
   initialCampaignId,
 }: {
-  /** Which list to show; the KPIs and filters are shared. */
   section: PerformanceSection;
   initialPublications: Row[];
   initialCampaignId: string | null;
@@ -196,11 +192,9 @@ export default function PerformanceDashboard({
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [channelFilter, setChannel] = useState<ChannelFilter>("ALL");
-  // A/B tests are Meta ads only, so that page has no channel filter.
   const channel: ChannelFilter = section === "tests" ? "META_ADS" : channelFilter;
   const [campaignId, setCampaignId] = useState(initialCampaignId ?? "");
   const [period, setPeriod] = useState<Period>("30");
-  // Reference time for the period filter; moves forward on each refresh.
   const [now, setNow] = useState(() => Date.now());
 
   async function refresh() {
@@ -220,7 +214,6 @@ export default function PerformanceDashboard({
     }
   }
 
-  // The server render shows stored numbers; fetch fresh ones once on load.
   const loaded = useRef(false);
   useEffect(() => {
     if (loaded.current || !initialPublications.length) return;

@@ -71,6 +71,7 @@ enum PublicationStatus {
   FAILED
 }
 
+/// A customer organization (brand) whose profile, connections and campaigns everything else belongs to.
 model Tenant {
   id                String          @id @default(cuid())
   name              String
@@ -96,10 +97,12 @@ model Tenant {
   socialAccounts    SocialAccount[]
   metaPages         MetaPage[]
   metaAdAccounts    MetaAdAccount[]
+  metaPageId        String?
   metaAdAccountId   String?
   createdAt         DateTime        @default(now())
 }
 
+/// A tenant's own AI model and API key, overriding the app-wide defaults.
 model TenantAiConfig {
   id              String   @id @default(cuid())
   tenantId        String   @unique
@@ -109,13 +112,12 @@ model TenantAiConfig {
   updatedAt       DateTime @updatedAt
 }
 
+/// A tenant's Meta Ads defaults: audience, budget, delivery mode and EU DSA beneficiary/payor.
 model TenantAdSettings {
   id                  String         @id @default(cuid())
   tenantId            String         @unique
   tenant              Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  /// EU DSA "who the ad promotes"; null uses the connected Facebook Page's name.
   beneficiary         String?
-  /// EU DSA "who pays"; null uses the beneficiary.
   payor               String?
   countries           String[]
   ageMin              Int
@@ -124,6 +126,7 @@ model TenantAdSettings {
   updatedAt           DateTime       @updatedAt
 }
 
+/// Facebook Pages (with linked Instagram) a tenant can publish to; Tenant.metaPageId is the selected one.
 model MetaPage {
   id                   String  @id @default(cuid())
   tenantId             String
@@ -138,6 +141,7 @@ model MetaPage {
   @@unique([tenantId, pageId])
 }
 
+/// Meta ad accounts a tenant can advertise from; Tenant.metaAdAccountId is the selected one.
 model MetaAdAccount {
   id                   String    @id @default(cuid())
   tenantId             String
@@ -153,6 +157,7 @@ model MetaAdAccount {
   @@unique([tenantId, adAccountId])
 }
 
+/// A connected account on a platform without a list to choose from (Threads), with its access token.
 model SocialAccount {
   id                   String    @id @default(cuid())
   tenantId             String
@@ -167,6 +172,7 @@ model SocialAccount {
   @@unique([tenantId, platform])
 }
 
+/// Links users to the tenants they belong to, with their role there.
 model Membership {
   id        String     @id @default(cuid())
   userId    String
@@ -180,6 +186,7 @@ model Membership {
   @@index([tenantId])
 }
 
+/// A person who can log in, including invite and verification tokens.
 model User {
   id             String       @id @default(cuid())
   email          String       @unique
@@ -198,6 +205,7 @@ model User {
   @@index([status])
 }
 
+/// A marketing campaign: the brief, images and the generated posts per channel.
 model Campaign {
   id           String        @id @default(cuid())
   tenantId     String
@@ -218,6 +226,7 @@ model Campaign {
   @@index([tenantId, createdAt])
 }
 
+/// One publish of a campaign to a channel; for Meta Ads, one ad (A/B permutation) with its status.
 model Publication {
   id             String            @id @default(cuid())
   campaignId     String
@@ -230,14 +239,9 @@ model Publication {
   error          String?
   externalId     String?
   adSetId        String?
-  /// META_ADS: shared by every ad created in one publish, i.e. one A/B test.
   adTestId       String?
-  /// META_ADS (live): the Meta campaign the ad belongs to; one per A/B test.
   metaCampaignId String?
-  /// META_ADS (live): that campaign's own status (ACTIVE/PAUSED), the same on every ad of the test.
   metaCampaignStatus String?
-  /// META_ADS: Meta's computed effective_status at the last sync, e.g. CAMPAIGN_PAUSED.
-  /// `status` is the ad's own on/off state.
   effectiveStatus String?
   textVariant    Variant?
   imageVariant   Variant?
@@ -253,6 +257,7 @@ model Publication {
   @@index([campaignId, platform, createdAt])
 }
 
+/// Snapshots of a publication's lifetime results, recorded at each insights sync.
 model PublicationStat {
   id            String      @id @default(cuid())
   publicationId String
@@ -273,6 +278,7 @@ model PublicationStat {
   @@index([publicationId, recordedAt])
 }
 
+/// Generated copy for one campaign, platform and A/B variant.
 model Post {
   id           String   @id @default(cuid())
   campaignId   String
@@ -292,6 +298,7 @@ model Post {
   @@unique([campaignId, platform, variant])
 }
 
+/// Single row of app-wide settings: AI, storage and Meta/Threads app credentials.
 model AppSettings {
   id                         String   @id @default("global")
   promptKeywords             String[] @default([])
@@ -309,6 +316,7 @@ model AppSettings {
   threadsAppSecretEncrypted  String?
 }
 
+/// Request counters per key, for rate limiting.
 model RateLimit {
   key     String   @id
   count   Int

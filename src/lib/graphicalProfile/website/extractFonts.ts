@@ -76,7 +76,6 @@ function fontFileUrls(
     try {
       urls.set(stripQuotes(family).toLowerCase(), new URL(href, baseUrl).href);
     } catch {
-      // ignore unresolvable src
     }
   }
   return urls;

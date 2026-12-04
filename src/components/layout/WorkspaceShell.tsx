@@ -27,7 +27,6 @@ export default async function WorkspaceShell({
   showNav?: boolean;
   slugNotice?: boolean;
   width?: PageWidth;
-  /** Section menu (admin-style) shown left of the content. */
   sidebar?: { items: SectionNavItem[]; label: string; keepQuery?: boolean };
   children: ReactNode;
 }) {

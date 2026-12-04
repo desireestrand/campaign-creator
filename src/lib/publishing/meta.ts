@@ -15,7 +15,6 @@ const META_SCOPES = [
   "ads_read",
 ];
 
-// https://developers.facebook.com/docs/marketing-api/reference/ad-account/ (account_status)
 const AD_ACCOUNT_ACTIVE = 1;
 
 type Params = Record<string, string>;
@@ -109,10 +108,6 @@ export interface SandboxAdAccount extends MetaAdAccount {
   accessToken: string;
 }
 
-/**
- * Meta Marketing API sandbox account (app dashboard → Marketing API → Tools).
- * It isn't listed by /me/adaccounts, so it comes from env with its own token.
- */
 export async function fetchSandboxAdAccount(): Promise<SandboxAdAccount | null> {
   const rawId = process.env.META_SANDBOX_AD_ACCOUNT_ID?.trim();
   const accessToken = process.env.META_SANDBOX_ACCESS_TOKEN?.trim();
@@ -170,7 +165,6 @@ export async function exchangeMetaCode(
       access_token: long.access_token,
     },
   });
-  // Declining the ads permissions in the dialog must not block page publishing.
   const adAccounts = await fetchAdAccounts(long.access_token).catch(() => []);
   return {
     pages: pages.data.map((p) => ({

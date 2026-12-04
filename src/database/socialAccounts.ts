@@ -16,27 +16,23 @@ import { parseHandles } from "@/validators/profileValidator";
 export async function getSocialAccountViews(
   tenantId: string,
 ): Promise<SocialAccountView[]> {
-  const [rows, adAccount] = await Promise.all([
-    prisma.socialAccount.findMany({
-      where: { tenantId },
-      select: { platform: true, name: true, demo: true, tokenExpiresAt: true },
-    }),
+  const [accounts, adAccount] = await Promise.all([
+    Promise.all(ORGANIC_PLATFORMS.map((p) => getSocialAccount(tenantId, p))),
     getSelectedMetaAdAccount(tenantId),
   ]);
-  const organic = ORGANIC_PLATFORMS.flatMap((platform) => {
-    const row = rows.find((r) => r.platform === platform);
-    return row
+  const organic = accounts.flatMap((a) =>
+    a
       ? [
           {
-            platform,
-            name: row.name,
-            demo: row.demo,
-            tokenExpiresAt: row.tokenExpiresAt?.toISOString() ?? null,
+            platform: a.platform,
+            name: a.name,
+            demo: a.demo,
+            tokenExpiresAt: a.tokenExpiresAt?.toISOString() ?? null,
             currency: null,
           },
         ]
-      : [];
-  });
+      : [],
+  );
   return adAccount
     ? [
         ...organic,
@@ -51,7 +47,6 @@ export async function getSocialAccountViews(
     : organic;
 }
 
-/** The ad account META_ADS campaigns are created in, if one is selected. */
 export async function getSelectedMetaAdAccount(tenantId: string) {
   const tenant = await prisma.tenant.findUnique({
     where: { id: tenantId },
@@ -70,14 +65,54 @@ export async function getTenantIdentity(tenantId: string) {
   return tenant && { ...tenant, handles: parseHandles(tenant.handles) };
 }
 
-export function getSocialAccount(tenantId: string, platform: OrganicPlatform) {
-  return prisma.socialAccount.findUnique({
-    where: { tenantId_platform: { tenantId, platform } },
+export interface ConnectedAccount {
+  id: string;
+  platform: OrganicPlatform;
+  demo: boolean;
+  externalId: string;
+  name: string;
+  accessTokenEncrypted: string | null;
+  tokenExpiresAt: Date | null;
+}
+
+async function getSelectedMetaPage(tenantId: string) {
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: { metaPageId: true },
   });
+  return tenant?.metaPageId ? getMetaPage(tenantId, tenant.metaPageId) : null;
+}
+
+export async function getSocialAccount(
+  tenantId: string,
+  platform: OrganicPlatform,
+): Promise<ConnectedAccount | null> {
+  if (platform === "THREADS") {
+    const row = await prisma.socialAccount.findUnique({
+      where: { tenantId_platform: { tenantId, platform } },
+    });
+    return row && { ...row, platform };
+  }
+
+  const page = await getSelectedMetaPage(tenantId);
+  if (!page) return null;
+  const base = {
+    id: page.id,
+    platform,
+    demo: page.demo,
+    accessTokenEncrypted: page.accessTokenEncrypted,
+    tokenExpiresAt: null,
+  };
+  if (platform === "FACEBOOK") {
+    return { ...base, externalId: page.pageId, name: page.name };
+  }
+  return page.instagramId && page.instagramUsername
+    ? { ...base, externalId: page.instagramId, name: `@${page.instagramUsername}` }
+    : null;
 }
 
 export interface NewSocialAccount {
-  platform: OrganicPlatform;
+  platform: "THREADS";
   demo: boolean;
   externalId: string;
   name: string;
@@ -87,7 +122,7 @@ export interface NewSocialAccount {
 
 export async function replaceSocialAccounts(
   tenantId: string,
-  platforms: OrganicPlatform[],
+  platforms: NewSocialAccount["platform"][],
   accounts: NewSocialAccount[],
 ) {
   await prisma.$transaction([
@@ -110,12 +145,31 @@ export interface NewMetaPage {
 }
 
 export async function replaceMetaPages(tenantId: string, pages: NewMetaPage[]) {
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: { metaPageId: true },
+  });
+  const selected =
+    pages.find((p) => p.pageId === tenant?.metaPageId) ??
+    pages.find((p) => p.instagramId) ??
+    pages[0];
   await prisma.$transaction([
     prisma.metaPage.deleteMany({ where: { tenantId } }),
     prisma.metaPage.createMany({
       data: pages.map((p) => ({ ...p, tenantId })),
     }),
+    prisma.tenant.update({
+      where: { id: tenantId },
+      data: { metaPageId: selected?.pageId ?? null },
+    }),
   ]);
+}
+
+export function setSelectedMetaPage(tenantId: string, pageId: string) {
+  return prisma.tenant.update({
+    where: { id: tenantId },
+    data: { metaPageId: pageId },
+  });
 }
 
 export function getMetaPage(tenantId: string, pageId: string) {
@@ -125,18 +179,18 @@ export function getMetaPage(tenantId: string, pageId: string) {
 }
 
 export async function getMetaPageViews(tenantId: string): Promise<MetaPageView[]> {
-  const [pages, facebook] = await Promise.all([
+  const [pages, tenant] = await Promise.all([
     prisma.metaPage.findMany({
       where: { tenantId },
       orderBy: { name: "asc" },
       select: { pageId: true, name: true, instagramUsername: true },
     }),
-    prisma.socialAccount.findUnique({
-      where: { tenantId_platform: { tenantId, platform: "FACEBOOK" } },
-      select: { externalId: true },
+    prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { metaPageId: true },
     }),
   ]);
-  return pages.map((p) => ({ ...p, selected: p.pageId === facebook?.externalId }));
+  return pages.map((p) => ({ ...p, selected: p.pageId === tenant?.metaPageId }));
 }
 
 export interface NewMetaAdAccount {
@@ -157,7 +211,6 @@ export async function replaceMetaAdAccounts(
     where: { id: tenantId },
     select: { metaAdAccountId: true },
   });
-  // Keep the previous choice across reconnects; otherwise pick the first usable account.
   const selected =
     accounts.find((a) => a.adAccountId === tenant?.metaAdAccountId) ??
     accounts.find((a) => a.active);

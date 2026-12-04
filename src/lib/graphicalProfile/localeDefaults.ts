@@ -1,9 +1,8 @@
 const CURRENCY_BY_COUNTRY: Record<string, string> = {
-  // EU / EEA
   AT: "EUR",
   BE: "EUR",
   BG: "BGN",
-  CH: "CHF", // not EU/EEA but grouped with Europe
+  CH: "CHF",
   CY: "EUR",
   CZ: "CZK",
   DE: "EUR",
@@ -31,12 +30,10 @@ const CURRENCY_BY_COUNTRY: Record<string, string> = {
   SE: "SEK",
   SI: "EUR",
   SK: "EUR",
-  // Rest of Europe
   GB: "GBP",
   RS: "RSD",
   TR: "TRY",
   UA: "UAH",
-  // Americas
   AR: "ARS",
   BR: "BRL",
   CA: "CAD",
@@ -44,7 +41,6 @@ const CURRENCY_BY_COUNTRY: Record<string, string> = {
   CO: "COP",
   MX: "MXN",
   US: "USD",
-  // Middle East & Africa
   AE: "AED",
   EG: "EGP",
   IL: "ILS",
@@ -52,7 +48,6 @@ const CURRENCY_BY_COUNTRY: Record<string, string> = {
   NG: "NGN",
   SA: "SAR",
   ZA: "ZAR",
-  // Asia-Pacific
   AU: "AUD",
   CN: "CNY",
   ID: "IDR",
@@ -68,7 +63,6 @@ const CURRENCY_BY_COUNTRY: Record<string, string> = {
 };
 
 const TIMEZONE_BY_COUNTRY: Record<string, string> = {
-  // EU / EEA
   AT: "Europe/Vienna",
   BE: "Europe/Brussels",
   BG: "Europe/Sofia",
@@ -100,12 +94,10 @@ const TIMEZONE_BY_COUNTRY: Record<string, string> = {
   SE: "Europe/Stockholm",
   SI: "Europe/Ljubljana",
   SK: "Europe/Bratislava",
-  // Rest of Europe
   GB: "Europe/London",
   RS: "Europe/Belgrade",
   TR: "Europe/Istanbul",
   UA: "Europe/Kyiv",
-  // Americas
   AR: "America/Argentina/Buenos_Aires",
   BR: "America/Sao_Paulo",
   CA: "America/Toronto",
@@ -113,7 +105,6 @@ const TIMEZONE_BY_COUNTRY: Record<string, string> = {
   CO: "America/Bogota",
   MX: "America/Mexico_City",
   US: "America/New_York",
-  // Middle East & Africa
   AE: "Asia/Dubai",
   EG: "Africa/Cairo",
   IL: "Asia/Jerusalem",
@@ -121,7 +112,6 @@ const TIMEZONE_BY_COUNTRY: Record<string, string> = {
   NG: "Africa/Lagos",
   SA: "Asia/Riyadh",
   ZA: "Africa/Johannesburg",
-  // Asia-Pacific
   AU: "Australia/Sydney",
   CN: "Asia/Shanghai",
   ID: "Asia/Jakarta",

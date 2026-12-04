@@ -5,7 +5,6 @@ import { handleRouteError } from "@/utils/handleRouteError";
 
 export const maxDuration = 120;
 
-/** Workspace-wide sync for the Statistik page: every publication with its newest snapshot. */
 export async function GET(req: NextRequest) {
   try {
     const { tenantId } = await requireTenantUser();

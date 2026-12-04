@@ -30,10 +30,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface MetaAdsOptions {
   textVariants: Variant[];
-  /** Undefined: every image the campaign has. */
   imageVariants?: Variant[];
   deliveryMode: AdDeliveryMode;
-  /** Whole units of the ad account's currency; sent to Meta, not stored. */
   dailyBudget: number;
   scheduledFor: Date | null;
   endsAt: Date | null;
@@ -44,7 +42,6 @@ export interface Permutation {
   image: Variant;
 }
 
-/** Cartesian product of the selected variants: up to A+A, A+B, B+A, B+B. */
 export function permutations(
   texts: Variant[],
   images: Variant[],
@@ -62,7 +59,6 @@ function withProtocol(url: string) {
   return /^https?:\/\//i.test(url) ? url : `https://${url}`;
 }
 
-// Meta only accepts its own CTA enum; map the generated Swedish label to the nearest one.
 const CTA_TYPES: [RegExp, string][] = [
   [/köp|handla|shoppa/i, "SHOP_NOW"],
   [/beställ/i, "ORDER_NOW"],
@@ -76,11 +72,6 @@ function ctaType(label: string | null) {
   return CTA_TYPES.find(([re]) => label && re.test(label))?.[1] ?? "LEARN_MORE";
 }
 
-/**
- * ALTERNATING: each permutation gets its own ad set that only runs in a
- * 24/n-hour window, rotated one slot per weekday so no variant is stuck with
- * the night hours.
- */
 function alternatingSchedule(index: number, count: number) {
   const slotMinutes = (24 * 60) / count;
   return Array.from({ length: 7 }, (_, day) => {
@@ -197,9 +188,6 @@ async function publishLive(
     imageHashes.set(variant, hash);
   }
 
-  // Nothing spends by default: the campaign and every ad start PAUSED. Spend
-  // begins only once the campaign is started (setAdTestCampaignStatus) and at
-  // least one ad is activated (setAdPublicationStatus). Ad sets are ACTIVE.
   const metaCampaign = await post(`${act}/campaigns`, {
     name: campaign.title,
     objective: "OUTCOME_TRAFFIC",
@@ -224,7 +212,6 @@ async function publishLive(
         age_min: settings.ageMin,
         targeting_automation: { advantage_audience: 0 },
       }),
-      // EU Digital Services Act: required for ad sets that reach the EU.
       dsa_beneficiary: beneficiary,
       dsa_payor: settings.payor ?? beneficiary,
       status: "ACTIVE",
@@ -312,7 +299,6 @@ async function publishLive(
     }
     return rows;
   } catch (error) {
-    // Don't leave a half-built campaign behind in the ad account.
     await post(metaCampaign.id, { status: "DELETED" }).catch(() => null);
     throw error;
   }
@@ -320,7 +306,6 @@ async function publishLive(
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Creates one ad per text × image permutation and one Publication row per ad. */
 export async function publishMetaAds(
   tenantId: string,
   campaignId: string,
@@ -331,7 +316,6 @@ export async function publishMetaAds(
     campaignId,
     options,
   );
-  // Validate links before anything is created at Meta.
   for (const combo of combos) linkFor(campaign, combo.text);
   const adTestId = randomUUID();
 
@@ -355,7 +339,6 @@ export async function publishMetaAds(
         externalId: `demo-ad-${randomUUID()}`,
         adSetId: adSetId ?? `demo-adset-${randomUUID()}`,
         adTestId,
-        // Demo ads spend nothing, have no Meta campaign and deliver right away.
         metaCampaignId: null,
         metaCampaignStatus: null,
         effectiveStatus: "ACTIVE",
@@ -398,12 +381,8 @@ export async function publishMetaAds(
   }
 }
 
-// ---------------------------------------------------------------- status
-
-/** Graph fields for MetaAdStatus. */
 export const AD_STATUS_FIELDS = "status,effective_status,campaign{status}";
 
-/** An ad's own status, Meta's computed effective_status and its campaign's status. */
 export interface MetaAdStatus {
   status: string;
   effective_status?: string;
@@ -414,7 +393,6 @@ export function fromMetaAdStatus(s: MetaAdStatus) {
   return {
     status: toPublicationStatus(s.status),
     effectiveStatus: s.effective_status ?? null,
-    // Undefined keeps the stored value if Meta left the campaign out.
     metaCampaignStatus: s.campaign?.status,
   };
 }
@@ -431,11 +409,6 @@ async function metaAdsToken(tenantId: string) {
   return token;
 }
 
-/**
- * Current status of one ad, or null if Meta can't be read. Used after a
- * status change that already succeeded at Meta, so a failed read must not
- * fail the request; the next insights sync corrects anything missed.
- */
 async function readAdStatus(adId: string, token: string) {
   try {
     return await graphRequest<MetaAdStatus>(`${GRAPH}/${adId}`, {
@@ -447,11 +420,6 @@ async function readAdStatus(adId: string, token: string) {
   }
 }
 
-/**
- * Turns one permutation's ad on or off (e.g. pausing a losing variant). Its ad
- * set and the other permutations are unaffected; a paused ad stays off even
- * when the campaign is started. The publication and its stats are kept.
- */
 export async function setAdPublicationStatus(
   tenantId: string,
   publicationId: string,
@@ -496,10 +464,6 @@ export async function setAdPublicationStatus(
   return toPublicationView(updated);
 }
 
-/**
- * Starts or pauses the Meta campaign behind one A/B test. Starting it is what
- * makes the ads spend; ads paused individually stay off.
- */
 export async function setAdTestCampaignStatus(
   tenantId: string,
   campaignId: string,
@@ -519,8 +483,6 @@ export async function setAdTestCampaignStatus(
     params: { status, access_token: token },
   });
 
-  // The ads' effective_status follows the campaign; read it back rather than guess.
-  // A test has at most four ads, so one request each is fine.
   const updated = await Promise.all(
     publications.map(async (p) => {
       const current = p.externalId ? await readAdStatus(p.externalId, token) : null;
@@ -528,7 +490,6 @@ export async function setAdTestCampaignStatus(
         ...(current
           ? fromMetaAdStatus(current)
           : { status: p.status, effectiveStatus: p.effectiveStatus }),
-        // The POST succeeded, so this is the campaign's status even if the read-back omits it.
         metaCampaignStatus: current?.campaign?.status ?? status,
       });
     }),

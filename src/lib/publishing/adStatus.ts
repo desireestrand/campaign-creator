@@ -1,6 +1,5 @@
 import type { PublicationStatus } from "@prisma/client";
 
-/** What Flöda can set on a Meta ad or campaign. */
 export type AdToggle = "ACTIVE" | "PAUSED";
 
 export type AdStatusTone = "success" | "warn" | "neutral" | "danger";
@@ -8,29 +7,21 @@ export type AdStatusTone = "success" | "warn" | "neutral" | "danger";
 export interface AdStatusInfo {
   label: string;
   tone: AdStatusTone;
-  /** The ad itself is on and can be paused. */
   canPause: boolean;
-  /** The ad itself is paused and can be turned on again. */
   canActivate: boolean;
 }
 
-/** Meta ad `status` (what was configured) → Publication.status. */
 export function toPublicationStatus(metaStatus: string): PublicationStatus {
   switch (metaStatus) {
     case "ACTIVE":
       return "PUBLISHED";
     case "PAUSED":
       return "PAUSED";
-    default: // ARCHIVED, DELETED
+    default:
       return "UNPUBLISHED";
   }
 }
 
-/**
- * Combines the ad's own status with Meta's computed effective_status
- * (e.g. an ACTIVE ad in a paused campaign is CAMPAIGN_PAUSED).
- * Demo ads have no effective_status, so their own status is used.
- */
 export function adStatusInfo(p: {
   status: PublicationStatus;
   effectiveStatus: string | null;

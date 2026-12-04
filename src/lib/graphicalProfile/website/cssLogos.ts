@@ -53,7 +53,6 @@ export function extractCssLogos(sheets: CssStyleSheet[]): string[] {
             urls.push(absolute);
           }
         } catch {
-          // unresolvable url() — skip
         }
       }
     }

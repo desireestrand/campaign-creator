@@ -19,9 +19,7 @@ import { THREADS_API } from "./threads";
 
 const GRAPH = `https://graph.facebook.com/${GRAPH_VERSION}`;
 const HOUR_MS = 60 * 60 * 1000;
-/** Don't hit the APIs again for a publication synced more recently than this. */
 const MIN_SYNC_INTERVAL_MS = 15 * 60 * 1000;
-/** Keep syncing ended ads this long after endsAt, for late-attributed results. */
 const AFTER_END_MS = 3 * 24 * HOUR_MS;
 const CONCURRENCY = 5;
 
@@ -41,11 +39,8 @@ const ZERO: Metrics = {
 
 const num = (v: string | number | undefined) => Number(v ?? 0) || 0;
 
-// ---------------------------------------------------------------- live
-
 type SyncResult = {
   metrics: Metrics;
-  /** META_ADS (live): the ad's own status and effective_status, if Meta returned them. */
   adStatus?: MetaAdStatus | null;
 };
 
@@ -65,7 +60,6 @@ async function adMetrics(adId: string, token: string): Promise<SyncResult> {
         access_token: token,
       },
     }),
-    // A failed status read keeps the stored status rather than losing the metrics.
     graphRequest<MetaAdStatus>(`${GRAPH}/${adId}`, {
       params: { fields: AD_STATUS_FIELDS, access_token: token },
     }).catch((error: unknown) => {
@@ -109,7 +103,6 @@ function metricMap(res: InsightsResponse) {
   );
 }
 
-// Views, reach, shares and saves need instagram_manage_insights; counts only need instagram_basic.
 async function instagramMetrics(mediaId: string, token: string): Promise<Metrics> {
   const res = await graphRequest<{ like_count?: number; comments_count?: number }>(
     `${GRAPH}/${mediaId}`,
@@ -122,7 +115,6 @@ async function instagramMetrics(mediaId: string, token: string): Promise<Metrics
   };
 }
 
-// Page post views/reach need read_insights; engagement counts only need the page token we have.
 async function facebookMetrics(postId: string, token: string): Promise<Metrics> {
   const res = await graphRequest<{
     reactions?: { summary?: { total_count?: number } };
@@ -159,9 +151,6 @@ async function threadsMetrics(mediaId: string, token: string): Promise<Metrics> 
   };
 }
 
-// ---------------------------------------------------------------- demo
-
-/** Deterministic 0..1 from a string (FNV-1a), so demo numbers are stable between syncs. */
 function seeded(...parts: string[]) {
   let h = 0x811c9dc5;
   for (const ch of parts.join("|")) {
@@ -171,12 +160,6 @@ function seeded(...parts: string[]) {
   return (h >>> 0) / 0xffffffff;
 }
 
-/**
- * Simulated lifetime totals at `now`. Ads deliver at a steady hourly rate and
- * stop when paused or ended; organic posts saturate over about a week. CTR is
- * seeded per campaign + text/image variant so the A/B comparison has a
- * consistent winner.
- */
 export function demoMetrics(p: PublicationWithLatestStat, now = new Date()): Metrics {
   const start = (p.scheduledFor ?? p.createdAt).getTime();
   const end = Math.min(
@@ -224,8 +207,6 @@ export function demoMetrics(p: PublicationWithLatestStat, now = new Date()): Met
     saves: p.platform === "INSTAGRAM" ? Math.round(likes * 0.1) : 0,
   };
 }
-
-// ---------------------------------------------------------------- sync
 
 function isDue(p: PublicationWithLatestStat, now: number) {
   if (p.status === "UNPUBLISHED") return false;
@@ -314,7 +295,6 @@ export function toInsightView(p: PublicationWithLatestStat): PublicationInsightV
   };
 }
 
-/** Stored results without contacting any API (for the first server render). */
 export async function getStoredInsights(where: {
   tenantId: string;
   campaignId?: string;
@@ -322,11 +302,6 @@ export async function getStoredInsights(where: {
   return (await getPublicationsForInsights(where)).map(toInsightView);
 }
 
-/**
- * Snapshots fresh metrics for every publication that is due, then returns all
- * publications with their newest snapshot. A failing platform is logged and
- * keeps its previous numbers rather than failing the whole sync.
- */
 export async function syncInsights(where: {
   tenantId: string;
   campaignId?: string;
@@ -347,7 +322,6 @@ export async function syncInsights(where: {
       }
       const { metrics: m, adStatus } = r.value;
 
-      // Picks up changes made in Ads Manager, e.g. the campaign started there.
       if (adStatus) {
         const next = fromMetaAdStatus(adStatus);
         if (

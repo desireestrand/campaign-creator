@@ -5,7 +5,6 @@ export async function copyText(text: string): Promise<boolean> {
       return true;
     }
   } catch {
-    // fall through to the legacy path
   }
 
   const textarea = document.createElement("textarea");

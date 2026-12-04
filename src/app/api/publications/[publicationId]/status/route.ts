@@ -6,7 +6,6 @@ import { adStatusSchema } from "@/validators/campaignValidator";
 import { setAdPublicationStatus } from "@/lib/publishing/metaAds";
 import { handleRouteError } from "@/utils/handleRouteError";
 
-/** Pauses or activates one ad (A/B permutation). */
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ publicationId: string }> },

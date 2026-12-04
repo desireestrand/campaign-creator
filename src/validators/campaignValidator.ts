@@ -96,7 +96,6 @@ const optionalDate = z.iso
 export const metaAdsSchema = z
   .object({
     textVariants: variantsSchema.default(["A", "B"]),
-    /** Defaults to every image the campaign has. */
     imageVariants: variantsSchema.optional(),
     deliveryMode: adDeliveryModeSchema.default(DEFAULT_AD_SETTINGS.defaultDeliveryMode),
     dailyBudget: dailyBudgetSchema.default(DEFAULT_AD_SETTINGS.defaultDailyBudget),
@@ -117,7 +116,6 @@ export const publishSchema = z.object({
   metaAds: metaAdsSchema.optional(),
 });
 
-/** Turns a Meta ad, or the Meta campaign of an A/B test, on or off. */
 export const adStatusSchema = z.object({
   status: z.enum(["ACTIVE", "PAUSED"]),
 });

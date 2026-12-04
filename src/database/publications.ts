@@ -79,7 +79,6 @@ export function getPublicationForTenant(tenantId: string, id: string) {
   });
 }
 
-/** Every ad of one A/B test (one publish), except a failed attempt. */
 export function getAdTestPublications(
   tenantId: string,
   campaignId: string,
@@ -96,13 +95,11 @@ export function getAdTestPublications(
   });
 }
 
-/** Stores an ad's own status and Meta's effective_status; pausedAt/unpublishedAt follow status changes. */
 export function updateAdStatus(
   current: { id: string; status: PublicationStatus },
   next: {
     status: PublicationStatus;
     effectiveStatus: string | null;
-    /** Left unchanged when undefined (demo ads have no Meta campaign). */
     metaCampaignStatus?: string | null;
   },
 ) {
@@ -119,7 +116,6 @@ export function updateAdStatus(
   });
 }
 
-/** The long-lived Meta user token stored with the tenant's (live) ad accounts. */
 export async function getMetaAdsTokenEncrypted(tenantId: string) {
   const account = await prisma.metaAdAccount.findFirst({
     where: { tenantId, demo: false, accessTokenEncrypted: { not: null } },
@@ -139,7 +135,6 @@ export type PublicationWithLatestStat = Prisma.PublicationGetPayload<{
   include: typeof insightsInclude;
 }>;
 
-/** Live or paused publications (and unpublished ones, for their history) with their newest snapshot. */
 export function getPublicationsForInsights(where: {
   tenantId: string;
   campaignId?: string;

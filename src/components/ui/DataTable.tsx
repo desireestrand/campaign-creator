@@ -26,7 +26,6 @@ export default function DataTable<Row>({
   onSort: (col: Column<Row>) => void;
   emptyText?: string | null;
   fixed?: boolean;
-  /** Below this width the table scrolls instead of squeezing columns. */
   minWidthClass?: string;
   children: ReactNode;
 }) {

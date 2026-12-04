@@ -8,7 +8,6 @@ import { handleRouteError } from "@/utils/handleRouteError";
 
 export const maxDuration = 60;
 
-/** Syncs the campaign's metrics (at most every 15 min per publication) and returns them with the latest A/B test. */
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ campaignId: string }> },

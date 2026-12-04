@@ -27,7 +27,6 @@ export interface SectionNavItem {
   icon: keyof typeof ICONS;
 }
 
-/** Longest matching href wins, so "/settings" isn't active on "/settings/ai". */
 function activeHref(items: SectionNavItem[], pathname: string) {
   return items
     .map((i) => i.href)
@@ -42,7 +41,6 @@ function SectionLinks({
 }: {
   items: SectionNavItem[];
   label: string;
-  /** Current query string, kept when switching section (e.g. ?campaign=). */
   query: string;
 }) {
   const pathname = stripWorkspacePrefix(usePathname());
@@ -111,7 +109,6 @@ function SectionLinksWithQuery(props: { items: SectionNavItem[]; label: string }
   return <SectionLinks {...props} query={query} />;
 }
 
-/** Admin-style section menu: fixed sidebar on desktop, tab row on mobile. */
 export default function SectionSidebar({
   items,
   label,

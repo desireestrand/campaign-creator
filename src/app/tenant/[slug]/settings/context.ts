@@ -11,7 +11,6 @@ import {
 
 export const SETTINGS_SIDEBAR = { items: SETTINGS_NAV, label: "Inställningar" };
 
-/** Signed-in member of the workspace, or a redirect. */
 export async function requireSettingsContext(slug: string) {
   const user = await getCurrentUser();
   if (!user) redirect(workspaceLoginUrl(slug));

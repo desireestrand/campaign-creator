@@ -505,7 +505,6 @@ export async function deleteTenantById(id: string) {
   await prisma.tenant.delete({ where: { id } });
 }
 
-/** Null when the workspace doesn't exist; a workspace without saved AI config gets nulls. */
 export async function getTenantAiSettings(tenantId: string) {
   const tenant = await prisma.tenant.findUnique({
     where: { id: tenantId },
@@ -547,7 +546,6 @@ export async function getTenantAdSettings(tenantId: string): Promise<AdSettingsV
     select: adSettingsSelect,
   });
   if (!settings) return DEFAULT_AD_SETTINGS;
-  // ALTERNATING/SIMULTANEOUS are the only modes the editor offers.
   const { defaultDeliveryMode, ...rest } = settings;
   return {
     ...rest,

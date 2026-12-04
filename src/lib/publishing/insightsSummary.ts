@@ -18,13 +18,9 @@ export interface StatView {
 export interface PublicationInsightView extends PublicationView {
   campaignId: string;
   campaignTitle: string;
-  /** The campaign image this publication used (by imageVariant). */
   imageUrl: string | null;
-  /** META_ADS: which A/B test (publish) the ad belongs to. */
   adTestId: string | null;
-  /** META_ADS (live): the Meta campaign of the A/B test, which Flöda can start and pause. */
   metaCampaignId: string | null;
-  /** Newest snapshot of lifetime totals, or null before the first sync. */
   stats: StatView | null;
 }
 
@@ -32,9 +28,7 @@ export interface VariantResult {
   impressions: number;
   clicks: number;
   conversions: number;
-  /** Percent */
   ctr: number;
-  /** Percent of clicks that converted */
   conversionRate: number;
 }
 
@@ -52,7 +46,6 @@ export interface ElementComparison {
 }
 
 export interface AdTestSummary {
-  /** What permutations are ranked by: conversion rate once there are enough conversions, otherwise CTR. */
   rankedBy: "ctr" | "conversionRate";
   permutations: PermutationResult[];
   best: PermutationResult | null;
@@ -60,7 +53,6 @@ export interface AdTestSummary {
   image: ElementComparison;
 }
 
-/** Below this many conversions in total, conversion rate is too noisy to rank by. */
 const MIN_CONVERSIONS = 10;
 
 function result(rows: { impressions: number; clicks: number; conversions: number }[]): VariantResult {
@@ -96,12 +88,10 @@ export interface AdTestGroup {
   id: string;
   campaignId: string;
   campaignTitle: string;
-  /** When the test was published (ISO). */
   startedAt: string;
   publications: PublicationInsightView[];
 }
 
-/** META_ADS publications grouped per A/B test (one publish), newest test first. */
 export function groupAdTests(publications: PublicationInsightView[]): AdTestGroup[] {
   const groups = new Map<string, AdTestGroup>();
   for (const p of publications) {
@@ -123,11 +113,6 @@ export function groupAdTests(publications: PublicationInsightView[]): AdTestGrou
   return [...groups.values()].sort((a, b) => b.startedAt.localeCompare(a.startedAt));
 }
 
-/**
- * Compares the permutations of one A/B test (see groupAdTests).
- * Element winners pool clicks/impressions across permutations rather than
- * averaging their CTRs, so a permutation with little delivery can't skew them.
- */
 export function summarizeAdTest(
   publications: PublicationInsightView[],
 ): AdTestSummary | null {

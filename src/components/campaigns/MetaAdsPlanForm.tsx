@@ -28,10 +28,8 @@ export interface MetaAdsPlan {
   dailyBudget: string;
   startMode: StartMode;
   endMode: EndMode;
-  /** datetime-local values (local time), "" when unset */
   scheduledFor: string;
   endsAt: string;
-  /** When the dialog opened; "now" for display and validation. */
   openedAt: number;
 }
 
@@ -73,7 +71,6 @@ const END_OPTIONS: { value: EndMode; label: string }[] = [
   { value: "custom", label: "Datum" },
 ];
 
-/** datetime-local value for a timestamp, in local time. */
 function toLocalInput(ms: number) {
   const offset = new Date(ms).getTimezoneOffset() * 60_000;
   return new Date(ms - offset).toISOString().slice(0, 16);
@@ -113,7 +110,6 @@ export function initialMetaAdsPlan(
 export const comboCount = (plan: MetaAdsPlan) =>
   plan.textVariants.length * plan.imageVariants.length;
 
-/** First problem that blocks publishing, tied to the field it belongs to. */
 export function metaAdsPlanIssue(plan: MetaAdsPlan): PlanIssue | null {
   const budget = Number(plan.dailyBudget);
   if (!Number.isInteger(budget) || budget < MIN_DAILY_BUDGET) {
@@ -139,7 +135,6 @@ export function metaAdsPlanIssue(plan: MetaAdsPlan): PlanIssue | null {
   return null;
 }
 
-/** Request body; preset durations count from the moment of publishing. */
 export function metaAdsPayload(plan: MetaAdsPlan) {
   const end = endMs(plan, Date.now());
   return {
@@ -155,7 +150,6 @@ export function metaAdsPayload(plan: MetaAdsPlan) {
   };
 }
 
-/** Checkbox-style multi-select; at least one stays selected. */
 function VariantToggles({
   label,
   kind,
@@ -224,7 +218,6 @@ function FieldError({
   );
 }
 
-/** Invalid dates get a red border instead of an error line. */
 const dateInputClass = `${inputSingleClass} aria-invalid:border-red-400 aria-invalid:focus:border-red-500 aria-invalid:focus:ring-red-500`;
 
 const invalidProps =(issue: PlanIssue | null, field: PlanIssue["field"]) =>
@@ -241,7 +234,6 @@ export default function MetaAdsPlanForm({
 }: {
   plan: MetaAdsPlan;
   available: MetaAdsAvailability;
-  /** Ad account currency (ISO code). */
   currency: string | null;
   disabled: boolean;
   onChange: (plan: MetaAdsPlan) => void;

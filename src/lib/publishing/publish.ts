@@ -5,6 +5,7 @@ import {
   getSocialAccount,
   toPublicationView,
   updateSocialAccountToken,
+  type ConnectedAccount,
 } from "@/database/socialAccounts";
 import { decryptSecret, encryptSecret } from "@/lib/ai/secrets";
 import { resolveS3Config } from "@/lib/s3Storage";
@@ -26,7 +27,7 @@ import {
 } from "./meta";
 import { publishThreadsPost, refreshThreadsToken } from "./threads";
 
-type Account = NonNullable<Awaited<ReturnType<typeof getSocialAccount>>>;
+type Account = ConnectedAccount;
 
 async function publicJpegUrl(
   tenantId: string,
@@ -41,7 +42,6 @@ async function publicJpegUrl(
   return saveTenantImage(tenantId, await campaignJpeg(imageUrl), "jpg");
 }
 
-/** Decrypted token for a connected account; refreshes Threads tokens that are about to expire. */
 export async function accessToken(account: Account): Promise<string> {
   const token = decryptSecret(account.accessTokenEncrypted);
   if (!token) {

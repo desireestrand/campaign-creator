@@ -15,7 +15,6 @@ const TITLES: Record<PerformanceSection, string> = {
   tests: "Resultat av A/B-tester",
 };
 
-/** Shared body of the Resultat pages; the sidebar switches section and keeps ?campaign=. */
 export default async function PerformanceView({
   params,
   searchParams,
@@ -34,7 +33,6 @@ export default async function PerformanceView({
   const tenantId = await getTenantIdBySlug(slug);
   if (!tenantId) redirect(rootUrl("/workspaces"));
 
-  // Stored numbers render immediately; the dashboard syncs fresh ones on load.
   const publications = await getStoredInsights({ tenantId });
 
   return (

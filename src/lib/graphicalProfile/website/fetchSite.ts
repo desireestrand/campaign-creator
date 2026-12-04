@@ -156,7 +156,6 @@ function collectStyleSources(
     try {
       hrefs.push(new URL(href, baseUrl).href);
     } catch {
-      // ignore unresolvable hrefs
     }
   }
 

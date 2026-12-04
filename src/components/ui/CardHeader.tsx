@@ -16,7 +16,6 @@ export default function CardHeader({
 }: {
   title: string;
   icon?: LucideIcon;
-  /** Muted text after the title, e.g. a date. */
   meta?: string;
   count?: number;
   action?: ReactNode;

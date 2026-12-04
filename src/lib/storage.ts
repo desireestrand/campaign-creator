@@ -11,7 +11,6 @@ import {
   s3Put,
 } from "./s3Storage";
 
-// Runtime data directory, not source: keep Turbopack from tracing the whole project.
 const UPLOAD_ROOT = path.resolve(
   /*turbopackIgnore: true*/
   process.env.UPLOAD_DIR || path.join(/*turbopackIgnore: true*/ process.cwd(), "storage", "uploads"),

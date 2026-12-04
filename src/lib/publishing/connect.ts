@@ -7,59 +7,31 @@ import {
   replaceMetaPages,
   replaceSocialAccounts,
   setSelectedMetaAdAccount,
+  setSelectedMetaPage,
   type NewMetaPage,
-  type NewSocialAccount,
 } from "@/database/socialAccounts";
 import { encryptSecret } from "@/lib/ai/secrets";
 import { handleFor } from "@/lib/brandProfile";
 import { badRequest, notFound } from "@/utils/error";
-import type { Provider, OrganicPlatform } from "./channels";
+import type { Provider } from "./channels";
 import { resolveAppCredentials } from "./config";
 import { exchangeMetaCode, fetchSandboxAdAccount, metaAuthorizeUrl } from "./meta";
 import { createOAuthState, type OAuthState } from "./oauthState";
 import { exchangeThreadsCode, threadsAuthorizeUrl } from "./threads";
 
-const PROVIDER_PLATFORMS: Record<Provider, OrganicPlatform[]> = {
-  meta: ["INSTAGRAM", "FACEBOOK"],
-  threads: ["THREADS"],
-};
-
-async function publishToMetaPage(tenantId: string, page: NewMetaPage) {
-  const account = (
-    platform: OrganicPlatform,
-    externalId: string,
-    name: string,
-  ): NewSocialAccount => ({
-    platform,
-    demo: page.demo,
-    externalId,
-    name,
-    accessTokenEncrypted: page.accessTokenEncrypted,
-    tokenExpiresAt: null,
-  });
-  await replaceSocialAccounts(tenantId, PROVIDER_PLATFORMS.meta, [
-    ...(page.instagramId && page.instagramUsername
-      ? [account("INSTAGRAM", page.instagramId, `@${page.instagramUsername}`)]
-      : []),
-    account("FACEBOOK", page.pageId, page.name),
-  ]);
-}
-
 async function saveMetaPages(tenantId: string, pages: NewMetaPage[]) {
-  const preferred = pages.find((p) => p.instagramId) ?? pages[0];
-  if (!preferred) {
+  if (!pages.length) {
     throw badRequest(
       "Hittade ingen Facebook-sida. Välj minst en sida när du ansluter.",
     );
   }
   await replaceMetaPages(tenantId, pages);
-  await publishToMetaPage(tenantId, preferred);
 }
 
 export async function selectMetaPage(tenantId: string, pageId: string) {
   const page = await getMetaPage(tenantId, pageId);
   if (!page) throw notFound("Sidan hittades inte. Anslut Meta igen.");
-  await publishToMetaPage(tenantId, page);
+  await setSelectedMetaPage(tenantId, pageId);
 }
 
 export async function selectMetaAdAccount(tenantId: string, adAccountId: string) {
@@ -70,8 +42,9 @@ export async function selectMetaAdAccount(tenantId: string, adAccountId: string)
 }
 
 export async function disconnectProvider(tenantId: string, provider: Provider) {
-  await replaceSocialAccounts(tenantId, PROVIDER_PLATFORMS[provider], []);
-  if (provider === "meta") {
+  if (provider === "threads") {
+    await replaceSocialAccounts(tenantId, ["THREADS"], []);
+  } else {
     await replaceMetaPages(tenantId, []);
     await replaceMetaAdAccounts(tenantId, []);
   }

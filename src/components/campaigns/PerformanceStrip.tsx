@@ -28,7 +28,6 @@ function organicSummary(publication: PublicationInsightView | undefined) {
   return `${count.format(s.views)} visningar · ${count.format(s.likes)} gilla`;
 }
 
-/** One-line result for the channel, linking to the full Resultat page. */
 export default function PerformanceStrip({
   campaignId,
   platform,

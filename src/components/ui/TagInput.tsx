@@ -20,9 +20,7 @@ export default function TagInput({
   max?: number;
   placeholder: string;
   listLabel: string;
-  /** Show the chips under the input, keeping the input level with fields beside it. */
   tagsBelow?: boolean;
-  /** Show "n/max" above the end of the input, in the field label row. Use with tagsBelow. */
   showCount?: boolean;
 }) {
   const [draft, setDraft] = useState("");

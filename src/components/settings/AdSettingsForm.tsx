@@ -44,7 +44,6 @@ export default function AdSettingsForm({
   canEdit,
 }: {
   initial: AdSettingsView;
-  /** Connected Facebook Page; used when no advertiser is set. */
   pageName: string | null;
   canEdit: boolean;
 }) {

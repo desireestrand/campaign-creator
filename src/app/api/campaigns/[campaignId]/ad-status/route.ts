@@ -6,7 +6,6 @@ import { adTestStatusSchema } from "@/validators/campaignValidator";
 import { setAdTestCampaignStatus } from "@/lib/publishing/metaAds";
 import { handleRouteError } from "@/utils/handleRouteError";
 
-/** Starts or pauses the Meta campaign behind one A/B test. */
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ campaignId: string }> },

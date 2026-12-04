@@ -27,7 +27,6 @@ async function persistTopLogo(
       const stored = await downloadLogo(tenantId, logo.url, signal);
       if (stored) return stored;
     } catch {
-      // Try next candidate
     }
   }
   return null;

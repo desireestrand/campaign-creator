@@ -20,7 +20,6 @@ export async function POST(
       await validateJsonBody(req, publishSchema);
 
     if (platform === "META_ADS") {
-      // One publication per text × image permutation.
       const publications = await publishMetaAds(
         tenantId,
         campaignId,

@@ -49,7 +49,6 @@ interface PreviewPost {
   link?: string | null;
 }
 
-/** Both text and image versions of a Meta ad, for the A/B matrix preview. */
 export interface AdVariants {
   text: Record<Variant, PreviewPost | null>;
   image: Record<Variant, string | null>;
@@ -190,7 +189,6 @@ function Caption({
 
 const URL_PATTERN = /((?:https?:\/\/|www\.)[^\s]+|\b[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\/[^\s]*)/gi;
 
-/** Text with web addresses styled as links, as Facebook renders them. */
 function Linkified({ text, className }: { text: string; className: string }) {
   return text.split(URL_PATTERN).map((part, i) =>
     i % 2 === 1 ? (
@@ -613,10 +611,6 @@ const META_PLACEMENTS: {
 
 const VARIANTS: Variant[] = ["A", "B"];
 
-/**
- * Text × image matrix for Meta Ads. The switcher only changes what the preview
- * shows; it starts on (and follows) the editor's selected text and image.
- */
 function MetaAd(props: PreviewProps) {
   const ad = props.adVariants;
   const [text, setText] = useState<Variant | null>(null);

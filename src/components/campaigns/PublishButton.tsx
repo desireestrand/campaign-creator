@@ -35,7 +35,6 @@ import {
   textPrimary,
 } from "@/utils/styles";
 
-/** Square icon-only button, as tall as buttonSm (not built on it: its !px-3 would squeeze the icon). */
 const compactIcon = "!h-8 !w-8 !px-0";
 
 const timeFormat = new Intl.DateTimeFormat("sv-SE", {
@@ -59,9 +58,7 @@ export default function PublishButton({
   account: SocialAccountView | undefined;
   publication: PublicationView | undefined;
   dirty: boolean;
-  /** META_ADS only: which text and image variants exist. */
   adAvailability?: MetaAdsAvailability;
-  /** META_ADS only: workspace defaults from Settings. */
   adDefaults?: AdDefaults;
   onSave: () => Promise<boolean>;
   onPublished: (publications: PublicationView[]) => void;

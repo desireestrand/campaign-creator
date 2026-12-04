@@ -56,7 +56,6 @@ const TONE_BADGE: Record<AdStatusTone, string> = {
   danger: badgeDanger,
 };
 
-/** "Bild B presterar 28 % bättre än Bild A", or null without a clear winner. */
 function elementInsight(
   label: string,
   comparison: ElementComparison,
@@ -75,7 +74,6 @@ type Confirm =
   | { kind: "ad"; permutation: PermutationResult; status: AdToggle }
   | { kind: "campaign"; status: AdToggle };
 
-/** Copy that says plainly whether confirming starts spending money. */
 function confirmCopy(
   confirm: Confirm,
   { campaignRunning, anyAdActive }: { campaignRunning: boolean; anyAdActive: boolean },
@@ -123,12 +121,10 @@ export default function AdTestLeaderboard({
   onUpdated,
 }: {
   title: string;
-  /** Muted after the title, e.g. when the test was published. */
   meta?: string;
   campaignId: string;
   adTestId: string;
   summary: AdTestSummary;
-  /** The test's ads, for their current status. */
   publications: PublicationInsightView[];
   onUpdated: (publications: PublicationView[]) => void;
 }) {
@@ -140,7 +136,6 @@ export default function AdTestLeaderboard({
   const { rankedBy } = summary;
 
   const publicationOf = (id: string) => publications.find((p) => p.id === id);
-  // Live tests have a Meta campaign that Flöda starts and pauses; demo tests don't.
   const live = publications.find((p) => !p.demo && p.metaCampaignId);
   const hasRunningAds = publications.some(
     (p) => p.status === "PUBLISHED" || p.status === "PAUSED",
@@ -156,7 +151,6 @@ export default function AdTestLeaderboard({
     elementInsight("Bild", summary.image, rankedBy),
     elementInsight("Text", summary.text, rankedBy),
   ].filter((s): s is string => !!s);
-  // Collapsed: only the winner row, or just the header while there is no winner.
   const collapsed = summary.best ? ranked.slice(0, 1) : [];
   const visible = expanded ? ranked : collapsed;
   const hasDetails = ranked.length > collapsed.length || insights.length > 0;
@@ -202,7 +196,6 @@ export default function AdTestLeaderboard({
 
   const showNotice = !!live && hasRunningAds && (campaignPaused || !anyAdActive);
   const showInsights = expanded && insights.length > 0;
-  // The header only gets a bottom border when something is shown below it.
   const hasBody = showNotice || showInsights || visible.length > 0;
   const toggle = () => setExpanded((v) => !v);
 
@@ -328,7 +321,6 @@ export default function AdTestLeaderboard({
               const isBest = summary.best?.publicationId === p.publicationId;
               const publication = publicationOf(p.publicationId);
               const info = publication && adStatusInfo(publication);
-              // Running ads need no badge; a paused campaign is shown above the table.
               const badge =
                 info &&
                 info.tone !== "success" &&

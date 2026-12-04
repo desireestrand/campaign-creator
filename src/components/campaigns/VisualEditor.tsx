@@ -472,7 +472,6 @@ export default function VisualEditor({
     .map((p) => p.id)
     .join(",");
 
-  // Results for the channel strip; the API syncs at most every 15 min per publication.
   useEffect(() => {
     if (!liveKey) return;
     let cancelled = false;
