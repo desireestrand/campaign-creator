@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Check, ExternalLink, Link2, Send } from "lucide-react";
+import { AlertTriangle, Check, ExternalLink, Link2, RefreshCw, Send } from "lucide-react";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import ErrorMessage from "@/components/ui/ErrorMessage";
 import PlatformIcon from "@/components/campaigns/PlatformIcon";
@@ -34,6 +34,9 @@ import {
   buttonSm,
   textPrimary,
 } from "@/utils/styles";
+
+/** Square icon-only button, same height as buttonSm. */
+const compactIcon = `${buttonSm} !w-8 !px-0`;
 
 const timeFormat = new Intl.DateTimeFormat("sv-SE", {
   dateStyle: "medium",
@@ -158,21 +161,34 @@ export default function PublishButton({
           href={publication.permalink}
           target="_blank"
           rel="noreferrer"
-          className={`${buttonSecondary} ${buttonSm}`}
+          title={`Visa på ${label}`}
+          aria-label={`Visa på ${label}`}
+          className={`${buttonSecondary} ${compactIcon}`}
         >
-          <ExternalLink className="h-3 w-3" aria-hidden />
-          Visa på {label}
+          <ExternalLink className="h-3.5 w-3.5" aria-hidden />
         </a>
       )}
 
-      <button
-        type="button"
-        onClick={openDialog}
-        className={`${published ? buttonGhost : buttonPrimary} ${buttonSm}`}
-      >
-        <Send className="h-3 w-3" aria-hidden />
-        {published ? "Publicera igen" : "Publicera"}
-      </button>
+      {published ? (
+        <button
+          type="button"
+          onClick={openDialog}
+          title="Publicera igen"
+          aria-label={`Publicera igen på ${label}`}
+          className={`${buttonSecondary} ${compactIcon}`}
+        >
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={openDialog}
+          className={`${buttonPrimary} ${buttonSm}`}
+        >
+          <Send className="h-3 w-3" aria-hidden />
+          Publicera
+        </button>
+      )}
 
       <ConfirmModal
         isOpen={open}
