@@ -22,6 +22,8 @@ export interface PublicationInsightView extends PublicationView {
   imageUrl: string | null;
   /** META_ADS: which A/B test (publish) the ad belongs to. */
   adTestId: string | null;
+  /** META_ADS (live): the Meta campaign of the A/B test, which Flöda can start and pause. */
+  metaCampaignId: string | null;
   /** Newest snapshot of lifetime totals, or null before the first sync. */
   stats: StatView | null;
 }

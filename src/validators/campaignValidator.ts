@@ -116,3 +116,12 @@ export const publishSchema = z.object({
   platform: z.enum(["INSTAGRAM", "FACEBOOK", "THREADS", "META_ADS"]),
   metaAds: metaAdsSchema.optional(),
 });
+
+/** Turns a Meta ad, or the Meta campaign of an A/B test, on or off. */
+export const adStatusSchema = z.object({
+  status: z.enum(["ACTIVE", "PAUSED"]),
+});
+
+export const adTestStatusSchema = adStatusSchema.extend({
+  adTestId: z.string().min(1),
+});

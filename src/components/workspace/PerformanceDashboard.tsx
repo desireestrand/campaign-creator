@@ -33,6 +33,7 @@ import {
   type PublicationView,
   type PublishPlatform,
 } from "@/lib/publishing/channels";
+import { adStatusInfo, type AdStatusTone } from "@/lib/publishing/adStatus";
 import {
   groupAdTests,
   summarizeAdTest,
@@ -79,6 +80,20 @@ const STATUS_BADGE: Record<Row["status"], { label: string; className: string }> 
   UNPUBLISHED: { label: "Avpublicerad", className: badgeNeutral },
   FAILED: { label: "Misslyckad", className: badgeDanger },
 };
+
+const TONE_BADGE: Record<AdStatusTone, string> = {
+  success: badgeSuccess,
+  warn: badgeWarn,
+  neutral: badgeNeutral,
+  danger: badgeDanger,
+};
+
+/** Ads also show Meta's effective status, e.g. "Kampanj pausad". */
+function statusBadge(r: Row) {
+  if (r.platform !== "META_ADS") return STATUS_BADGE[r.status];
+  const info = adStatusInfo(r);
+  return { label: info.label, className: TONE_BADGE[info.tone] };
+}
 
 const views = (r: Row) => r.stats?.views ?? 0;
 
@@ -221,9 +236,13 @@ export default function PerformanceDashboard({
     window.history.replaceState(window.history.state, "", url);
   }
 
-  function onPaused(updated: PublicationView) {
+  function onUpdated(updated: PublicationView[]) {
+    const byId = new Map(updated.map((u) => [u.id, u]));
     setPublications((list) =>
-      list.map((p) => (p.id === updated.id ? { ...p, ...updated } : p)),
+      list.map((p) => {
+        const u = byId.get(p.id);
+        return u ? { ...p, ...u } : p;
+      }),
     );
   }
 
@@ -272,6 +291,8 @@ export default function PerformanceDashboard({
         ? [
             {
               id: test.id,
+              campaignId: test.campaignId,
+              publications: test.publications,
               title: test.campaignTitle,
               startedAt: testTimeFormat.format(new Date(test.startedAt)),
               summary,
@@ -386,7 +407,7 @@ export default function PerformanceDashboard({
             emptyText={sorted.length ? null : "Inga publiceringar matchar filtret."}
           >
             {postsPage.visible.map((r) => {
-              const badge = STATUS_BADGE[r.status];
+              const badge = statusBadge(r);
               return (
                 <tr key={r.id} className={rowClass}>
                   <td className={cellClass}>
@@ -452,14 +473,16 @@ export default function PerformanceDashboard({
         </div>
       ) : adTests.length ? (
         <div className="space-y-4">
-          {testsPage.visible.map(({ id, title, startedAt, summary }) => (
+          {testsPage.visible.map((test) => (
             <AdTestLeaderboard
-              key={id}
-              title={`A/B-test: ${title}`}
-              meta={startedAt}
-              summary={summary}
-              statusOf={(pid) => publications.find((p) => p.id === pid)?.status}
-              onPaused={onPaused}
+              key={test.id}
+              title={`A/B-test: ${test.title}`}
+              meta={test.startedAt}
+              campaignId={test.campaignId}
+              adTestId={test.id}
+              summary={test.summary}
+              publications={test.publications}
+              onUpdated={onUpdated}
             />
           ))}
           <ShowMore remaining={testsPage.remaining} onClick={testsPage.showMore} />

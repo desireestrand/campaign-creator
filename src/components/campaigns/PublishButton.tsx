@@ -127,7 +127,7 @@ export default function PublishButton({
         publications: PublicationView[];
       };
       onPublished(publications);
-      if (result.status === "PUBLISHED") setOpen(false);
+      if (result.status === "PUBLISHED" || result.status === "PAUSED") setOpen(false);
       else setError(result.error ?? "Publiceringen misslyckades");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Kunde inte publicera");

@@ -4,10 +4,11 @@ import type { AdDeliveryMode, Variant } from "@prisma/client";
 import {
   createAdPublications,
   createFailedAdPublication,
+  getAdTestPublications,
   getCampaignForAds,
   getMetaAdsTokenEncrypted,
   getPublicationForTenant,
-  markPublicationPaused,
+  updateAdStatus,
   type NewAdPublication,
 } from "@/database/publications";
 import {
@@ -18,6 +19,7 @@ import {
 import { getTenantAdSettings } from "@/database/tenants";
 import { decryptSecret } from "@/lib/ai/secrets";
 import { AppError, badRequest, notFound } from "@/utils/error";
+import { toPublicationStatus, type AdToggle } from "./adStatus";
 import type { PublicationView } from "./channels";
 import { GRAPH_VERSION } from "./config";
 import { campaignJpeg } from "./images";
@@ -195,7 +197,9 @@ async function publishLive(
     imageHashes.set(variant, hash);
   }
 
-  // Paused at campaign level so nothing spends until someone starts it in Ads Manager.
+  // Nothing spends by default: the campaign and every ad start PAUSED. Spend
+  // begins only once the campaign is started (setAdTestCampaignStatus) and at
+  // least one ad is activated (setAdPublicationStatus). Ad sets are ACTIVE.
   const metaCampaign = await post(`${act}/campaigns`, {
     name: campaign.title,
     objective: "OUTCOME_TRAFFIC",
@@ -285,15 +289,19 @@ async function publishLive(
         name: permutationName(campaign.title, combo),
         adset_id: adSetIds[index],
         creative: JSON.stringify({ creative_id: creative.id }),
-        status: "ACTIVE",
+        status: "PAUSED",
       });
       rows.push({
         campaignId: campaign.id,
         demo: false,
+        status: "PAUSED",
         accountName: account.name,
         externalId: ad.id,
         adSetId: adSetIds[index],
         adTestId,
+        metaCampaignId: metaCampaign.id,
+        metaCampaignStatus: "PAUSED",
+        effectiveStatus: "PAUSED",
         permalink: `https://adsmanager.facebook.com/adsmanager/manage/ads?act=${act.replace(/^act_/, "")}&selected_ad_ids=${ad.id}`,
         textVariant: combo.text,
         imageVariant: combo.image,
@@ -342,10 +350,15 @@ export async function publishMetaAds(
       combos.map((combo) => ({
         campaignId,
         demo: true,
+        status: "PUBLISHED",
         accountName: account.name,
         externalId: `demo-ad-${randomUUID()}`,
         adSetId: adSetId ?? `demo-adset-${randomUUID()}`,
         adTestId,
+        // Demo ads spend nothing, have no Meta campaign and deliver right away.
+        metaCampaignId: null,
+        metaCampaignStatus: null,
+        effectiveStatus: "ACTIVE",
         permalink: null,
         textVariant: combo.text,
         imageVariant: combo.image,
@@ -385,35 +398,136 @@ export async function publishMetaAds(
   }
 }
 
+// ---------------------------------------------------------------- status
+
+/** Graph fields for MetaAdStatus. */
+export const AD_STATUS_FIELDS = "status,effective_status,campaign{status}";
+
+/** An ad's own status, Meta's computed effective_status and its campaign's status. */
+export interface MetaAdStatus {
+  status: string;
+  effective_status?: string;
+  campaign?: { status?: string };
+}
+
+export function fromMetaAdStatus(s: MetaAdStatus) {
+  return {
+    status: toPublicationStatus(s.status),
+    effectiveStatus: s.effective_status ?? null,
+    // Undefined keeps the stored value if Meta left the campaign out.
+    metaCampaignStatus: s.campaign?.status,
+  };
+}
+
+async function metaAdsToken(tenantId: string) {
+  const token = decryptSecret(await getMetaAdsTokenEncrypted(tenantId));
+  if (!token) {
+    throw new AppError(
+      401,
+      "SOCIAL_TOKEN_MISSING",
+      "Kopplingen saknar behörighet. Anslut Meta igen under Inställningar.",
+    );
+  }
+  return token;
+}
+
+/** Current statuses of up to 50 ads (Meta's limit for ?ids=), keyed by ad ID. */
+function readAdStatuses(adIds: string[], token: string) {
+  return graphRequest<Record<string, MetaAdStatus>>(`${GRAPH}/`, {
+    params: {
+      ids: adIds.join(","),
+      fields: AD_STATUS_FIELDS,
+      access_token: token,
+    },
+  });
+}
+
 /**
- * Pauses one permutation's ad (e.g. a losing variant). Its ad set and the
- * other permutations keep running; the publication and its stats are kept.
+ * Turns one permutation's ad on or off (e.g. pausing a losing variant). Its ad
+ * set and the other permutations are unaffected; a paused ad stays off even
+ * when the campaign is started. The publication and its stats are kept.
  */
-export async function pauseAdPublication(
+export async function setAdPublicationStatus(
   tenantId: string,
   publicationId: string,
+  status: AdToggle,
 ): Promise<PublicationView> {
   const publication = await getPublicationForTenant(tenantId, publicationId);
   if (!publication) throw notFound("Annonsen hittades inte");
   if (publication.platform !== "META_ADS") {
-    throw badRequest("Endast annonser kan pausas");
+    throw badRequest("Endast annonser kan pausas och aktiveras");
   }
-  if (publication.status !== "PUBLISHED") {
-    throw badRequest("Annonsen är inte aktiv");
+  if (publication.status !== "PUBLISHED" && publication.status !== "PAUSED") {
+    throw badRequest("Annonsen är inte publicerad");
   }
-  if (!publication.demo) {
-    const token = decryptSecret(await getMetaAdsTokenEncrypted(tenantId));
-    if (!token || !publication.externalId) {
-      throw new AppError(
-        401,
-        "SOCIAL_TOKEN_MISSING",
-        "Kopplingen saknar behörighet. Anslut Meta igen under Inställningar.",
-      );
-    }
-    await graphRequest<{ success: boolean }>(
-      `${GRAPH}/${publication.externalId}`,
-      { method: "POST", params: { status: "PAUSED", access_token: token } },
+
+  if (publication.demo) {
+    const updated = await updateAdStatus(publication, {
+      status: toPublicationStatus(status),
+      effectiveStatus: status,
+    });
+    return toPublicationView(updated);
+  }
+
+  const token = await metaAdsToken(tenantId);
+  const adId = publication.externalId!;
+  await graphRequest<{ success: boolean }>(`${GRAPH}/${adId}`, {
+    method: "POST",
+    params: { status, access_token: token },
+  });
+  const current = (await readAdStatuses([adId], token))[adId];
+  const updated = await updateAdStatus(
+    publication,
+    current
+      ? fromMetaAdStatus(current)
+      : { status: toPublicationStatus(status), effectiveStatus: null },
+  );
+  return toPublicationView(updated);
+}
+
+/**
+ * Starts or pauses the Meta campaign behind one A/B test. Starting it is what
+ * makes the ads spend; ads paused individually stay off.
+ */
+export async function setAdTestCampaignStatus(
+  tenantId: string,
+  campaignId: string,
+  adTestId: string,
+  status: AdToggle,
+): Promise<PublicationView[]> {
+  const publications = await getAdTestPublications(tenantId, campaignId, adTestId);
+  if (!publications.length) throw notFound("A/B-testet hittades inte");
+  const metaCampaignId = publications.find((p) => p.metaCampaignId)?.metaCampaignId;
+  if (!metaCampaignId) {
+    throw badRequest("A/B-testet har ingen kampanj hos Meta");
+  }
+
+  const token = await metaAdsToken(tenantId);
+  await graphRequest<{ success: boolean }>(`${GRAPH}/${metaCampaignId}`, {
+    method: "POST",
+    params: { status, access_token: token },
+  });
+
+  // The ads' effective_status follows the campaign; read it back rather than guess.
+  const live = publications.filter((p) => p.externalId);
+  const statuses: Record<string, MetaAdStatus> = {};
+  for (let i = 0; i < live.length; i += 50) {
+    Object.assign(
+      statuses,
+      await readAdStatuses(live.slice(i, i + 50).map((p) => p.externalId!), token),
     );
   }
-  return toPublicationView(await markPublicationPaused(publication.id));
+  const updated = await Promise.all(
+    publications.map((p) => {
+      const current = p.externalId ? statuses[p.externalId] : undefined;
+      return updateAdStatus(p, {
+        ...(current
+          ? fromMetaAdStatus(current)
+          : { status: p.status, effectiveStatus: p.effectiveStatus }),
+        // The POST succeeded, so this is the campaign's status even if the read-back omits it.
+        metaCampaignStatus: current?.campaign?.status ?? status,
+      });
+    }),
+  );
+  return updated.map(toPublicationView);
 }

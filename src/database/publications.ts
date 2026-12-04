@@ -1,5 +1,5 @@
 import "server-only";
-import type { AdDeliveryMode, Prisma, Variant } from "@prisma/client";
+import type { AdDeliveryMode, Prisma, PublicationStatus, Variant } from "@prisma/client";
 import { prisma } from "./prisma";
 import { PUBLISH_PLATFORMS } from "@/lib/publishing/channels";
 
@@ -31,10 +31,14 @@ export function getCampaignForAds(tenantId: string, campaignId: string) {
 export interface NewAdPublication {
   campaignId: string;
   demo: boolean;
+  status: PublicationStatus;
   accountName: string;
   externalId: string;
   adSetId: string | null;
   adTestId: string;
+  metaCampaignId: string | null;
+  metaCampaignStatus: string | null;
+  effectiveStatus: string;
   permalink: string | null;
   textVariant: Variant;
   imageVariant: Variant;
@@ -47,7 +51,11 @@ export function createAdPublications(rows: NewAdPublication[]) {
   return prisma.$transaction(
     rows.map((row) =>
       prisma.publication.create({
-        data: { ...row, platform: "META_ADS", status: "PUBLISHED" },
+        data: {
+          ...row,
+          platform: "META_ADS",
+          ...(row.status === "PAUSED" && { pausedAt: new Date() }),
+        },
       }),
     ),
   );
@@ -71,10 +79,43 @@ export function getPublicationForTenant(tenantId: string, id: string) {
   });
 }
 
-export function markPublicationPaused(id: string) {
+/** Every ad of one A/B test (one publish), except a failed attempt. */
+export function getAdTestPublications(
+  tenantId: string,
+  campaignId: string,
+  adTestId: string,
+) {
+  return prisma.publication.findMany({
+    where: {
+      campaignId,
+      adTestId,
+      campaign: { tenantId },
+      platform: "META_ADS",
+      status: { not: "FAILED" },
+    },
+  });
+}
+
+/** Stores an ad's own status and Meta's effective_status; pausedAt/unpublishedAt follow status changes. */
+export function updateAdStatus(
+  current: { id: string; status: PublicationStatus },
+  next: {
+    status: PublicationStatus;
+    effectiveStatus: string | null;
+    /** Left unchanged when undefined (demo ads have no Meta campaign). */
+    metaCampaignStatus?: string | null;
+  },
+) {
+  const changed = current.status !== next.status;
   return prisma.publication.update({
-    where: { id },
-    data: { status: "PAUSED", pausedAt: new Date() },
+    where: { id: current.id },
+    data: {
+      ...next,
+      ...(changed && {
+        pausedAt: next.status === "PAUSED" ? new Date() : null,
+        ...(next.status === "UNPUBLISHED" && { unpublishedAt: new Date() }),
+      }),
+    },
   });
 }
 

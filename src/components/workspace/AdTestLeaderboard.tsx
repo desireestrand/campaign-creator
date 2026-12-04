@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { ChevronDown, Lightbulb, Pause, Trophy } from "lucide-react";
+import { ChevronDown, ExternalLink, Lightbulb, Pause, Play, Trophy } from "lucide-react";
 import CardHeader from "@/components/ui/CardHeader";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import {
@@ -12,17 +12,22 @@ import {
 } from "@/components/ui/DataTable";
 import ErrorMessage from "@/components/ui/ErrorMessage";
 import Notice from "@/components/ui/Notice";
+import { adStatusInfo, type AdStatusTone, type AdToggle } from "@/lib/publishing/adStatus";
 import type { PublicationView } from "@/lib/publishing/channels";
 import type {
   AdTestSummary,
   ElementComparison,
   PermutationResult,
+  PublicationInsightView,
 } from "@/lib/publishing/insightsSummary";
 import { parseErrorResponse } from "@/utils/error";
 import {
+  badgeDanger,
   badgeNeutral,
   badgeSuccess,
+  badgeWarn,
   buttonGhost,
+  buttonPrimary,
   buttonSecondary,
   buttonSm,
   cardClass,
@@ -32,6 +37,13 @@ import {
 
 const count = new Intl.NumberFormat("sv-SE");
 const lift = new Intl.NumberFormat("sv-SE", { maximumFractionDigits: 0 });
+
+const TONE_BADGE: Record<AdStatusTone, string> = {
+  success: badgeSuccess,
+  warn: badgeWarn,
+  neutral: badgeNeutral,
+  danger: badgeDanger,
+};
 
 /** "Bild B presterar 28 % bättre än Bild A", or null without a clear winner. */
 function elementInsight(
@@ -48,26 +60,83 @@ function elementInsight(
   return `${label} ${winner} presterar ${lift.format(((w - l) / l) * 100)} % bättre än ${label} ${loser}`;
 }
 
+type Confirm =
+  | { kind: "ad"; permutation: PermutationResult; status: AdToggle }
+  | { kind: "campaign"; status: AdToggle };
+
+/** Copy that says plainly whether confirming starts spending money. */
+function confirmCopy(
+  confirm: Confirm,
+  { campaignRunning, anyAdActive }: { campaignRunning: boolean; anyAdActive: boolean },
+) {
+  if (confirm.kind === "campaign") {
+    return confirm.status === "ACTIVE"
+      ? {
+          title: "Starta kampanjen hos Meta?",
+          description: anyAdActive
+            ? "De aktiva annonserna börjar visas och ditt annonskonto debiteras enligt budgeten. Pausade kombinationer förblir pausade."
+            : "Alla annonser är pausade, så ingenting visas och ingen budget används förrän du aktiverar en annons.",
+          confirmText: "Starta kampanj",
+        }
+      : {
+          title: "Pausa kampanjen?",
+          description:
+            "Alla annonser i testet slutar visas. Du kan starta kampanjen igen när du vill.",
+          confirmText: "Pausa kampanj",
+        };
+  }
+  const name = `Text ${confirm.permutation.textVariant} + Bild ${confirm.permutation.imageVariant}`;
+  return confirm.status === "ACTIVE"
+    ? {
+        title: `Aktivera ${name}?`,
+        description: campaignRunning
+          ? "Kampanjen är igång, så annonsen börjar visas direkt och ditt annonskonto debiteras enligt budgeten."
+          : "Annonsen visas först när kampanjen startas. Ingen budget används innan dess.",
+        confirmText: "Aktivera annons",
+      }
+    : {
+        title: `Pausa ${name}?`,
+        description:
+          "Övriga kombinationer fortsätter. Annonsen förblir pausad även om kampanjen startas om.",
+        confirmText: "Pausa annons",
+      };
+}
+
 export default function AdTestLeaderboard({
   title,
   meta,
+  campaignId,
+  adTestId,
   summary,
-  statusOf,
-  onPaused,
+  publications,
+  onUpdated,
 }: {
   title: string;
   /** Muted after the title, e.g. when the test was published. */
   meta?: string;
+  campaignId: string;
+  adTestId: string;
   summary: AdTestSummary;
-  statusOf: (publicationId: string) => PublicationView["status"] | undefined;
-  onPaused: (publication: PublicationView) => void;
+  /** The test's ads, for their current status. */
+  publications: PublicationInsightView[];
+  onUpdated: (publications: PublicationView[]) => void;
 }) {
-  const [confirm, setConfirm] = useState<PermutationResult | null>(null);
+  const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [expanded, setExpanded] = useState(false);
   const detailsId = useId();
   const { rankedBy } = summary;
+
+  const publicationOf = (id: string) => publications.find((p) => p.id === id);
+  // Live tests have a Meta campaign that Flöda starts and pauses; demo tests don't.
+  const live = publications.find((p) => !p.demo && p.metaCampaignId);
+  const hasRunningAds = publications.some(
+    (p) => p.status === "PUBLISHED" || p.status === "PAUSED",
+  );
+  const campaignPaused = live?.metaCampaignStatus === "PAUSED";
+  const anyAdActive = publications.some((p) => p.status === "PUBLISHED");
+  const adsManagerLink = live?.permalink ?? null;
 
   const ranked = [...summary.permutations].sort(
     (a, b) => b[rankedBy] - a[rankedBy] || b.ctr - a.ctr,
@@ -81,23 +150,44 @@ export default function AdTestLeaderboard({
   const visible = expanded ? ranked : collapsed;
   const hasDetails = ranked.length > collapsed.length || insights.length > 0;
 
-  async function pause(p: PermutationResult) {
+  async function apply(c: Confirm) {
     setPending(true);
     setError("");
+    const fallback = "Kunde inte ändra status";
     try {
-      const res = await fetch(`/api/publications/${p.publicationId}/pause`, {
-        method: "POST",
-      });
-      if (!res.ok) throw new Error(await parseErrorResponse(res, "Kunde inte pausa"));
-      const { publication } = (await res.json()) as { publication: PublicationView };
-      onPaused(publication);
+      const res =
+        c.kind === "ad"
+          ? await fetch(`/api/publications/${c.permutation.publicationId}/status`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ status: c.status }),
+            })
+          : await fetch(`/api/campaigns/${campaignId}/ad-status`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ adTestId, status: c.status }),
+            });
+      if (!res.ok) throw new Error(await parseErrorResponse(res, fallback));
+      const body = (await res.json()) as
+        | { publication: PublicationView }
+        | { publications: PublicationView[] };
+      onUpdated("publication" in body ? [body.publication] : body.publications);
       setConfirm(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Kunde inte pausa");
+      setError(err instanceof Error ? err.message : fallback);
     } finally {
       setPending(false);
     }
   }
+
+  function ask(c: Confirm) {
+    setError("");
+    setConfirm(c);
+  }
+
+  const copy =
+    confirm &&
+    confirmCopy(confirm, { campaignRunning: !!live && !campaignPaused, anyAdActive });
 
   return (
     <section className={`${cardClass} overflow-hidden text-xs`}>
@@ -107,23 +197,64 @@ export default function AdTestLeaderboard({
         icon={Trophy}
         count={summary.permutations.length}
         action={
-          hasDetails && (
-            <button
-              type="button"
-              aria-expanded={expanded}
-              aria-controls={detailsId}
-              onClick={() => setExpanded((v) => !v)}
-              className={`${buttonGhost} ${buttonSm}`}
-            >
-              {expanded ? "Dölj" : "Visa alla"}
-              <ChevronDown
-                className={`h-3.5 w-3.5 transition-transform ${expanded ? "rotate-180" : ""}`}
-                aria-hidden
-              />
-            </button>
-          )
+          <span className="flex items-center gap-2">
+            {adsManagerLink && (
+              <a
+                href={adsManagerLink}
+                target="_blank"
+                rel="noreferrer"
+                className={`${buttonGhost} ${buttonSm}`}
+              >
+                <ExternalLink className="h-3 w-3" aria-hidden />
+                Öppna i Ads Manager
+              </a>
+            )}
+            {live && hasRunningAds && (
+              <button
+                type="button"
+                onClick={() =>
+                  ask({ kind: "campaign", status: campaignPaused ? "ACTIVE" : "PAUSED" })
+                }
+                className={`${campaignPaused ? buttonPrimary : buttonSecondary} ${buttonSm}`}
+              >
+                {campaignPaused ? (
+                  <Play className="h-3 w-3" aria-hidden />
+                ) : (
+                  <Pause className="h-3 w-3" aria-hidden />
+                )}
+                {campaignPaused ? "Starta kampanj" : "Pausa kampanj"}
+              </button>
+            )}
+            {hasDetails && (
+              <button
+                type="button"
+                aria-expanded={expanded}
+                aria-controls={detailsId}
+                onClick={() => setExpanded((v) => !v)}
+                className={`${buttonGhost} ${buttonSm}`}
+              >
+                {expanded ? "Dölj" : "Visa alla"}
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform ${expanded ? "rotate-180" : ""}`}
+                  aria-hidden
+                />
+              </button>
+            )}
+          </span>
         }
       />
+
+      {live && hasRunningAds && (campaignPaused || !anyAdActive) && (
+        <div className="border-b border-gray-200 px-6 py-4">
+          <Notice tone="warning" icon={Pause}>
+            {campaignPaused && !anyAdActive
+              ? "Kampanjen och alla annonser är pausade. Ingen budget används förrän du startar kampanjen och aktiverar minst en annons under Visa alla."
+              : campaignPaused
+                ? "Kampanjen är pausad hos Meta. Inga annonser visas och ingen budget används förrän du startar den."
+                : "Alla annonser är pausade. Aktivera en annons under Visa alla för att börja visa den."}
+          </Notice>
+        </div>
+      )}
 
       {expanded && insights.length > 0 && (
         <div className="border-b border-gray-200 px-6 py-4">
@@ -149,7 +280,15 @@ export default function AdTestLeaderboard({
           <tbody className="divide-y divide-gray-200">
             {visible.map((p, index) => {
               const isBest = summary.best?.publicationId === p.publicationId;
-              const status = statusOf(p.publicationId);
+              const publication = publicationOf(p.publicationId);
+              const info = publication && adStatusInfo(publication);
+              // Running ads need no badge; a paused campaign is shown above the table.
+              const badge =
+                info &&
+                info.tone !== "success" &&
+                publication.effectiveStatus !== "CAMPAIGN_PAUSED"
+                  ? info
+                  : undefined;
               return (
                 <tr key={p.publicationId} className={rowClassFor(isBest)}>
                   <td className={cellClass}>
@@ -164,8 +303,8 @@ export default function AdTestLeaderboard({
                           Vinnare
                         </span>
                       )}
-                      {status === "PAUSED" && (
-                        <span className={badgeNeutral}>Pausad</span>
+                      {badge && (
+                        <span className={TONE_BADGE[badge.tone]}>{badge.label}</span>
                       )}
                     </span>
                   </td>
@@ -174,18 +313,27 @@ export default function AdTestLeaderboard({
                     {count.format(p.clicks)}
                   </td>
                   <td className={cellActions}>
-                    {!isBest && status === "PUBLISHED" && (
+                    {info?.canActivate ? (
                       <button
                         type="button"
-                        onClick={() => {
-                          setError("");
-                          setConfirm(p);
-                        }}
+                        onClick={() => ask({ kind: "ad", permutation: p, status: "ACTIVE" })}
                         className={`${buttonSecondary} ${buttonSm}`}
                       >
-                        <Pause className="h-3 w-3" aria-hidden />
-                        Pausa annons
+                        <Play className="h-3 w-3" aria-hidden />
+                        Aktivera
                       </button>
+                    ) : (
+                      info?.canPause &&
+                      !isBest && (
+                        <button
+                          type="button"
+                          onClick={() => ask({ kind: "ad", permutation: p, status: "PAUSED" })}
+                          className={`${buttonSecondary} ${buttonSm}`}
+                        >
+                          <Pause className="h-3 w-3" aria-hidden />
+                          Pausa annons
+                        </button>
+                      )
                     )}
                   </td>
                 </tr>
@@ -199,15 +347,11 @@ export default function AdTestLeaderboard({
       <ConfirmModal
         isOpen={!!confirm}
         variant="primary"
-        title={
-          confirm
-            ? `Pausa Text ${confirm.textVariant} + Bild ${confirm.imageVariant}?`
-            : ""
-        }
-        description="Övriga kombinationer fortsätter."
-        confirmText="Pausa annons"
+        title={copy?.title ?? ""}
+        description={copy?.description}
+        confirmText={copy?.confirmText}
         pending={pending}
-        onConfirm={() => confirm && pause(confirm)}
+        onConfirm={() => confirm && apply(confirm)}
         onClose={() => setConfirm(null)}
       >
         <ErrorMessage message={error} />

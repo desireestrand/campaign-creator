@@ -232,6 +232,13 @@ model Publication {
   adSetId        String?
   /// META_ADS: shared by every ad created in one publish, i.e. one A/B test.
   adTestId       String?
+  /// META_ADS (live): the Meta campaign the ad belongs to; one per A/B test.
+  metaCampaignId String?
+  /// META_ADS (live): that campaign's own status (ACTIVE/PAUSED), the same on every ad of the test.
+  metaCampaignStatus String?
+  /// META_ADS: Meta's computed effective_status at the last sync, e.g. CAMPAIGN_PAUSED.
+  /// `status` is the ad's own on/off state.
+  effectiveStatus String?
   textVariant    Variant?
   imageVariant   Variant?
   deliveryMode   AdDeliveryMode?

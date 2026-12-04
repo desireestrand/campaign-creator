@@ -79,6 +79,10 @@ export interface PublicationView {
   id: string;
   platform: PublishPlatform;
   status: PublicationStatus;
+  /** META_ADS: Meta's effective_status, e.g. CAMPAIGN_PAUSED (see adStatusInfo). */
+  effectiveStatus: string | null;
+  /** META_ADS (live): the A/B test's Meta campaign status, ACTIVE or PAUSED. */
+  metaCampaignStatus: string | null;
   demo: boolean;
   accountName: string;
   permalink: string | null;

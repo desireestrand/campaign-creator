@@ -238,6 +238,8 @@ export function toPublicationView(p: Publication): PublicationView {
     id: p.id,
     platform: p.platform as PublishPlatform,
     status: p.status,
+    effectiveStatus: p.effectiveStatus,
+    metaCampaignStatus: p.metaCampaignStatus,
     demo: p.demo,
     accountName: p.accountName,
     permalink: p.permalink,

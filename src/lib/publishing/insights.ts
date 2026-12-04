@@ -3,6 +3,7 @@ import {
   createPublicationStats,
   getMetaAdsTokenEncrypted,
   getPublicationsForInsights,
+  updateAdStatus,
   type PublicationWithLatestStat,
   type StatValues,
 } from "@/database/publications";
@@ -12,6 +13,7 @@ import { isOrganicPlatform, type OrganicPlatform } from "./channels";
 import { GRAPH_VERSION } from "./config";
 import type { PublicationInsightView } from "./insightsSummary";
 import { graphRequest } from "./meta";
+import { AD_STATUS_FIELDS, fromMetaAdStatus, type MetaAdStatus } from "./metaAds";
 import { accessToken } from "./publish";
 import { THREADS_API } from "./threads";
 
@@ -41,38 +43,59 @@ const num = (v: string | number | undefined) => Number(v ?? 0) || 0;
 
 // ---------------------------------------------------------------- live
 
-async function adMetrics(adId: string, token: string): Promise<Metrics> {
-  const res = await graphRequest<{
-    data: {
-      impressions?: string;
-      reach?: string;
-      inline_link_clicks?: string;
-      actions?: { action_type: string; value: string }[];
-    }[];
-  }>(`${GRAPH}/${adId}/insights`, {
-    params: {
-      fields: "impressions,reach,inline_link_clicks,actions",
-      date_preset: "maximum",
-      access_token: token,
-    },
-  });
-  const row = res.data[0];
-  if (!row) return ZERO;
+type SyncResult = {
+  metrics: Metrics;
+  /** META_ADS (live): the ad's own status and effective_status, if Meta returned them. */
+  adStatus?: MetaAdStatus | null;
+};
+
+async function adMetrics(adId: string, token: string): Promise<SyncResult> {
+  const [insightsRes, adStatus] = await Promise.all([
+    graphRequest<{
+      data: {
+        impressions?: string;
+        reach?: string;
+        inline_link_clicks?: string;
+        actions?: { action_type: string; value: string }[];
+      }[];
+    }>(`${GRAPH}/${adId}/insights`, {
+      params: {
+        fields: "impressions,reach,inline_link_clicks,actions",
+        date_preset: "maximum",
+        access_token: token,
+      },
+    }),
+    // A failed status read keeps the stored status rather than losing the metrics.
+    graphRequest<MetaAdStatus>(`${GRAPH}/${adId}`, {
+      params: { fields: AD_STATUS_FIELDS, access_token: token },
+    }).catch((error: unknown) => {
+      console.error(`[insights] status of ad ${adId} failed:`, error);
+      return null;
+    }),
+  ]);
+
+  const row = insightsRes.data[0];
+  if (!row) return { metrics: ZERO, adStatus };
+
   const action = (...types: string[]) =>
     (row.actions ?? [])
       .filter((a) => types.includes(a.action_type))
       .reduce((sum, a) => sum + num(a.value), 0);
   const impressions = num(row.impressions);
+
   return {
-    views: impressions,
-    impressions,
-    reach: num(row.reach),
-    likes: action("post_reaction"),
-    comments: action("comment"),
-    shares: action("post"),
-    saves: action("onsite_conversion.post_save"),
-    clicks: num(row.inline_link_clicks),
-    conversions: action("lead", "purchase", "complete_registration"),
+    adStatus,
+    metrics: {
+      views: impressions,
+      impressions,
+      reach: num(row.reach),
+      likes: action("post_reaction"),
+      comments: action("comment"),
+      shares: action("post"),
+      saves: action("onsite_conversion.post_save"),
+      clicks: num(row.inline_link_clicks),
+      conversions: action("lead", "purchase", "complete_registration"),
+    },
   };
 }
 
@@ -242,10 +265,12 @@ function tokenResolver(tenantId: string) {
 async function fetchMetrics(
   p: PublicationWithLatestStat,
   token: ReturnType<typeof tokenResolver>,
-): Promise<Metrics> {
-  if (p.demo) return demoMetrics(p);
+): Promise<SyncResult> {
+  if (p.demo) return { metrics: demoMetrics(p) };
   const platform = p.platform;
-  if (platform !== "META_ADS" && !isOrganicPlatform(platform)) return ZERO;
+  if (platform !== "META_ADS" && !isOrganicPlatform(platform)) {
+    return { metrics: ZERO };
+  }
   const accessToken = await token(platform);
   if (!accessToken) throw new Error(`No ${platform} token`);
   const id = p.externalId!;
@@ -253,11 +278,11 @@ async function fetchMetrics(
     case "META_ADS":
       return adMetrics(id, accessToken);
     case "INSTAGRAM":
-      return instagramMetrics(id, accessToken);
+      return { metrics: await instagramMetrics(id, accessToken) };
     case "FACEBOOK":
-      return facebookMetrics(id, accessToken);
+      return { metrics: await facebookMetrics(id, accessToken) };
     case "THREADS":
-      return threadsMetrics(id, accessToken);
+      return { metrics: await threadsMetrics(id, accessToken) };
   }
 }
 
@@ -270,6 +295,7 @@ export function toInsightView(p: PublicationWithLatestStat): PublicationInsightV
     imageUrl:
       (p.imageVariant === "B" && p.campaign.imageUrlB) || p.campaign.imageUrl,
     adTestId: p.adTestId,
+    metaCampaignId: p.metaCampaignId,
     stats: stat
       ? {
           views: stat.views,
@@ -312,13 +338,28 @@ export async function syncInsights(where: {
   if (due.length) {
     const token = tokenResolver(where.tenantId);
     const results = await mapLimit(due, CONCURRENCY, (p) => fetchMetrics(p, token));
+    const statusUpdates: Promise<unknown>[] = [];
     const rows = results.flatMap((r, i) => {
       const p = due[i];
       if (r.status === "rejected") {
         console.error(`[insights] ${p.platform} ${p.id} failed:`, r.reason);
         return [];
       }
-      const m = r.value;
+      const { metrics: m, adStatus } = r.value;
+
+      // Picks up changes made in Ads Manager, e.g. the campaign started there.
+      if (adStatus) {
+        const next = fromMetaAdStatus(adStatus);
+        if (
+          next.status !== p.status ||
+          next.effectiveStatus !== p.effectiveStatus ||
+          (next.metaCampaignStatus !== undefined &&
+            next.metaCampaignStatus !== p.metaCampaignStatus)
+        ) {
+          statusUpdates.push(updateAdStatus(p, next));
+        }
+      }
+
       return [
         {
           ...m,
@@ -327,6 +368,8 @@ export async function syncInsights(where: {
         },
       ];
     });
+
+    if (statusUpdates.length) await Promise.all(statusUpdates);
     if (rows.length) await createPublicationStats(rows);
   }
 
