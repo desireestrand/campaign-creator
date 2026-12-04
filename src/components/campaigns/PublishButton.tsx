@@ -35,8 +35,8 @@ import {
   textPrimary,
 } from "@/utils/styles";
 
-/** Square icon-only button, same height as buttonSm. */
-const compactIcon = `${buttonSm} !w-8 !px-0`;
+/** Square icon-only button, as tall as buttonSm (not built on it: its !px-3 would squeeze the icon). */
+const compactIcon = "!h-8 !w-8 !px-0";
 
 const timeFormat = new Intl.DateTimeFormat("sv-SE", {
   dateStyle: "medium",
@@ -165,7 +165,7 @@ export default function PublishButton({
           aria-label={`Visa på ${label}`}
           className={`${buttonSecondary} ${compactIcon}`}
         >
-          <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+          <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden />
         </a>
       )}
 
@@ -177,7 +177,7 @@ export default function PublishButton({
           aria-label={`Publicera igen på ${label}`}
           className={`${buttonSecondary} ${compactIcon}`}
         >
-          <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+          <RefreshCw className="h-3.5 w-3.5 shrink-0" aria-hidden />
         </button>
       ) : (
         <button
