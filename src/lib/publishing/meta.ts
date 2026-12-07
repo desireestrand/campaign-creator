@@ -49,9 +49,28 @@ export async function graphRequest<T>(
     ]
       .filter(Boolean)
       .join(" – ");
-    throw new AppError(502, "META_API_ERROR", `Meta svarade: ${detail}`);
+    throw new MetaApiError(`Meta svarade: ${detail}`, err?.code, err?.error_subcode);
   }
   return data;
+}
+
+export class MetaApiError extends AppError {
+  readonly metaCode: number | undefined;
+  readonly metaSubcode: number | undefined;
+
+  constructor(message: string, metaCode?: number, metaSubcode?: number) {
+    super(502, "META_API_ERROR", message);
+    this.name = "MetaApiError";
+    this.metaCode = metaCode;
+    this.metaSubcode = metaSubcode;
+  }
+}
+
+/** Meta's "object does not exist" error: the post or ad was deleted on Meta's side. */
+export function isMetaObjectMissing(error: unknown) {
+  return (
+    error instanceof MetaApiError && error.metaCode === 100 && error.metaSubcode === 33
+  );
 }
 
 export function metaAuthorizeUrl(app: AppCredentials, state: string) {

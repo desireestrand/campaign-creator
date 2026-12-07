@@ -93,8 +93,11 @@ const optionalDate = z.iso
   .nullish()
   .transform((v) => (v ? new Date(v) : null));
 
+const adToggleSchema = z.enum(["ACTIVE", "PAUSED"]);
+
 export const metaAdsSchema = z
   .object({
+    status: adToggleSchema.default("PAUSED"),
     textVariants: variantsSchema.default(["A", "B"]),
     imageVariants: variantsSchema.optional(),
     deliveryMode: adDeliveryModeSchema.default(DEFAULT_AD_SETTINGS.defaultDeliveryMode),
@@ -117,7 +120,7 @@ export const publishSchema = z.object({
 });
 
 export const adStatusSchema = z.object({
-  status: z.enum(["ACTIVE", "PAUSED"]),
+  status: adToggleSchema,
 });
 
 export const adTestStatusSchema = adStatusSchema.extend({

@@ -33,6 +33,7 @@ export interface NewAdPublication {
   demo: boolean;
   status: PublicationStatus;
   accountName: string;
+  accountExternalId: string;
   externalId: string;
   adSetId: string | null;
   adTestId: string;
@@ -65,6 +66,7 @@ export function createFailedAdPublication(data: {
   campaignId: string;
   demo: boolean;
   accountName: string;
+  accountExternalId: string;
   deliveryMode: AdDeliveryMode;
   error: string;
 }) {
@@ -122,6 +124,15 @@ export async function getMetaAdsTokenEncrypted(tenantId: string) {
     select: { accessTokenEncrypted: true },
   });
   return account?.accessTokenEncrypted ?? null;
+}
+
+/** Ids of the ad accounts the current Meta connection can reach. */
+export async function getConnectedAdAccountIds(tenantId: string) {
+  const accounts = await prisma.metaAdAccount.findMany({
+    where: { tenantId, demo: false, accessTokenEncrypted: { not: null } },
+    select: { adAccountId: true },
+  });
+  return accounts.map((a) => a.adAccountId);
 }
 
 const insightsInclude = {

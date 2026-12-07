@@ -235,6 +235,7 @@ model Publication {
   status         PublicationStatus
   demo           Boolean
   accountName    String
+  accountExternalId String
   permalink      String?
   error          String?
   externalId     String?

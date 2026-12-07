@@ -121,6 +121,7 @@ export async function publishCampaignPost(
     platform,
     demo: account.demo,
     accountName: account.name,
+    accountExternalId: account.externalId,
     textVariant: post.variant,
     imageVariant: post.imageVariant,
   };

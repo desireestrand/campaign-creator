@@ -277,6 +277,7 @@ export function createPublication(data: {
   status: PublicationStatus;
   demo: boolean;
   accountName: string;
+  accountExternalId: string;
   textVariant: Variant;
   imageVariant: Variant;
   externalId?: string | null;

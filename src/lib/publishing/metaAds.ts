@@ -29,6 +29,8 @@ const GRAPH = `https://graph.facebook.com/${GRAPH_VERSION}`;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface MetaAdsOptions {
+  /** Whether the campaign and its ads start running right away or wait paused. */
+  status: AdToggle;
   textVariants: Variant[];
   imageVariants?: Variant[];
   deliveryMode: AdDeliveryMode;
@@ -191,7 +193,7 @@ async function publishLive(
   const metaCampaign = await post(`${act}/campaigns`, {
     name: campaign.title,
     objective: "OUTCOME_TRAFFIC",
-    status: "PAUSED",
+    status: options.status,
     special_ad_categories: "[]",
     is_adset_budget_sharing_enabled: "false",
   });
@@ -276,19 +278,20 @@ async function publishLive(
         name: permutationName(campaign.title, combo),
         adset_id: adSetIds[index],
         creative: JSON.stringify({ creative_id: creative.id }),
-        status: "PAUSED",
+        status: options.status,
       });
       rows.push({
         campaignId: campaign.id,
         demo: false,
-        status: "PAUSED",
+        status: toPublicationStatus(options.status),
         accountName: account.name,
+        accountExternalId: account.adAccountId,
         externalId: ad.id,
         adSetId: adSetIds[index],
         adTestId,
         metaCampaignId: metaCampaign.id,
-        metaCampaignStatus: "PAUSED",
-        effectiveStatus: "PAUSED",
+        metaCampaignStatus: options.status,
+        effectiveStatus: options.status,
         permalink: `https://adsmanager.facebook.com/adsmanager/manage/ads?act=${act.replace(/^act_/, "")}&selected_ad_ids=${ad.id}`,
         textVariant: combo.text,
         imageVariant: combo.image,
@@ -334,14 +337,15 @@ export async function publishMetaAds(
       combos.map((combo) => ({
         campaignId,
         demo: true,
-        status: "PUBLISHED",
+        status: toPublicationStatus(options.status),
         accountName: account.name,
+        accountExternalId: account.adAccountId,
         externalId: `demo-ad-${randomUUID()}`,
         adSetId: adSetId ?? `demo-adset-${randomUUID()}`,
         adTestId,
         metaCampaignId: null,
         metaCampaignStatus: null,
-        effectiveStatus: "ACTIVE",
+        effectiveStatus: options.status,
         permalink: null,
         textVariant: combo.text,
         imageVariant: combo.image,
@@ -371,6 +375,7 @@ export async function publishMetaAds(
       campaignId,
       demo: false,
       accountName: account.name,
+      accountExternalId: account.adAccountId,
       deliveryMode: options.deliveryMode,
       error:
         error instanceof AppError

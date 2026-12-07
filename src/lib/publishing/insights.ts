@@ -1,6 +1,8 @@
 import "server-only";
+import type { Platform } from "@prisma/client";
 import {
   createPublicationStats,
+  getConnectedAdAccountIds,
   getMetaAdsTokenEncrypted,
   getPublicationsForInsights,
   updateAdStatus,
@@ -12,7 +14,7 @@ import { decryptSecret } from "@/lib/ai/secrets";
 import { isOrganicPlatform, type OrganicPlatform } from "./channels";
 import { GRAPH_VERSION } from "./config";
 import type { PublicationInsightView } from "./insightsSummary";
-import { graphRequest } from "./meta";
+import { graphRequest, isMetaObjectMissing } from "./meta";
 import { AD_STATUS_FIELDS, fromMetaAdStatus, type MetaAdStatus } from "./metaAds";
 import { accessToken } from "./publish";
 import { THREADS_API } from "./threads";
@@ -226,33 +228,63 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
   return results;
 }
 
-function tokenResolver(tenantId: string) {
-  const cache = new Map<string, Promise<string | null>>();
-  return (platform: OrganicPlatform | "META_ADS") => {
-    if (!cache.has(platform)) {
-      cache.set(
-        platform,
-        platform === "META_ADS"
-          ? getMetaAdsTokenEncrypted(tenantId).then((t) => decryptSecret(t) ?? null)
-          : getSocialAccount(tenantId, platform).then((a) =>
-              a && !a.demo ? accessToken(a) : null,
-            ),
-      );
-    }
+type SyncPlatform = OrganicPlatform | "META_ADS";
+
+/** A token for a platform and the ids of the accounts it was issued for. */
+type Access = { token: string; accountIds: string[] };
+
+async function resolveAccess(tenantId: string, platform: SyncPlatform): Promise<Access | null> {
+  if (platform === "META_ADS") {
+    const [encrypted, accountIds] = await Promise.all([
+      getMetaAdsTokenEncrypted(tenantId),
+      getConnectedAdAccountIds(tenantId),
+    ]);
+    const token = decryptSecret(encrypted);
+    return token ? { token, accountIds } : null;
+  }
+  const account = await getSocialAccount(tenantId, platform);
+  if (!account || account.demo) return null;
+  return { token: await accessToken(account), accountIds: [account.externalId] };
+}
+
+function accessResolver(tenantId: string) {
+  const cache = new Map<SyncPlatform, Promise<Access | null>>();
+  return (platform: SyncPlatform) => {
+    if (!cache.has(platform)) cache.set(platform, resolveAccess(tenantId, platform));
     return cache.get(platform)!;
   };
 }
 
+const isSyncPlatform = (platform: Platform): platform is SyncPlatform =>
+  platform === "META_ADS" || isOrganicPlatform(platform);
+
+/**
+ * Meta answers "does not exist" both for deleted objects and for objects the token
+ * can't read, so only trust it while the publication's account is still connected.
+ */
+async function markIfDeleted(
+  p: PublicationWithLatestStat,
+  access: ReturnType<typeof accessResolver>,
+  error: unknown,
+) {
+  if (isMetaObjectMissing(error) && isSyncPlatform(p.platform)) {
+    const current = await access(p.platform).catch(() => null);
+    if (current?.accountIds.includes(p.accountExternalId)) {
+      await updateAdStatus(p, { status: "UNPUBLISHED", effectiveStatus: "DELETED" });
+      return;
+    }
+  }
+  console.error(`[insights] ${p.platform} ${p.id} failed:`, error);
+}
+
 async function fetchMetrics(
   p: PublicationWithLatestStat,
-  token: ReturnType<typeof tokenResolver>,
+  access: ReturnType<typeof accessResolver>,
 ): Promise<SyncResult> {
   if (p.demo) return { metrics: demoMetrics(p) };
   const platform = p.platform;
-  if (platform !== "META_ADS" && !isOrganicPlatform(platform)) {
-    return { metrics: ZERO };
-  }
-  const accessToken = await token(platform);
+  if (!isSyncPlatform(platform)) return { metrics: ZERO };
+  const accessToken = (await access(platform))?.token;
   if (!accessToken) throw new Error(`No ${platform} token`);
   const id = p.externalId!;
   switch (platform) {
@@ -311,13 +343,13 @@ export async function syncInsights(where: {
   const due = publications.filter((p) => isDue(p, now));
 
   if (due.length) {
-    const token = tokenResolver(where.tenantId);
-    const results = await mapLimit(due, CONCURRENCY, (p) => fetchMetrics(p, token));
+    const access = accessResolver(where.tenantId);
+    const results = await mapLimit(due, CONCURRENCY, (p) => fetchMetrics(p, access));
     const statusUpdates: Promise<unknown>[] = [];
     const rows = results.flatMap((r, i) => {
       const p = due[i];
       if (r.status === "rejected") {
-        console.error(`[insights] ${p.platform} ${p.id} failed:`, r.reason);
+        statusUpdates.push(markIfDeleted(p, access, r.reason));
         return [];
       }
       const { metrics: m, adStatus } = r.value;

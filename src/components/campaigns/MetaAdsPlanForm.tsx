@@ -4,6 +4,7 @@ import type { Variant } from "@prisma/client";
 import { Square, SquareCheck } from "lucide-react";
 import Field from "@/components/ui/Field";
 import SegmentedControl from "@/components/ui/SegmentedControl";
+import type { AdToggle } from "@/lib/publishing/adStatus";
 import {
   MIN_DAILY_BUDGET,
   type AdSettingsView,
@@ -22,6 +23,7 @@ type StartMode = "now" | "scheduled";
 type EndMode = "open" | "7" | "14" | "30" | "custom";
 
 export interface MetaAdsPlan {
+  status: AdToggle;
   textVariants: Variant[];
   imageVariants: Variant[];
   deliveryMode: DeliveryMode;
@@ -55,6 +57,19 @@ export const DELIVERY_OPTIONS: {
     value: "ALTERNATING",
     label: "Varannan gång",
     title: "Kombinationerna turas om under dygnet, med roterande tider",
+  },
+];
+
+const STATUS_OPTIONS: { value: AdToggle; label: string; title: string }[] = [
+  {
+    value: "PAUSED",
+    label: "Pausad",
+    title: "Skapas pausad hos Meta. Ingen budget används förrän du aktiverar.",
+  },
+  {
+    value: "ACTIVE",
+    label: "Aktiv",
+    title: "Börjar visas efter Metas granskning och debiteras enligt budgeten.",
   },
 ];
 
@@ -95,6 +110,7 @@ export function initialMetaAdsPlan(
   defaults: AdDefaults,
 ): MetaAdsPlan {
   return {
+    status: "PAUSED",
     textVariants: VARIANTS.filter((v) => available.text[v]),
     imageVariants: VARIANTS.filter((v) => available.image[v]),
     deliveryMode: defaults.defaultDeliveryMode,
@@ -138,6 +154,7 @@ export function metaAdsPlanIssue(plan: MetaAdsPlan): PlanIssue | null {
 export function metaAdsPayload(plan: MetaAdsPlan) {
   const end = endMs(plan, Date.now());
   return {
+    status: plan.status,
     textVariants: plan.textVariants,
     imageVariants: plan.imageVariants,
     deliveryMode: plan.deliveryMode,
@@ -382,6 +399,16 @@ export default function MetaAdsPlanForm({
           )}
         </div>
       </div>
+
+      <Field label="Status">
+        <SegmentedControl
+          label="Status"
+          fullWidth
+          value={plan.status}
+          onChange={(status) => set({ status })}
+          options={STATUS_OPTIONS}
+        />
+      </Field>
 
       <div
         aria-live="polite"
