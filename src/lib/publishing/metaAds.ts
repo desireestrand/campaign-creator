@@ -28,7 +28,7 @@ import { graphRequest } from "./meta";
 const GRAPH = `https://graph.facebook.com/${GRAPH_VERSION}`;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export interface MetaAdsOptions {
+interface MetaAdsOptions {
   /** Whether the campaign and its ads start running right away or wait paused. */
   status: AdToggle;
   textVariants: Variant[];
@@ -39,7 +39,7 @@ export interface MetaAdsOptions {
   endsAt: Date | null;
 }
 
-export interface Permutation {
+interface Permutation {
   text: Variant;
   image: Variant;
 }
@@ -307,6 +307,7 @@ async function publishLive(
   }
 }
 
+// DEMO: fake network delay for simulated ads.
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function publishMetaAds(
@@ -322,12 +323,9 @@ export async function publishMetaAds(
   for (const combo of combos) linkFor(campaign, combo.text);
   const adTestId = randomUUID();
 
-  const sandboxId = process.env.META_SANDBOX_AD_ACCOUNT_ID?.trim();
-  const isSandbox =
-    Boolean(sandboxId) &&
-    account.adAccountId === (sandboxId!.startsWith("act_") ? sandboxId : `act_${sandboxId}`);
-
-  if (account.demo || isSandbox) {
+  // DEMO: demo ad accounts never call Meta. The ads are simulated with
+  // placeholder ids (demo: true) after a fake delay.
+  if (account.demo) {
     await sleep(900);
     const adSetId =
       options.deliveryMode === "SIMULTANEOUS"
@@ -439,6 +437,7 @@ export async function setAdPublicationStatus(
     throw badRequest("Annonsen är inte publicerad");
   }
 
+  // DEMO: simulated ad, so only update the status locally.
   if (publication.demo) {
     const updated = await updateAdStatus(publication, {
       status: toPublicationStatus(status),

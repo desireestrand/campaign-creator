@@ -55,6 +55,7 @@ async function PublishingSettingsContent({
         initialAccounts={accounts}
         initialMetaPages={metaPages}
         initialMetaAdAccounts={metaAdAccounts}
+        // DEMO: a provider without app credentials connects in demo mode
         demo={{ meta: !metaApp, threads: !threadsApp }}
         canEdit={canEdit}
         connected={connected && isProvider(connected) ? connected : null}

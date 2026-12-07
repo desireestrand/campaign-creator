@@ -131,7 +131,7 @@ model MetaPage {
   id                   String  @id @default(cuid())
   tenantId             String
   tenant               Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  demo                 Boolean
+  demo                 Boolean // DEMO: placeholder created without a Meta/Threads app
   pageId               String
   name                 String
   instagramId          String?
@@ -146,7 +146,7 @@ model MetaAdAccount {
   id                   String    @id @default(cuid())
   tenantId             String
   tenant               Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  demo                 Boolean
+  demo                 Boolean // DEMO: placeholder created without a Meta/Threads app
   adAccountId          String
   name                 String
   currency             String
@@ -163,7 +163,7 @@ model SocialAccount {
   tenantId             String
   tenant               Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   platform             Platform
-  demo                 Boolean
+  demo                 Boolean // DEMO: placeholder created without a Meta/Threads app
   externalId           String
   name                 String
   accessTokenEncrypted String?
@@ -233,7 +233,7 @@ model Publication {
   campaign       Campaign          @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   platform       Platform
   status         PublicationStatus
-  demo           Boolean
+  demo           Boolean // DEMO: placeholder created without a Meta/Threads app
   accountName    String
   accountExternalId String
   permalink      String?

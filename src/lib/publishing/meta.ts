@@ -54,7 +54,7 @@ export async function graphRequest<T>(
   return data;
 }
 
-export class MetaApiError extends AppError {
+class MetaApiError extends AppError {
   readonly metaCode: number | undefined;
   readonly metaSubcode: number | undefined;
 
@@ -98,7 +98,7 @@ interface MetaAdAccount {
   active: boolean;
 }
 
-export interface MetaConnection {
+interface MetaConnection {
   pages: MetaPage[];
   adAccounts: MetaAdAccount[];
   userAccessToken: string;
@@ -121,28 +121,6 @@ async function fetchAdAccounts(accessToken: string): Promise<MetaAdAccount[]> {
     currency: a.currency,
     active: a.account_status === AD_ACCOUNT_ACTIVE,
   }));
-}
-
-export interface SandboxAdAccount extends MetaAdAccount {
-  accessToken: string;
-}
-
-export async function fetchSandboxAdAccount(): Promise<SandboxAdAccount | null> {
-  const rawId = process.env.META_SANDBOX_AD_ACCOUNT_ID?.trim();
-  const accessToken = process.env.META_SANDBOX_ACCESS_TOKEN?.trim();
-  if (!rawId || !accessToken) return null;
-  const id = rawId.startsWith("act_") ? rawId : `act_${rawId}`;
-  const a = await graphRequest<{ name?: string; currency: string; account_status: number }>(
-    `${GRAPH}/${id}`,
-    { params: { fields: "name,currency,account_status", access_token: accessToken } },
-  );
-  return {
-    id,
-    name: `${a.name || "Sandbox"} (sandbox)`,
-    currency: a.currency,
-    active: a.account_status === AD_ACCOUNT_ACTIVE,
-    accessToken,
-  };
 }
 
 export async function exchangeMetaCode(

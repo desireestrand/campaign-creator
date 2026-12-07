@@ -136,6 +136,7 @@ export default function AdTestLeaderboard({
   const { rankedBy } = summary;
 
   const publicationOf = (id: string) => publications.find((p) => p.id === id);
+  // DEMO: simulated ads have no campaign at Meta to start or pause.
   const live = publications.find((p) => !p.demo && p.metaCampaignId);
   const hasRunningAds = publications.some(
     (p) => p.status === "PUBLISHED" || p.status === "PAUSED",

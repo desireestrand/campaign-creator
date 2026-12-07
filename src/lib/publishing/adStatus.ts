@@ -4,7 +4,7 @@ export type AdToggle = "ACTIVE" | "PAUSED";
 
 export type AdStatusTone = "success" | "warn" | "neutral" | "danger";
 
-export interface AdStatusInfo {
+interface AdStatusInfo {
   label: string;
   tone: AdStatusTone;
   canPause: boolean;

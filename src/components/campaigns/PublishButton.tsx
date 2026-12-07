@@ -137,6 +137,7 @@ export default function PublishButton({
 
   return (
     <>
+      {/* DEMO: "(demo)" in the tooltip for simulated publications */}
       {published && (
         <span
           title={`Publicerad ${when}${publication.demo ? " (demo)" : ""}`}
@@ -203,6 +204,7 @@ export default function PublishButton({
           <span className={`min-w-0 flex-1 truncate ${textPrimary}`}>
             {account.name}
           </span>
+          {/* DEMO: badge for placeholder accounts */}
           {account.demo && <span className={badgeNeutral}>Demo</span>}
         </div>
         {plan && adAvailability && (

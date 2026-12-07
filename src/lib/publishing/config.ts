@@ -72,6 +72,7 @@ export async function getPublishingSettingsView(): Promise<PublishingSettingsVie
     return {
       appId,
       secretHint: keyHint(secretEncrypted),
+      // DEMO: no app credentials means connecting and publishing run in demo mode.
       active: active?.source ?? "demo",
       callbackUrl: rootUrl(callbackPath(provider)),
     };

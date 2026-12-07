@@ -111,7 +111,7 @@ export async function getSocialAccount(
     : null;
 }
 
-export interface NewSocialAccount {
+interface NewSocialAccount {
   platform: "THREADS";
   demo: boolean;
   externalId: string;
@@ -193,7 +193,7 @@ export async function getMetaPageViews(tenantId: string): Promise<MetaPageView[]
   return pages.map((p) => ({ ...p, selected: p.pageId === tenant?.metaPageId }));
 }
 
-export interface NewMetaAdAccount {
+interface NewMetaAdAccount {
   demo: boolean;
   adAccountId: string;
   name: string;

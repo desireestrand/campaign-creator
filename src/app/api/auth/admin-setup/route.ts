@@ -35,10 +35,8 @@ export async function POST(req: NextRequest) {
     const emailConfigured = Boolean(
       process.env.RESEND_API_KEY && process.env.EMAIL_FROM,
     );
-    if (
-      process.env.ALLOW_MOCK_ADMIN_EMAIL === "true" ||
-      (process.env.NODE_ENV === "development" && !emailConfigured)
-    ) {
+    // Local development without email: show the link on screen instead of sending it.
+    if (process.env.NODE_ENV === "development" && !emailConfigured) {
       return accepted({ mockVerificationUrl: verificationUrl });
     }
 

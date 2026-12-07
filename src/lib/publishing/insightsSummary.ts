@@ -1,7 +1,7 @@
 import type { Variant } from "@prisma/client";
 import type { PublicationView } from "./channels";
 
-export interface StatView {
+interface StatView {
   views: number;
   impressions: number;
   reach: number;
@@ -24,7 +24,7 @@ export interface PublicationInsightView extends PublicationView {
   stats: StatView | null;
 }
 
-export interface VariantResult {
+interface VariantResult {
   impressions: number;
   clicks: number;
   conversions: number;
@@ -84,7 +84,7 @@ function compare(
   return { A, B, winner };
 }
 
-export interface AdTestGroup {
+interface AdTestGroup {
   id: string;
   campaignId: string;
   campaignTitle: string;

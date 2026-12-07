@@ -15,7 +15,7 @@ import { handleFor } from "@/lib/brandProfile";
 import { badRequest, notFound } from "@/utils/error";
 import type { Provider } from "./channels";
 import { resolveAppCredentials } from "./config";
-import { exchangeMetaCode, fetchSandboxAdAccount, metaAuthorizeUrl } from "./meta";
+import { exchangeMetaCode, metaAuthorizeUrl } from "./meta";
 import { createOAuthState, type OAuthState } from "./oauthState";
 import { exchangeThreadsCode, threadsAuthorizeUrl } from "./threads";
 
@@ -65,6 +65,8 @@ export async function startConnection(
     };
   }
 
+  // DEMO: no Meta/Threads app configured, so fake a connection with placeholder
+  // accounts (demo: true, no token) instead of running OAuth. Everything below is demo-only.
   const tenant = await getTenantIdentity(ctx.tenantId);
   if (!tenant) throw notFound("Arbetsytan hittades inte");
   const handle = (key: "instagram" | "threads") =>
@@ -105,7 +107,7 @@ export async function startConnection(
     {
       demo: true,
       adAccountId: `act_demo_${tenant.slug}`,
-      name: `${tenant.name} (sandbox)`,
+      name: tenant.name,
       currency: "SEK",
       active: true,
       accessTokenEncrypted: null,
@@ -147,31 +149,16 @@ export async function completeConnection(state: OAuthState, code: string) {
     })),
   );
   const userToken = encryptSecret(meta.userAccessToken);
-  const sandbox = await fetchSandboxAdAccount();
-  await replaceMetaAdAccounts(state.tenantId, [
-    ...meta.adAccounts
-      .filter((a) => a.id !== sandbox?.id)
-      .map((a) => ({
-        demo: false,
-        adAccountId: a.id,
-        name: a.name,
-        currency: a.currency,
-        active: a.active,
-        accessTokenEncrypted: userToken,
-        tokenExpiresAt: meta.userTokenExpiresAt,
-      })),
-    ...(sandbox
-      ? [
-          {
-            demo: false,
-            adAccountId: sandbox.id,
-            name: sandbox.name,
-            currency: sandbox.currency,
-            active: sandbox.active,
-            accessTokenEncrypted: encryptSecret(sandbox.accessToken),
-            tokenExpiresAt: null,
-          },
-        ]
-      : []),
-  ]);
+  await replaceMetaAdAccounts(
+    state.tenantId,
+    meta.adAccounts.map((a) => ({
+      demo: false,
+      adAccountId: a.id,
+      name: a.name,
+      currency: a.currency,
+      active: a.active,
+      accessTokenEncrypted: userToken,
+      tokenExpiresAt: meta.userTokenExpiresAt,
+    })),
+  );
 }

@@ -427,6 +427,7 @@ export default function PerformanceDashboard({
                           {r.platform === "META_ADS" &&
                             r.textVariant &&
                             ` · Text ${r.textVariant} + Bild ${r.imageVariant}`}
+                          {/* DEMO: suffix for simulated publications */}
                           {r.demo && " · demo"}
                         </span>
                       </span>

@@ -6,7 +6,7 @@ export const NEW_CAMPAIGN_PATH = `${CAMPAIGNS_PATH}/new`;
 export const ONBOARDING_PATH = "/onboarding";
 export const PERFORMANCE_PATH = "/performance";
 export const AB_TESTS_PATH = `${PERFORMANCE_PATH}/ab-tests`;
-export const SETTINGS_PATH = "/settings";
+const SETTINGS_PATH = "/settings";
 
 export const PERFORMANCE_NAV: SectionNavItem[] = [
   { href: PERFORMANCE_PATH, label: "Inlägg", icon: "posts" },

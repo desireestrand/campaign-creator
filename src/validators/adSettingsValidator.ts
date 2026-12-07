@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const MIN_DAILY_BUDGET = 10;
-export const MAX_DAILY_BUDGET = 100_000;
+const MAX_DAILY_BUDGET = 100_000;
 export const MIN_AD_AGE = 18;
 export const MAX_AD_AGE = 65;
 export const MAX_AD_COUNTRIES = 25;

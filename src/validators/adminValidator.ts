@@ -83,7 +83,7 @@ export type PublishingSettingsInput = z.input<typeof publishingSettingsSchema>;
 export interface PublishingAppView {
   appId: string | null;
   secretHint: string | null;
-  active: "settings" | "env" | "demo";
+  active: "settings" | "env" | "demo"; // DEMO: "demo" = no app configured
   callbackUrl: string;
 }
 

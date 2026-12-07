@@ -120,6 +120,7 @@ export function updateAdStatus(
 
 export async function getMetaAdsTokenEncrypted(tenantId: string) {
   const account = await prisma.metaAdAccount.findFirst({
+    // DEMO: skip demo ad accounts, they have no token.
     where: { tenantId, demo: false, accessTokenEncrypted: { not: null } },
     select: { accessTokenEncrypted: true },
   });
@@ -129,6 +130,7 @@ export async function getMetaAdsTokenEncrypted(tenantId: string) {
 /** Ids of the ad accounts the current Meta connection can reach. */
 export async function getConnectedAdAccountIds(tenantId: string) {
   const accounts = await prisma.metaAdAccount.findMany({
+    // DEMO: skip demo ad accounts, they have no token.
     where: { tenantId, demo: false, accessTokenEncrypted: { not: null } },
     select: { adAccountId: true },
   });

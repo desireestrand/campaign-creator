@@ -96,6 +96,7 @@ async function publishLive(
   }
 }
 
+// DEMO: fake network delay for demo publishing.
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function publishCampaignPost(
@@ -126,6 +127,7 @@ export async function publishCampaignPost(
     imageVariant: post.imageVariant,
   };
 
+  // DEMO: placeholder account, so record a publication without calling the platform.
   if (account.demo) {
     await sleep(900);
     return toPublicationView(

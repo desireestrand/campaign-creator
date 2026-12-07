@@ -35,7 +35,7 @@ export interface MetaAdsPlan {
   openedAt: number;
 }
 
-export interface PlanIssue {
+interface PlanIssue {
   field: "budget" | "start" | "end";
   message: string;
 }

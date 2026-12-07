@@ -153,6 +153,7 @@ async function threadsMetrics(mediaId: string, token: string): Promise<Metrics> 
   };
 }
 
+// DEMO: seeded random numbers for demoMetrics, so demo stats stay stable between syncs.
 function seeded(...parts: string[]) {
   let h = 0x811c9dc5;
   for (const ch of parts.join("|")) {
@@ -162,7 +163,8 @@ function seeded(...parts: string[]) {
   return (h >>> 0) / 0xffffffff;
 }
 
-export function demoMetrics(p: PublicationWithLatestStat, now = new Date()): Metrics {
+// DEMO: made-up stats that grow over time, for publications on demo accounts.
+function demoMetrics(p: PublicationWithLatestStat, now = new Date()): Metrics {
   const start = (p.scheduledFor ?? p.createdAt).getTime();
   const end = Math.min(
     now.getTime(),
@@ -212,7 +214,7 @@ export function demoMetrics(p: PublicationWithLatestStat, now = new Date()): Met
 
 function isDue(p: PublicationWithLatestStat, now: number) {
   if (p.status === "UNPUBLISHED") return false;
-  if (!p.demo && !p.externalId) return false;
+  if (!p.demo && !p.externalId) return false; // DEMO: demo publications sync without an id
   const last = p.stats[0]?.recordedAt.getTime();
   if (last === undefined) return true;
   if (now - last < MIN_SYNC_INTERVAL_MS) return false;
@@ -243,7 +245,7 @@ async function resolveAccess(tenantId: string, platform: SyncPlatform): Promise<
     return token ? { token, accountIds } : null;
   }
   const account = await getSocialAccount(tenantId, platform);
-  if (!account || account.demo) return null;
+  if (!account || account.demo) return null; // DEMO: demo accounts have no token
   return { token: await accessToken(account), accountIds: [account.externalId] };
 }
 
@@ -281,7 +283,7 @@ async function fetchMetrics(
   p: PublicationWithLatestStat,
   access: ReturnType<typeof accessResolver>,
 ): Promise<SyncResult> {
-  if (p.demo) return { metrics: demoMetrics(p) };
+  if (p.demo) return { metrics: demoMetrics(p) }; // DEMO: simulated stats
   const platform = p.platform;
   if (!isSyncPlatform(platform)) return { metrics: ZERO };
   const accessToken = (await access(platform))?.token;
@@ -299,7 +301,7 @@ async function fetchMetrics(
   }
 }
 
-export function toInsightView(p: PublicationWithLatestStat): PublicationInsightView {
+function toInsightView(p: PublicationWithLatestStat): PublicationInsightView {
   const stat = p.stats[0];
   return {
     ...toPublicationView(p),

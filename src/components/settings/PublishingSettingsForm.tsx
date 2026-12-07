@@ -28,7 +28,7 @@ import {
 const ACTIVE_LABEL: Record<PublishingAppView["active"], string> = {
   settings: "Meta-app",
   env: "Meta-app (.env)",
-  demo: "Demoläge",
+  demo: "Demoläge", // DEMO: no app configured
 };
 
 const APPS: { provider: Provider; title: string }[] = [

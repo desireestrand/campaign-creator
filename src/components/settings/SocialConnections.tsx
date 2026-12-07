@@ -114,6 +114,7 @@ export default function SocialConnections({
       setMetaAdAccounts(data.metaAdAccounts);
       const { title } = PROVIDER_INFO[provider];
       setSuccess(
+        // DEMO: a POST only gets here when there is no OAuth redirect, i.e. a demo connection.
         method === "POST"
           ? `${title} är anslutet (demo).`
           : method === "PATCH"
@@ -177,6 +178,7 @@ export default function SocialConnections({
                 label={
                   <span className="flex items-center gap-2">
                     {title}
+                    {/* DEMO: provider has no app configured */}
                     {demo[provider] && (
                       <span className={badgeWarn}>Demoläge</span>
                     )}
@@ -239,6 +241,7 @@ export default function SocialConnections({
                               >
                                 {account.name}
                               </span>
+                              {/* DEMO: badge for placeholder accounts */}
                               {account.demo && (
                                 <span className={badgeNeutral}>Demo</span>
                               )}
@@ -318,6 +321,7 @@ export default function SocialConnections({
                             disabled={!account.active}
                           >
                             {account.name}
+                            {/* DEMO: suffix for placeholder ad accounts */}
                             {account.demo && " · demo"}
                             {!account.active && " · inaktivt"}
                           </option>
