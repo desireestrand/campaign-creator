@@ -68,7 +68,6 @@ export function createFailedAdPublication(data: {
   accountName: string;
   accountExternalId: string;
   deliveryMode: AdDeliveryMode;
-  /** Set when the Meta campaign could not be removed after the failure. */
   metaCampaignId: string | null;
   error: string;
 }) {
@@ -77,7 +76,6 @@ export function createFailedAdPublication(data: {
   });
 }
 
-/** Live ads of a campaign that can still spend: the ad is active and its Meta campaign isn't paused. */
 export async function hasRunningAds(tenantId: string, campaignId: string) {
   const count = await prisma.publication.count({
     where: {
@@ -92,7 +90,6 @@ export async function hasRunningAds(tenantId: string, campaignId: string) {
   return count > 0;
 }
 
-/** Meta campaign ids of a workspace's live ads that can still spend. */
 export async function getRunningMetaCampaignIds(tenantId: string) {
   const rows = await prisma.publication.findMany({
     where: {
@@ -168,7 +165,6 @@ export async function getMetaAdsTokenEncrypted(tenantId: string) {
   return account?.accessTokenEncrypted ?? null;
 }
 
-/** Ids of the ad accounts the current Meta connection can reach. */
 export async function getConnectedAdAccountIds(tenantId: string) {
   const accounts = await prisma.metaAdAccount.findMany({
     // DEMO: skip demo ad accounts, they have no token.

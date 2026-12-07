@@ -232,7 +232,6 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
 
 type SyncPlatform = OrganicPlatform | "META_ADS";
 
-/** A token for a platform and the ids of the accounts it was issued for. */
 type Access = { token: string; accountIds: string[] };
 
 async function resolveAccess(tenantId: string, platform: SyncPlatform): Promise<Access | null> {
@@ -260,10 +259,6 @@ function accessResolver(tenantId: string) {
 const isSyncPlatform = (platform: Platform): platform is SyncPlatform =>
   platform === "META_ADS" || isOrganicPlatform(platform);
 
-/**
- * Meta answers "does not exist" both for deleted objects and for objects the token
- * can't read, so only trust it while the publication's account is still connected.
- */
 async function markIfDeleted(
   p: PublicationWithLatestStat,
   access: ReturnType<typeof accessResolver>,
@@ -377,7 +372,6 @@ export async function syncInsights(where: {
       ];
     });
 
-    // One failed status update must not stop the stats of every other publication being saved.
     for (const r of await Promise.allSettled(statusUpdates)) {
       if (r.status === "rejected") console.error("[insights] status update failed:", r.reason);
     }

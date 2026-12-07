@@ -46,7 +46,6 @@ export async function disconnectProvider(tenantId: string, provider: Provider) {
   if (provider === "threads") {
     await replaceSocialAccounts(tenantId, ["THREADS"], []);
   } else {
-    // Without the token Flöda can't pause ads anymore, so stop them first.
     await pauseRunningAdCampaigns(tenantId);
     await replaceMetaPages(tenantId, []);
     await replaceMetaAdAccounts(tenantId, []);
@@ -69,7 +68,6 @@ export async function startConnection(
   }
 
   // DEMO: no Meta/Threads app configured, so fake a connection with placeholder
-  // accounts (demo: true, no token) instead of running OAuth. Everything below is demo-only.
   const tenant = await getTenantIdentity(ctx.tenantId);
   if (!tenant) throw notFound("Arbetsytan hittades inte");
   const handle = (key: "instagram" | "threads") =>

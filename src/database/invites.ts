@@ -71,8 +71,6 @@ export async function createInvite(
       return { token };
     }
 
-    // A new link sets the person's password, which would also open every other workspace
-    // they are invited to. Only issue one when this workspace is the only one involved.
     if (inOtherTenants) {
       throw conflict(
         "Personen har en väntande inbjudan till en annan arbetsyta. Be personen acceptera den först och bjud sedan in igen.",

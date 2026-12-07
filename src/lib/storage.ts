@@ -24,7 +24,6 @@ export const IMAGE_TYPES = {
   "image/svg+xml": "svg",
 } as const;
 
-/** Photo formats only: campaign images are published to Meta and used in emails, which need raster images. */
 export const RASTER_IMAGE_TYPES = {
   "image/jpeg": "jpg",
   "image/png": "png",

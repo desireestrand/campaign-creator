@@ -480,7 +480,6 @@ export default function VisualEditor({
       .then((data) => {
         if (cancelled || !data) return;
         setInsights(data);
-        // The sync can change statuses (e.g. a post deleted on Meta), so refresh the pills too.
         const synced = new Map(data.publications.map((p) => [p.id, p]));
         setPublications((list) =>
           list.map((p) => {

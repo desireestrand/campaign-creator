@@ -41,7 +41,6 @@ const postVersionSchema = z.object({
 
 export const postSaveSchema = z
   .object({
-    // Ends up as an href in email HTML and as the ad's link, so only real web addresses.
     link: webAddressSchema(300)
       .nullish()
       .transform((v) => v ?? null),

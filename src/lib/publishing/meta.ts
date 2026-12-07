@@ -66,7 +66,6 @@ class MetaApiError extends AppError {
   }
 }
 
-/** Meta's "object does not exist" error: the post or ad was deleted on Meta's side. */
 export function isMetaObjectMissing(error: unknown) {
   return (
     error instanceof MetaApiError && error.metaCode === 100 && error.metaSubcode === 33
@@ -162,8 +161,6 @@ export async function exchangeMetaCode(
       access_token: long.access_token,
     },
   });
-  // null = Meta didn't answer (e.g. no ads permission or a hiccup): keep the saved ad accounts
-  // rather than wiping them, which would lose control over running ads.
   const adAccounts = await fetchAdAccounts(long.access_token).catch((error: unknown) => {
     console.error("[meta] fetching ad accounts failed:", error);
     return null;

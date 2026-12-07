@@ -14,7 +14,6 @@ const LIMITS = {
   acceptInvite: { limit: 10, windowMs: 15 * MINUTE },
 } as const;
 
-/** Failed logins only: per account against password guessing, per IP against trying many accounts. */
 const LOGIN_LIMITS = {
   email: { limit: 10, windowMs: 15 * MINUTE },
   ip: { limit: 30, windowMs: 15 * MINUTE },
@@ -56,7 +55,6 @@ export async function clearFailedLogins(email: string) {
   await clearRateLimit(loginKeys("", email).email);
 }
 
-/** AI calls per workspace, so open signup can't run up the shared Gemini bill. */
 const AI_LIMITS = {
   generateCampaign: { limit: 20, windowMs: 60 * MINUTE },
   generateImage: { limit: 40, windowMs: 60 * MINUTE },
@@ -83,10 +81,6 @@ function rateLimited(resetAt: Date) {
 
 const LOCK_TTL_MS = 10 * MINUTE;
 
-/**
- * Runs fn unless another call holds the same lock, using the rate-limit table as an
- * atomic counter. The lock expires on its own if the process dies mid-way.
- */
 export async function withLock<T>(
   key: string,
   busyMessage: string,

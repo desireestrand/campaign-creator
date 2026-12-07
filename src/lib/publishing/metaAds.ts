@@ -33,7 +33,6 @@ const GRAPH = `https://graph.facebook.com/${GRAPH_VERSION}`;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 interface MetaAdsOptions {
-  /** Whether the campaign and its ads start running right away or wait paused. */
   status: AdToggle;
   textVariants: Variant[];
   imageVariants?: Variant[];
@@ -109,7 +108,6 @@ async function loadInputs(
   }
   if (!account.active)
     throw badRequest("Annonskontot är inte aktivt hos Meta.");
-  // Budgets are sent to Meta in öre (×100), which is only right for two-decimal currencies.
   if (account.currency !== "SEK") {
     throw badRequest(
       `Annonskontot använder ${account.currency}. Flöda stöder bara annonskonton i SEK.`,
@@ -154,7 +152,6 @@ function linkFor(campaign: AdCampaign, text: Variant) {
 
 type Cleanup = "deleted" | "paused" | "failed";
 
-/** Removes a Meta campaign (and with it its ad sets and ads); pauses it if deleting fails. */
 async function removeMetaCampaign(metaCampaignId: string, token: string): Promise<Cleanup> {
   const setStatus = (status: "DELETED" | "PAUSED") =>
     graphRequest<{ success: boolean }>(`${GRAPH}/${metaCampaignId}`, {
@@ -187,7 +184,6 @@ function cleanupNote(cleanup: Cleanup, title: string) {
   }
 }
 
-/** A failed publish whose Meta campaign may still exist, so the failed row keeps its id. */
 class AdPublishError extends AppError {
   readonly metaCampaignId: string | null;
 
@@ -376,7 +372,6 @@ export async function publishMetaAds(
   );
   for (const combo of combos) linkFor(campaign, combo.text);
 
-  // One publish per campaign at a time, so a double click or second tab can't pay twice.
   return withLock(
     `ads-publish:${campaignId}`,
     "Annonserna publiceras redan. Vänta tills publiceringen är klar.",
@@ -403,7 +398,6 @@ async function publishAdTest(
   const adTestId = randomUUID();
 
   // DEMO: demo ad accounts never call Meta. The ads are simulated with
-  // placeholder ids (demo: true) after a fake delay.
   if (account.demo) {
     await sleep(900);
     const adSetId =
@@ -476,7 +470,6 @@ async function publishAdTest(
   try {
     return (await createAdPublications(rows)).map(toPublicationView);
   } catch (error) {
-    // The ads exist at Meta but Flöda couldn't record them: don't leave them running untracked.
     console.error("[publish] saving META_ADS publications failed:", error);
     const metaCampaignId = rows[0]?.metaCampaignId;
     const cleanup = metaCampaignId
@@ -522,10 +515,6 @@ async function metaAdsToken(tenantId: string) {
   return token;
 }
 
-/**
- * Pauses every Meta campaign in the workspace that can still spend. Used before
- * disconnecting Meta, after which Flöda can no longer control the ads.
- */
 export async function pauseRunningAdCampaigns(tenantId: string) {
   const ids = await getRunningMetaCampaignIds(tenantId);
   if (!ids.length) return;
