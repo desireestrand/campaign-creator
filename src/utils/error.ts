@@ -2,6 +2,9 @@ import { Prisma } from "@prisma/client";
 
 export type FieldErrors = [string, string][];
 
+/** Error code NextAuth passes back to signIn() when too many logins have failed. */
+export const LOGIN_RATE_LIMITED = "LOGIN_RATE_LIMITED";
+
 export class AppError extends Error {
   readonly statusCode: number;
   readonly code: string;

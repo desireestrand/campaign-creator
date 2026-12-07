@@ -23,3 +23,13 @@ export async function hitRateLimit(key: string, windowMs: number) {
 
   return row;
 }
+
+/** True while the key's current window has reached the limit, without counting a hit. */
+export async function isRateLimited(key: string, limit: number) {
+  const row = await prisma.rateLimit.findUnique({ where: { key } });
+  return Boolean(row && row.resetAt > new Date() && row.count >= limit);
+}
+
+export function clearRateLimit(key: string) {
+  return prisma.rateLimit.deleteMany({ where: { key } });
+}

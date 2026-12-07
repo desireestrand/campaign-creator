@@ -8,7 +8,14 @@ import {
   SESSION_COOKIE_OPTIONS,
   SESSION_MAX_AGE,
 } from "@/lib/sessionConfig";
+import {
+  clearFailedLogins,
+  clientIp,
+  isLoginBlocked,
+  recordFailedLogin,
+} from "@/lib/rateLimit";
 import { normalizeEmail } from "@/utils/email";
+import { LOGIN_RATE_LIMITED } from "@/utils/error";
 
 async function verifyPassword(email: unknown, password: unknown) {
   if (typeof email !== "string" || typeof password !== "string") return null;
@@ -58,12 +65,25 @@ export const authOptions: AuthOptions = {
         email: { label: "E-post", type: "email" },
         password: { label: "Lösenord", type: "password" },
       },
-      async authorize(credentials) {
-        const user = await verifyPassword(
-          credentials?.email,
-          credentials?.password,
-        );
-        return user ? sessionClaims(user) : null;
+      async authorize(credentials, req) {
+        const email = credentials?.email;
+        if (typeof email !== "string") return null;
+        const normalized = normalizeEmail(email);
+        const ip = clientIp((name) => {
+          const value: unknown = req.headers?.[name];
+          return typeof value === "string" ? value : null;
+        });
+
+        if (await isLoginBlocked(ip, normalized)) {
+          throw new Error(LOGIN_RATE_LIMITED);
+        }
+        const user = await verifyPassword(normalized, credentials?.password);
+        if (!user) {
+          await recordFailedLogin(ip, normalized);
+          return null;
+        }
+        await clearFailedLogins(normalized);
+        return sessionClaims(user);
       },
     }),
   ],

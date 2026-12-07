@@ -19,6 +19,7 @@ import { useRouter } from "next/navigation";
 import { slugify, tenantUrl } from "@/lib/domain";
 import { CAMPAIGNS_PATH } from "@/lib/navigation";
 import { registerWorkspace } from "@/utils/campaignService";
+import { LOGIN_RATE_LIMITED } from "@/utils/error";
 
 export default function AuthForm({
   mode = "login",
@@ -74,6 +75,11 @@ export default function AuthForm({
         redirect: false,
       });
 
+      if (res?.error === LOGIN_RATE_LIMITED) {
+        return fail(
+          "För många misslyckade inloggningsförsök. Vänta 15 minuter och försök igen.",
+        );
+      }
       if (res?.error) {
         return fail(
           isLogin

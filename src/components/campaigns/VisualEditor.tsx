@@ -478,7 +478,24 @@ export default function VisualEditor({
     fetch(`/api/campaigns/${campaign.id}/insights`)
       .then((res) => (res.ok ? (res.json() as Promise<CampaignInsights>) : null))
       .then((data) => {
-        if (!cancelled && data) setInsights(data);
+        if (cancelled || !data) return;
+        setInsights(data);
+        // The sync can change statuses (e.g. a post deleted on Meta), so refresh the pills too.
+        const synced = new Map(data.publications.map((p) => [p.id, p]));
+        setPublications((list) =>
+          list.map((p) => {
+            const s = synced.get(p.id);
+            return s
+              ? {
+                  ...p,
+                  status: s.status,
+                  effectiveStatus: s.effectiveStatus,
+                  metaCampaignStatus: s.metaCampaignStatus,
+                  pausedAt: s.pausedAt,
+                }
+              : p;
+          }),
+        );
       })
       .catch(() => {});
     return () => {
