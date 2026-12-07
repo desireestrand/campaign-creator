@@ -56,6 +56,52 @@ export async function clearFailedLogins(email: string) {
   await clearRateLimit(loginKeys("", email).email);
 }
 
+/** AI calls per workspace, so open signup can't run up the shared Gemini bill. */
+const AI_LIMITS = {
+  generateCampaign: { limit: 20, windowMs: 60 * MINUTE },
+  generateImage: { limit: 40, windowMs: 60 * MINUTE },
+  rewritePost: { limit: 100, windowMs: 60 * MINUTE },
+} as const;
+
+export async function enforceAiLimit(
+  tenantId: string,
+  name: keyof typeof AI_LIMITS,
+) {
+  const { limit, windowMs } = AI_LIMITS[name];
+  const { count, resetAt } = await hitRateLimit(`ai:${name}:${tenantId}`, windowMs);
+  if (count > limit) throw rateLimited(resetAt);
+}
+
+function rateLimited(resetAt: Date) {
+  const minutes = Math.max(1, Math.ceil((resetAt.getTime() - Date.now()) / MINUTE));
+  return new AppError(
+    429,
+    "RATE_LIMITED",
+    `För många försök. Försök igen om ${minutes} min.`,
+  );
+}
+
+const LOCK_TTL_MS = 10 * MINUTE;
+
+/**
+ * Runs fn unless another call holds the same lock, using the rate-limit table as an
+ * atomic counter. The lock expires on its own if the process dies mid-way.
+ */
+export async function withLock<T>(
+  key: string,
+  busyMessage: string,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const lockKey = `lock:${key}`;
+  const { count } = await hitRateLimit(lockKey, LOCK_TTL_MS);
+  if (count > 1) throw new AppError(409, "IN_PROGRESS", busyMessage);
+  try {
+    return await fn();
+  } finally {
+    await clearRateLimit(lockKey);
+  }
+}
+
 export async function enforceRateLimit(
   req: Request,
   name: keyof typeof LIMITS,
@@ -65,15 +111,5 @@ export async function enforceRateLimit(
     `${name}:${clientIp((h) => req.headers.get(h))}`,
     windowMs,
   );
-  if (count > limit) {
-    const minutes = Math.max(
-      1,
-      Math.ceil((resetAt.getTime() - Date.now()) / MINUTE),
-    );
-    throw new AppError(
-      429,
-      "RATE_LIMITED",
-      `För många försök. Försök igen om ${minutes} min.`,
-    );
-  }
+  if (count > limit) throw rateLimited(resetAt);
 }

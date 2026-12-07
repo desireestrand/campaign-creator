@@ -8,9 +8,13 @@ import {
   getCampaignForAds,
   getMetaAdsTokenEncrypted,
   getPublicationForTenant,
+  getRunningMetaCampaignIds,
+  hasRunningAds,
+  markMetaCampaignPaused,
   updateAdStatus,
   type NewAdPublication,
 } from "@/database/publications";
+import { withLock } from "@/lib/rateLimit";
 import {
   getSelectedMetaAdAccount,
   getSocialAccount,
@@ -18,7 +22,7 @@ import {
 } from "@/database/socialAccounts";
 import { getTenantAdSettings } from "@/database/tenants";
 import { decryptSecret } from "@/lib/ai/secrets";
-import { AppError, badRequest, notFound } from "@/utils/error";
+import { AppError, badRequest, conflict, notFound } from "@/utils/error";
 import { toPublicationStatus, type AdToggle } from "./adStatus";
 import type { PublicationView } from "./channels";
 import { GRAPH_VERSION } from "./config";
@@ -105,6 +109,13 @@ async function loadInputs(
   }
   if (!account.active)
     throw badRequest("Annonskontot är inte aktivt hos Meta.");
+  // Budgets are sent to Meta in öre (×100), which is only right for two-decimal currencies.
+  if (account.currency !== "SEK") {
+    throw badRequest(
+      `Annonskontot använder ${account.currency}. Flöda stöder bara annonskonton i SEK.`,
+      "UNSUPPORTED_CURRENCY",
+    );
+  }
 
   const campaign = await getCampaignForAds(tenantId, campaignId);
   if (!campaign) throw notFound("Kampanjen hittades inte");
@@ -141,22 +152,60 @@ function linkFor(campaign: AdCampaign, text: Variant) {
   return withProtocol(link);
 }
 
+type Cleanup = "deleted" | "paused" | "failed";
+
+/** Removes a Meta campaign (and with it its ad sets and ads); pauses it if deleting fails. */
+async function removeMetaCampaign(metaCampaignId: string, token: string): Promise<Cleanup> {
+  const setStatus = (status: "DELETED" | "PAUSED") =>
+    graphRequest<{ success: boolean }>(`${GRAPH}/${metaCampaignId}`, {
+      method: "POST",
+      params: { status, access_token: token },
+    });
+  try {
+    await setStatus("DELETED");
+    return "deleted";
+  } catch (error) {
+    console.error(`[metaAds] deleting campaign ${metaCampaignId} failed:`, error);
+  }
+  try {
+    await setStatus("PAUSED");
+    return "paused";
+  } catch (error) {
+    console.error(`[metaAds] pausing campaign ${metaCampaignId} failed:`, error);
+    return "failed";
+  }
+}
+
+function cleanupNote(cleanup: Cleanup, title: string) {
+  switch (cleanup) {
+    case "deleted":
+      return "";
+    case "paused":
+      return ` Kampanjen "${title}" kunde inte tas bort hos Meta men har pausats. Ta bort den i Ads Manager.`;
+    case "failed":
+      return ` Kampanjen "${title}" kunde varken tas bort eller pausas hos Meta. Stoppa den i Ads Manager direkt.`;
+  }
+}
+
+/** A failed publish whose Meta campaign may still exist, so the failed row keeps its id. */
+class AdPublishError extends AppError {
+  readonly metaCampaignId: string | null;
+
+  constructor(message: string, metaCampaignId: string | null) {
+    super(502, "META_API_ERROR", message);
+    this.metaCampaignId = metaCampaignId;
+  }
+}
+
 async function publishLive(
   tenantId: string,
+  token: string,
   account: AdAccount,
   campaign: AdCampaign,
   combos: Permutation[],
   options: MetaAdsOptions,
   adTestId: string,
 ): Promise<NewAdPublication[]> {
-  const token = decryptSecret(account.accessTokenEncrypted);
-  if (!token) {
-    throw new AppError(
-      401,
-      "SOCIAL_TOKEN_MISSING",
-      "Kopplingen saknar behörighet. Anslut Meta igen under Inställningar.",
-    );
-  }
   const [page, instagram, settings] = await Promise.all([
     getSocialAccount(tenantId, "FACEBOOK"),
     getSocialAccount(tenantId, "INSTAGRAM"),
@@ -302,8 +351,13 @@ async function publishLive(
     }
     return rows;
   } catch (error) {
-    await post(metaCampaign.id, { status: "DELETED" }).catch(() => null);
-    throw error;
+    const cleanup = await removeMetaCampaign(metaCampaign.id, token);
+    if (cleanup === "deleted") throw error;
+    const reason = error instanceof AppError ? error.message : "Publiceringen misslyckades.";
+    throw new AdPublishError(
+      `${reason}${cleanupNote(cleanup, campaign.title)}`,
+      metaCampaign.id,
+    );
   }
 }
 
@@ -321,6 +375,31 @@ export async function publishMetaAds(
     options,
   );
   for (const combo of combos) linkFor(campaign, combo.text);
+
+  // One publish per campaign at a time, so a double click or second tab can't pay twice.
+  return withLock(
+    `ads-publish:${campaignId}`,
+    "Annonserna publiceras redan. Vänta tills publiceringen är klar.",
+    async () => {
+      if (await hasRunningAds(tenantId, campaignId)) {
+        throw conflict(
+          "Kampanjen har redan aktiva annonser hos Meta. Pausa det pågående A/B-testet under Resultat → A/B-tester innan du publicerar ett nytt.",
+          "ADS_RUNNING",
+        );
+      }
+      return publishAdTest(tenantId, account, campaign, combos, options);
+    },
+  );
+}
+
+async function publishAdTest(
+  tenantId: string,
+  account: AdAccount,
+  campaign: AdCampaign,
+  combos: Permutation[],
+  options: MetaAdsOptions,
+): Promise<PublicationView[]> {
+  const campaignId = campaign.id;
   const adTestId = randomUUID();
 
   // DEMO: demo ad accounts never call Meta. The ads are simulated with
@@ -355,16 +434,26 @@ export async function publishMetaAds(
     return rows.map(toPublicationView);
   }
 
+  const token = decryptSecret(account.accessTokenEncrypted);
+  if (!token) {
+    throw new AppError(
+      401,
+      "SOCIAL_TOKEN_MISSING",
+      "Kopplingen saknar behörighet. Anslut Meta igen under Inställningar.",
+    );
+  }
+
+  let rows: NewAdPublication[];
   try {
-    const rows = await publishLive(
+    rows = await publishLive(
       tenantId,
+      token,
       account,
       campaign,
       combos,
       options,
       adTestId,
     );
-    return (await createAdPublications(rows)).map(toPublicationView);
   } catch (error) {
     if (error instanceof AppError && error.code !== "META_API_ERROR")
       throw error;
@@ -375,12 +464,33 @@ export async function publishMetaAds(
       accountName: account.name,
       accountExternalId: account.adAccountId,
       deliveryMode: options.deliveryMode,
+      metaCampaignId: error instanceof AdPublishError ? error.metaCampaignId : null,
       error:
         error instanceof AppError
           ? error.message
           : "Publiceringen misslyckades",
     });
     return [toPublicationView(failed)];
+  }
+
+  try {
+    return (await createAdPublications(rows)).map(toPublicationView);
+  } catch (error) {
+    // The ads exist at Meta but Flöda couldn't record them: don't leave them running untracked.
+    console.error("[publish] saving META_ADS publications failed:", error);
+    const metaCampaignId = rows[0]?.metaCampaignId;
+    const cleanup = metaCampaignId
+      ? await removeMetaCampaign(metaCampaignId, token)
+      : "failed";
+    throw new AppError(
+      500,
+      "AD_SAVE_FAILED",
+      `Annonserna kunde inte sparas i Flöda.${
+        cleanup === "deleted"
+          ? " De har tagits bort hos Meta, så inget debiteras. Försök igen."
+          : cleanupNote(cleanup, campaign.title)
+      }`,
+    );
   }
 }
 
@@ -410,6 +520,34 @@ async function metaAdsToken(tenantId: string) {
     );
   }
   return token;
+}
+
+/**
+ * Pauses every Meta campaign in the workspace that can still spend. Used before
+ * disconnecting Meta, after which Flöda can no longer control the ads.
+ */
+export async function pauseRunningAdCampaigns(tenantId: string) {
+  const ids = await getRunningMetaCampaignIds(tenantId);
+  if (!ids.length) return;
+  const token = decryptSecret(await getMetaAdsTokenEncrypted(tenantId));
+  const results = await Promise.allSettled(
+    ids.map(async (id) => {
+      if (!token) throw new Error("No Meta Ads token");
+      await graphRequest<{ success: boolean }>(`${GRAPH}/${id}`, {
+        method: "POST",
+        params: { status: "PAUSED", access_token: token },
+      });
+      await markMetaCampaignPaused(tenantId, id);
+    }),
+  );
+  const failed = results.filter((r) => r.status === "rejected");
+  if (failed.length) {
+    for (const r of failed) console.error("[metaAds] pausing before disconnect failed:", r.reason);
+    throw conflict(
+      `${failed.length} annonskampanj${failed.length === 1 ? "" : "er"} kunde inte pausas hos Meta, så Meta har inte kopplats från. Pausa dem i Ads Manager och försök igen.`,
+      "ADS_STILL_RUNNING",
+    );
+  }
 }
 
 async function readAdStatus(adId: string, token: string) {

@@ -3,7 +3,7 @@ import { prisma } from "./prisma";
 import { hashPassword } from "./tenants";
 import { clearedToken, hashToken, newToken } from "@/lib/tokens";
 import { normalizeEmail } from "@/utils/email";
-import { badRequest } from "@/utils/error";
+import { badRequest, conflict } from "@/utils/error";
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -28,9 +28,11 @@ export async function createInvite(
         id: true,
         role: true,
         status: true,
-        memberships: { where: { tenantId }, select: { id: true } },
+        memberships: { select: { tenantId: true } },
       },
     });
+    const inThisTenant = existing?.memberships.some((m) => m.tenantId === tenantId);
+    const inOtherTenants = existing?.memberships.some((m) => m.tenantId !== tenantId);
 
     if (existing?.role === "SUPER_ADMIN") {
       throw badRequest(
@@ -38,7 +40,7 @@ export async function createInvite(
         "SUPER_ADMIN_INVITE",
       );
     }
-    if (existing?.status === "ACTIVE" && existing.memberships.length) {
+    if (existing?.status === "ACTIVE" && inThisTenant) {
       throw badRequest(
         "Personen är redan medlem i arbetsytan",
         "ALREADY_MEMBER",
@@ -67,6 +69,15 @@ export async function createInvite(
         },
       });
       return { token };
+    }
+
+    // A new link sets the person's password, which would also open every other workspace
+    // they are invited to. Only issue one when this workspace is the only one involved.
+    if (inOtherTenants) {
+      throw conflict(
+        "Personen har en väntande inbjudan till en annan arbetsyta. Be personen acceptera den först och bjud sedan in igen.",
+        "PENDING_ELSEWHERE",
+      );
     }
 
     await tx.user.update({

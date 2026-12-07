@@ -150,6 +150,16 @@ Code: `src/lib/publishing/`. The owner connects accounts per workspace under Ins
     - **Status:** *Pausad* or *Aktiv*. Pausad is the default, so nothing costs money by mistake.
   - Audience, budget defaults and the EU DSA beneficiary and payor are set by the owner on the same settings page (`TenantAdSettings`).
   - Ads and the campaign can be paused and activated from the A/B test view.
+  - **Only ad accounts in SEK are supported.** Budgets are sent to Meta in öre (×100), which would be wrong for currencies without two decimals.
+  - **Protection against double spending:**
+    - Only one publish per campaign runs at a time (a lock in the `RateLimit` table, `withLock` in `src/lib/rateLimit.ts`).
+    - A new A/B test is refused while the campaign has ads that can still spend. Pause the running test first.
+  - **Partial failures:**
+    - If creating the ads fails halfway, the Meta campaign is deleted, which also removes its ad sets and ads.
+    - If deleting fails, the campaign is paused instead. The failed publication keeps the `metaCampaignId`, and the error message tells the user to check Ads Manager.
+    - If Meta has the ads but saving them in Flöda fails, the Meta campaign is removed the same way.
+  - **Disconnecting Meta** first pauses every Meta campaign that can still spend, because Flöda can't control ads without the token. If pausing fails, the disconnect is refused.
+  - **Reconnecting:** if Meta's list of ad accounts can't be fetched, the saved ad accounts are kept.
 - **Stats** (`insights.ts`):
   - Stats are fetched from Meta **when someone opens Resultat or a campaign's stats**, at most every 15 minutes per publication. There is no background job.
   - Each fetch is saved as a snapshot (`PublicationStat`).
@@ -238,7 +248,10 @@ On the client, components call the helpers in `src/utils/campaignService.ts` or 
   - Admin setup: 5 per 15 min per IP.
   - Accepting invites: 10 per 15 min per IP.
   - Login: only failed attempts count. 10 per 15 min per email address and 30 per 15 min per IP; a successful login resets the address's count.
-  - AI routes have no rate limit.
+  - AI, per workspace and hour: 20 new campaigns, 40 AI images and 100 text rewrites. This stops open signup from running up the shared Gemini bill.
+- **Invites:** a new invite link is never created for someone who has a pending invite to another workspace. The link sets the person's password, so it would also give access to that other workspace.
+- **Security headers** (`next.config.ts`): pages can't be shown in frames on other sites (clickjacking), plus `nosniff`, a referrer policy and HSTS.
+- **Links** on posts must be real web addresses (`http`/`https`), since they end up in email HTML and ads. Campaign images can only be JPG, PNG or WEBP.
 
 ## Conventions
 
@@ -284,3 +297,6 @@ Going live needs no code changes. Set the following, then redeploy.
 - **No emails except admin verification.** Team invites and password resets for ordinary users aren't emailed.
 - **Image fallback to pollinations.ai** sends image prompts to an external service. See [AI](#ai).
 - Locally stored images under `/uploads/` are public to anyone with the URL.
+- **Website scraping and DNS rebinding:** `safeFetch` checks a site's address before fetching, but the connection resolves the name again. A domain that changes its address between the two lookups could reach an internal address. Fix by connecting to the checked address (a `lookup` function in the connector).
+- **Large responses from scraped sites** are read into memory in full before being cut down. They should be streamed with a size limit.
+- **Organic posts and timeouts:** if Meta publishes a post but answers after the 30-second timeout, Flöda records it as failed, and a retry posts it twice.

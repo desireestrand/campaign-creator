@@ -16,6 +16,7 @@ import { badRequest, notFound } from "@/utils/error";
 import type { Provider } from "./channels";
 import { resolveAppCredentials } from "./config";
 import { exchangeMetaCode, metaAuthorizeUrl } from "./meta";
+import { pauseRunningAdCampaigns } from "./metaAds";
 import { createOAuthState, type OAuthState } from "./oauthState";
 import { exchangeThreadsCode, threadsAuthorizeUrl } from "./threads";
 
@@ -45,6 +46,8 @@ export async function disconnectProvider(tenantId: string, provider: Provider) {
   if (provider === "threads") {
     await replaceSocialAccounts(tenantId, ["THREADS"], []);
   } else {
+    // Without the token Flöda can't pause ads anymore, so stop them first.
+    await pauseRunningAdCampaigns(tenantId);
     await replaceMetaPages(tenantId, []);
     await replaceMetaAdAccounts(tenantId, []);
   }
@@ -148,6 +151,7 @@ export async function completeConnection(state: OAuthState, code: string) {
       accessTokenEncrypted: encryptSecret(p.accessToken),
     })),
   );
+  if (!meta.adAccounts) return;
   const userToken = encryptSecret(meta.userAccessToken);
   await replaceMetaAdAccounts(
     state.tenantId,

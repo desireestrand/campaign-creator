@@ -100,7 +100,7 @@ interface MetaAdAccount {
 
 interface MetaConnection {
   pages: MetaPage[];
-  adAccounts: MetaAdAccount[];
+  adAccounts: MetaAdAccount[] | null;
   userAccessToken: string;
   userTokenExpiresAt: Date | null;
 }
@@ -162,7 +162,12 @@ export async function exchangeMetaCode(
       access_token: long.access_token,
     },
   });
-  const adAccounts = await fetchAdAccounts(long.access_token).catch(() => []);
+  // null = Meta didn't answer (e.g. no ads permission or a hiccup): keep the saved ad accounts
+  // rather than wiping them, which would lose control over running ads.
+  const adAccounts = await fetchAdAccounts(long.access_token).catch((error: unknown) => {
+    console.error("[meta] fetching ad accounts failed:", error);
+    return null;
+  });
   return {
     pages: pages.data.map((p) => ({
       id: p.id,

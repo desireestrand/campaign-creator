@@ -126,6 +126,7 @@ export default function SocialConnections({
       setConfirmDisconnect(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Något gick fel");
+      setConfirmDisconnect(null);
     }
     setBusy(null);
   }
@@ -347,7 +348,11 @@ export default function SocialConnections({
       <ConfirmModal
         isOpen={!!confirmDisconnect}
         title={`Koppla från ${confirmDisconnect ? PROVIDER_INFO[confirmDisconnect].title : ""}?`}
-        description="Publicerade inlägg påverkas inte."
+        description={
+          confirmDisconnect === "meta"
+            ? "Aktiva annonser pausas hos Meta först, så att de inte fortsätter kosta pengar. Publicerade inlägg påverkas inte."
+            : "Publicerade inlägg påverkas inte."
+        }
         confirmText="Koppla från"
         pending={!!busy}
         onConfirm={() => confirmDisconnect && request(confirmDisconnect, "DELETE")}

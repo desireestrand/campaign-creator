@@ -10,7 +10,8 @@ import {
 } from "@/validators/campaignValidator";
 import { generateCampaignImage } from "@/lib/ai/campaignAi";
 import { resolveAiConfig } from "@/lib/ai/config";
-import { IMAGE_TYPES, saveTenantImage } from "@/lib/storage";
+import { enforceAiLimit } from "@/lib/rateLimit";
+import { RASTER_IMAGE_TYPES, saveTenantImage } from "@/lib/storage";
 import { getCampaignById, replaceCampaignImage } from "@/database/campaigns";
 import { getTenantBrandColors } from "@/database/tenants";
 import { withBrandColors } from "@/lib/brandProfile";
@@ -54,7 +55,7 @@ export async function POST(
         throw badRequest("Bildfilen får vara högst 10 MB");
       }
 
-      const ext = IMAGE_TYPES[file.type as keyof typeof IMAGE_TYPES];
+      const ext = RASTER_IMAGE_TYPES[file.type as keyof typeof RASTER_IMAGE_TYPES];
       if (!ext) {
         throw badRequest("Endast JPG-, PNG- och WEBP-bilder stöds");
       }
@@ -64,6 +65,7 @@ export async function POST(
     } else if (contentType.includes("application/json")) {
       const body: z.output<typeof regenerateImageSchema> =
         await validateJsonBody(req, regenerateImageSchema);
+      await enforceAiLimit(tenantId, "generateImage");
       const customPrompt = body.prompt;
       slot = body.slot;
       const prompt =

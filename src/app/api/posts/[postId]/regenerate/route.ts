@@ -7,6 +7,7 @@ import { getPostForRewrite } from "@/database/campaigns";
 import { getAppSettings } from "@/database/settings";
 import { isRetryableAiError, rewritePost } from "@/lib/ai/campaignAi";
 import { resolveAiConfig } from "@/lib/ai/config";
+import { enforceAiLimit } from "@/lib/rateLimit";
 import { AppError, notFound } from "@/utils/error";
 import { handleRouteError } from "@/utils/handleRouteError";
 
@@ -21,6 +22,7 @@ export async function POST(
     const { postId } = await params;
     const { mode, instruction, current }: z.output<typeof postRewriteSchema> =
       await validateJsonBody(req, postRewriteSchema);
+    await enforceAiLimit(tenantId, "rewritePost");
 
     const [post, { promptKeywords }, aiConfig] = await Promise.all([
       getPostForRewrite(tenantId, postId),

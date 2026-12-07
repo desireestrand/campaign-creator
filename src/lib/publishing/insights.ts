@@ -377,7 +377,10 @@ export async function syncInsights(where: {
       ];
     });
 
-    if (statusUpdates.length) await Promise.all(statusUpdates);
+    // One failed status update must not stop the stats of every other publication being saved.
+    for (const r of await Promise.allSettled(statusUpdates)) {
+      if (r.status === "rejected") console.error("[insights] status update failed:", r.reason);
+    }
     if (rows.length) await createPublicationStats(rows);
   }
 

@@ -68,10 +68,51 @@ export function createFailedAdPublication(data: {
   accountName: string;
   accountExternalId: string;
   deliveryMode: AdDeliveryMode;
+  /** Set when the Meta campaign could not be removed after the failure. */
+  metaCampaignId: string | null;
   error: string;
 }) {
   return prisma.publication.create({
     data: { ...data, platform: "META_ADS", status: "FAILED" },
+  });
+}
+
+/** Live ads of a campaign that can still spend: the ad is active and its Meta campaign isn't paused. */
+export async function hasRunningAds(tenantId: string, campaignId: string) {
+  const count = await prisma.publication.count({
+    where: {
+      campaignId,
+      campaign: { tenantId },
+      platform: "META_ADS",
+      demo: false,
+      status: "PUBLISHED",
+      OR: [{ metaCampaignStatus: null }, { metaCampaignStatus: { not: "PAUSED" } }],
+    },
+  });
+  return count > 0;
+}
+
+/** Meta campaign ids of a workspace's live ads that can still spend. */
+export async function getRunningMetaCampaignIds(tenantId: string) {
+  const rows = await prisma.publication.findMany({
+    where: {
+      campaign: { tenantId },
+      platform: "META_ADS",
+      demo: false,
+      status: "PUBLISHED",
+      metaCampaignId: { not: null },
+      OR: [{ metaCampaignStatus: null }, { metaCampaignStatus: { not: "PAUSED" } }],
+    },
+    distinct: ["metaCampaignId"],
+    select: { metaCampaignId: true },
+  });
+  return rows.flatMap((r) => (r.metaCampaignId ? [r.metaCampaignId] : []));
+}
+
+export function markMetaCampaignPaused(tenantId: string, metaCampaignId: string) {
+  return prisma.publication.updateMany({
+    where: { campaign: { tenantId }, metaCampaignId },
+    data: { metaCampaignStatus: "PAUSED", effectiveStatus: "CAMPAIGN_PAUSED" },
   });
 }
 

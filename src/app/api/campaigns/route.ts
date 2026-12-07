@@ -11,6 +11,7 @@ import {
   type GeneratedCampaign,
 } from "@/lib/ai/campaignAi";
 import { resolveAiConfig } from "@/lib/ai/config";
+import { enforceAiLimit } from "@/lib/rateLimit";
 import { saveTenantImage } from "@/lib/storage";
 import { AWARENESS } from "@/lib/campaignOptions";
 import { createCampaign, getCampaignsByTenant } from "@/database/campaigns";
@@ -39,6 +40,7 @@ export async function POST(req: NextRequest) {
       req,
       campaignCreateSchema,
     );
+    await enforceAiLimit(tenantId, "generateCampaign");
     const { awareness } = data;
     const [brand, { promptKeywords }, aiConfig] = await Promise.all([
       getTenantCampaignDefaults(tenantId),
