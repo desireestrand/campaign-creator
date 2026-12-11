@@ -39,7 +39,6 @@ import {
   badgeSuccess,
   badgeWarn,
   buttonDangerSoft,
-  buttonGhost,
   buttonLg,
   buttonSecondary,
   buttonSm,
@@ -642,7 +641,7 @@ function EventDrawer({
               href={event.permalink}
               target="_blank"
               rel="noreferrer"
-              className={`${buttonGhost} ${buttonSm}`}
+              className={`${buttonSecondary} ${buttonSm}`}
             >
               <ExternalLink className="h-3.5 w-3.5" aria-hidden />
               Visa
