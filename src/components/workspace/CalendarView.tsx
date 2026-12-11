@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   CalendarDays,
   CalendarPlus,
+  ExternalLink,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -38,6 +39,7 @@ import {
   badgeSuccess,
   badgeWarn,
   buttonDangerSoft,
+  buttonGhost,
   buttonLg,
   buttonSecondary,
   buttonSm,
@@ -544,6 +546,10 @@ export default function CalendarView({
                   <span className={STATUS_BADGE[event.status]}>
                     {STATUS_LABELS[event.status]}
                   </span>
+                  <ChevronRight
+                    className="h-4 w-4 shrink-0 text-gray-400"
+                    aria-hidden
+                  />
                 </button>
               </li>
             ))}
@@ -636,8 +642,9 @@ function EventDrawer({
               href={event.permalink}
               target="_blank"
               rel="noreferrer"
-              className="text-pink-600 hover:underline"
+              className={`${buttonGhost} ${buttonSm}`}
             >
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden />
               Visa
             </a>
           </DetailRow>
