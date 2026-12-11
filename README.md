@@ -1,6 +1,6 @@
 # Flöda
 
-Flöda is a multi-tenant campaign tool. A user writes one brief, and the app uses AI to write copy and create images for Instagram, Facebook, Threads, LinkedIn, TikTok, YouTube, Google Ads, Meta Ads, email and SMS. Posts can be edited and exported. Instagram, Facebook, Threads and Meta Ads can also be published directly, and their results are shown in the app.
+Flöda is a multi-tenant campaign tool. A user writes one brief, and the app uses AI to write copy and create images for Instagram, Facebook, Threads, LinkedIn, TikTok, YouTube, Google Ads, Meta Ads, email and SMS. Posts can be edited and exported. Instagram, Facebook, Threads and Meta Ads can also be published directly, and their results are shown in the app. Everything that has been published appears in a calendar that can be subscribed to.
 
 The UI is in Swedish.
 
@@ -44,7 +44,7 @@ See `.env.example` for an example of each.
 | Variable | Required | Purpose |
 |---|---|---|
 | `DATABASE_URL` | Yes | PostgreSQL connection string |
-| `NEXTAUTH_SECRET` | Yes | Signs session tokens |
+| `NEXTAUTH_SECRET` | Yes | Signs session tokens and calendar feed links. If it changes, everyone is logged out and existing calendar subscriptions stop working. |
 | `NEXTAUTH_URL` | Yes | Full URL of the app, e.g. `https://example.com`. With `https`, the session cookie is marked secure. |
 | `NEXT_PUBLIC_ROOT_DOMAIN` | Yes | The root domain, e.g. `example.com` or `lvh.me:3000`. Must contain a dot, or login won't work. |
 | `NEXT_PUBLIC_TENANT_ROUTING` | No | `path` (default) or `subdomain`. See [Workspaces and addresses](#workspaces-and-addresses). Read at build time. |
@@ -168,6 +168,17 @@ Code: `src/lib/publishing/`. The owner connects accounts per workspace under Ins
 - **A/B results** (`insightsSummary.ts`, Resultat → A/B-tester): ranks the ad combinations, and the text and image variants. The ranking uses click-through rate, or conversion rate once the test has enough conversions (`MIN_CONVERSIONS`).
 - Each `Publication` stores which account it was published from (`accountExternalId`).
 
+### Calendar
+
+Code: `src/lib/calendar/`, `src/database/calendar.ts`, page `/calendar`. Every member can see it.
+
+- **Month view** of everything published: organic posts as single entries, and each Meta Ads A/B test as one bar from start to end (all ads in the test are grouped by `adTestId`). Failed publications aren't shown.
+- **Status** is worked out from the publications: *Schemalagd*, *Pågår*, *Pausad*, *Avslutad*, *Publicerad* or *Avpublicerad*.
+- Clicking an entry opens details with links to the post and the campaign, and buttons to add that one entry to Google, Outlook or as an `.ics` file.
+- **Subscribing** ("Prenumerera"): each workspace has an iCal feed at `/api/calendar/<tenantId>/<signature>.ics` that Apple, Google and Outlook calendars can subscribe to. It covers the past year and the next two years.
+  - The feed needs no login. The signature is an HMAC of the workspace ID and `Tenant.calendarFeedVersion`, signed with `NEXTAUTH_SECRET`, so the link can't be guessed.
+  - The owner can replace the link ("Byt länk", `POST /api/workspace/calendar/feed`). This increases `calendarFeedVersion`, and the old link stops working.
+
 ### Team
 
 - The owner invites people under Team. **Invites aren't emailed:** the app shows a link valid for 7 days, which the owner sends themselves.
@@ -182,6 +193,7 @@ Only for the super admin.
 - **Arbetsytor:** all workspaces. Open, delete, remove members or change owner.
 - **Användare:** all users. Delete users.
 - **Subdomäner:** approve, decline or assign workspace addresses.
+- **AI-förbrukning:** each workspace's AI token usage this month and its monthly limit. Set a limit or make a workspace unlimited (`PUT /api/admin/tenants/[tenantId]/ai-limit`), and filter on workspaces close to their limit.
 - **Systeminställningar:**
   - AI model, API key and prompt keywords. The keywords are added to every AI prompt as internal guidance.
   - S3 storage, with a test button.
@@ -191,6 +203,12 @@ Only for the super admin.
 
 - The only provider is Gemini (`src/lib/ai/`). Text uses `gemini-3.5-flash-lite` and `gemini-3.8-flash`, falling back between them and retrying on overload. Images use Gemini's image models.
 - **Key and model** are chosen in this order: the workspace's own settings (Inställningar → AI), then admin settings, then `.env`.
+- **Usage tracking** (`src/lib/ai/usage.ts`, `src/database/aiUsage.ts`): every Gemini call made for a workspace saves its token count in `AiUsage`, as text or image, and whether the workspace's own key was used (`ownKey`).
+- **Monthly limits:** the super admin can set a token limit per workspace (`Tenant.aiMonthlyTokenLimit`; empty means unlimited). Only tokens on the platform's key count, so workspaces with their own AI key have no limit.
+  - The month follows Swedish time (`Europe/Stockholm`) and resets on the 1st.
+  - Creating a campaign, creating an image and rewriting text check the limit first (`resolveAiConfigWithinQuota`). Once it is reached, they fail with a message saying when the limit resets.
+  - The workspace sees its usage this month under Inställningar → AI ("Förbrukning").
+- The hourly AI rate limits per workspace apply as well. See [Security notes](#security-notes).
 - If Gemini can't create an image, the app falls back to **pollinations.ai**, a free external service. The image prompt is sent to it. Remove the fallback in `src/lib/ai/campaignAi.ts` if that isn't acceptable.
 
 ## Code structure
@@ -210,9 +228,10 @@ src/
                           layout, ui, auth, campaigns, workspace, settings, admin
   database/               All Prisma queries (server only), one file per area
   lib/
-    ai/                   Gemini calls, prompts, model and key selection, secret encryption
+    ai/                   Gemini calls, prompts, model and key selection, usage limits, secret encryption
     publishing/           Meta, Threads and Meta Ads: connecting, publishing, stats
     graphicalProfile/     Reads brand colours, logos and text from websites
+    calendar/             Calendar events, iCal (.ics) output and signed feed links
     domain.ts             Addresses and workspace routing
     storage.ts, s3Storage.ts   Image storage (S3 or local disk)
     safeFetch.ts          Fetches external URLs with SSRF protection
@@ -248,7 +267,7 @@ On the client, components call the helpers in `src/utils/campaignService.ts` or 
   - Admin setup: 5 per 15 min per IP.
   - Accepting invites: 10 per 15 min per IP.
   - Login: only failed attempts count. 10 per 15 min per email address and 30 per 15 min per IP; a successful login resets the address's count.
-  - AI, per workspace and hour: 20 new campaigns, 40 AI images and 100 text rewrites. This stops open signup from running up the shared Gemini bill.
+  - AI, per workspace and hour: 20 new campaigns, 40 AI images and 100 text rewrites. This stops open signup from running up the shared Gemini bill. Monthly token limits can be set on top of this; see [AI](#ai).
 - **Invites:** a new invite link is never created for someone who has a pending invite to another workspace. The link sets the person's password, so it would also give access to that other workspace.
 - **Security headers** (`next.config.ts`): pages can't be shown in frames on other sites (clickjacking), plus `nosniff`, a referrer policy and HSTS.
 - **Links** on posts must be real web addresses (`http`/`https`), since they end up in email HTML and ads. Campaign images can only be JPG, PNG or WEBP.
@@ -287,8 +306,9 @@ Going live needs no code changes. Set the following, then redeploy.
 3. **Admin email:** set `RESEND_API_KEY` and `EMAIL_FROM` with a verified sending domain.
 4. **Storage:** configure S3. To give light, transparent logos a dark background, also allow `GET` from your domain in the bucket's CORS settings.
 5. **Direct publishing:** add the Meta and Threads app credentials, and register the redirect URIs shown in admin settings with each app. The Meta app needs the permissions listed in `META_SCOPES` (`src/lib/publishing/meta.ts`) and must pass Meta's app review.
-6. **Secrets:** use new, strong values for `NEXTAUTH_SECRET` and `AI_KEY_ENCRYPTION_SECRET`, and keep `AI_KEY_ENCRYPTION_SECRET` unchanged afterwards.
-7. **Database:** when there's data worth keeping, stop using `db:reset` and start using Prisma migrations.
+6. **Secrets:** use new, strong values for `NEXTAUTH_SECRET` and `AI_KEY_ENCRYPTION_SECRET`, and keep both unchanged afterwards. Changing `NEXTAUTH_SECRET` breaks every calendar subscription.
+7. **AI limits:** set a monthly token limit per workspace under Admin → AI-förbrukning, so no single workspace can run up the shared Gemini bill.
+8. **Database:** when there's data worth keeping, stop using `db:reset` and start using Prisma migrations.
 
 ## Known limitations
 
@@ -299,4 +319,6 @@ Going live needs no code changes. Set the following, then redeploy.
 - Locally stored images under `/uploads/` are public to anyone with the URL.
 - **Website scraping and DNS rebinding:** `safeFetch` checks a site's address before fetching, but the connection resolves the name again. A domain that changes its address between the two lookups could reach an internal address. Fix by connecting to the checked address (a `lookup` function in the connector).
 - **Large responses from scraped sites** are read into memory in full before being cut down. They should be streamed with a size limit.
+- **AI limits are checked before a call, not during it.** A workspace just under its limit can still start a campaign, so the limit can be passed by one call's worth of tokens. Images from the pollinations.ai fallback aren't counted.
+- **Calendar feed links give access without login.** Anyone with the link can see the workspace's campaign titles and publishing schedule. The owner can replace the link if it leaks.
 - **Organic posts and timeouts:** if Meta publishes a post but answers after the 30-second timeout, Flöda records it as failed, and a retry posts it twice.
