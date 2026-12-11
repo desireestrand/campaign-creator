@@ -33,3 +33,20 @@ export async function savePromptKeywords(
   }
   return res.json();
 }
+
+export async function saveTenantAiLimit(
+  tenantId: string,
+  limit: number | null,
+): Promise<{ limit: number | null }> {
+  const res = await fetch(`/api/admin/tenants/${tenantId}/ai-limit`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ limit }),
+  });
+  if (!res.ok) {
+    throw new Error(
+      await parseErrorResponse(res, "Det gick inte att spara AI-gränsen."),
+    );
+  }
+  return res.json();
+}

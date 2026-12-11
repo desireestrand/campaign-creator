@@ -10,7 +10,7 @@ import {
   type CampaignBrief,
   type GeneratedCampaign,
 } from "@/lib/ai/campaignAi";
-import { resolveAiConfig } from "@/lib/ai/config";
+import { resolveAiConfigWithinQuota } from "@/lib/ai/usage";
 import { enforceAiLimit } from "@/lib/rateLimit";
 import { saveTenantImage } from "@/lib/storage";
 import { AWARENESS } from "@/lib/campaignOptions";
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
     const [brand, { promptKeywords }, aiConfig] = await Promise.all([
       getTenantCampaignDefaults(tenantId),
       getAppSettings(),
-      resolveAiConfig(tenantId),
+      resolveAiConfigWithinQuota(tenantId),
     ]);
     const { brandColors, website } = brand;
     const smsLink = (data.ctaLink || website)

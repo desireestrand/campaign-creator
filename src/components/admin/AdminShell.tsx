@@ -5,6 +5,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import {
+  Gauge,
   Globe,
   LayoutDashboard,
   LayoutGrid,
@@ -62,6 +63,13 @@ export default function AdminShell({
       icon: Globe,
       badge: pendingSubdomains > 0 ? pendingSubdomains : undefined,
       isActive: (p) => p.startsWith("/admin/subdomains"),
+    },
+    {
+      key: "ai-usage",
+      label: "AI-förbrukning",
+      href: "/admin/ai-usage",
+      icon: Gauge,
+      isActive: (p) => p.startsWith("/admin/ai-usage"),
     },
     {
       key: "users",

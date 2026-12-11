@@ -1,5 +1,12 @@
 import "server-only";
-import { GoogleGenAI, Type, type Schema } from "@google/genai";
+import {
+  GoogleGenAI,
+  Type,
+  type GenerateContentResponse,
+  type Schema,
+} from "@google/genai";
+import type { AiUsageKind } from "@prisma/client";
+import { recordAiUsage } from "@/database/aiUsage";
 import type { AiConfig } from "./config";
 import { isRetryableAiError, type AiProvider, type JsonSchema } from "./provider";
 
@@ -36,6 +43,26 @@ export function createGeminiProvider(config: AiConfig): AiProvider {
   const imageAi =
     config.imageApiKey === config.apiKey ? ai : client(config.imageApiKey);
 
+  async function track(
+    kind: AiUsageKind,
+    model: string,
+    response: GenerateContentResponse,
+  ) {
+    const tokens = response.usageMetadata?.totalTokenCount ?? 0;
+    if (!config.tenantId || tokens <= 0) return;
+    try {
+      await recordAiUsage({
+        tenantId: config.tenantId,
+        kind,
+        model,
+        tokens,
+        ownKey: config.keySource === "workspace",
+      });
+    } catch (err) {
+      console.error("[ai] Could not record usage:", err);
+    }
+  }
+
   return {
     async verify() {
       await ai.models.get({ model: config.textModels[0] });
@@ -53,6 +80,7 @@ export function createGeminiProvider(config: AiConfig): AiProvider {
               contents: prompt,
               config: { responseMimeType: "application/json", responseSchema },
             });
+            await track("TEXT", model, response);
             if (response.text) return JSON.parse(response.text) as T;
           } catch (err) {
             lastError = err;
@@ -77,6 +105,7 @@ export function createGeminiProvider(config: AiConfig): AiProvider {
               imageConfig: { aspectRatio: "1:1" },
             },
           });
+          await track("IMAGE", model, response);
           const parts = response.candidates?.[0]?.content?.parts ?? [];
           const data = parts.find((p) => p.inlineData?.data)?.inlineData?.data;
           if (data) return Buffer.from(data, "base64");

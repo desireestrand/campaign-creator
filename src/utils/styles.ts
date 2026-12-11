@@ -51,6 +51,7 @@ const pillBase =
   "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium";
 export const badgeNeutral = `${pillBase} border border-gray-200 bg-gray-50 text-gray-600`;
 export const badgeOwner = `${pillBase} border border-pink-100 bg-pink-50 text-pink-700`;
+export const badgeAccent = badgeOwner;
 export const badgeSuccess = `${pillBase} border border-green-100 bg-green-50 text-green-700`;
 export const badgeWarn = `${pillBase} border border-amber-100 bg-amber-50 text-amber-800`;
 export const badgeDanger = `${pillBase} border border-red-100 bg-red-50 text-red-700`;

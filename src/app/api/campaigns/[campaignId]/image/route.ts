@@ -9,7 +9,7 @@ import {
   variantSchema,
 } from "@/validators/campaignValidator";
 import { generateCampaignImage } from "@/lib/ai/campaignAi";
-import { resolveAiConfig } from "@/lib/ai/config";
+import { resolveAiConfigWithinQuota } from "@/lib/ai/usage";
 import { enforceAiLimit } from "@/lib/rateLimit";
 import { RASTER_IMAGE_TYPES, saveTenantImage } from "@/lib/storage";
 import { getCampaignById, replaceCampaignImage } from "@/database/campaigns";
@@ -74,7 +74,7 @@ export async function POST(
 
       const [brandColors, aiConfig] = await Promise.all([
         getTenantBrandColors(tenantId),
-        resolveAiConfig(tenantId),
+        resolveAiConfigWithinQuota(tenantId),
       ]);
       const imageBuffer = await generateCampaignImage(
         withBrandColors(prompt, brandColors),

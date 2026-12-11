@@ -22,6 +22,8 @@ import {
   ImageIcon,
   ImageUp,
   LayoutList,
+  Link2,
+  Link2Off,
   Loader2,
   type LucideIcon,
   PackageOpen,
@@ -146,6 +148,39 @@ function ChannelStatus({ dirty, warn }: { dirty: boolean; warn: boolean }) {
     );
   }
   return null;
+}
+
+type PublishLink = "connected" | "disconnected" | "manual";
+
+const PUBLISH_LINK: Record<
+  PublishLink,
+  { icon: LucideIcon; label: string; className: string }
+> = {
+  connected: {
+    icon: Link2,
+    label: "Ansluten för publicering",
+    className: "text-pink-600",
+  },
+  disconnected: {
+    icon: Link2,
+    label: "Inte ansluten, anslut i Inställningar",
+    className: "text-gray-500",
+  },
+  manual: {
+    icon: Link2Off,
+    label: "Ingen publiceringskoppling, kopiera eller exportera",
+    className: "text-gray-300",
+  },
+};
+
+function PublishLinkIcon({ link }: { link: PublishLink }) {
+  const { icon: Icon, label, className } = PUBLISH_LINK[link];
+  return (
+    <span title={label} className="shrink-0">
+      <Icon className={`h-3.5 w-3.5 ${className}`} aria-hidden />
+      <span className="sr-only">{label}</span>
+    </span>
+  );
 }
 
 function extractVersion(post: VersionText): VersionText {
@@ -888,6 +923,13 @@ export default function VisualEditor({
     };
   }
 
+  function publishLink(platform: Platform): PublishLink {
+    if (!isPublishPlatform(platform)) return "manual";
+    return socialAccounts.some((a) => a.platform === platform)
+      ? "connected"
+      : "disconnected";
+  }
+
   function renderPublish(post: Post, dirty: boolean) {
     const { platform } = post;
     if (!isPublishPlatform(platform)) return null;
@@ -1254,7 +1296,10 @@ export default function VisualEditor({
                         {PLATFORM_LABELS[platform]}
                       </span>
                     </span>
-                    <ChannelStatus dirty={dirty} warn={warn} />
+                    <span className="flex shrink-0 items-center gap-1.5">
+                      <ChannelStatus dirty={dirty} warn={warn} />
+                      <PublishLinkIcon link={publishLink(platform)} />
+                    </span>
                   </button>
                 );
               })}

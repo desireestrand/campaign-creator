@@ -5,8 +5,10 @@ import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import WorkspaceShell from "@/components/layout/WorkspaceShell";
 import PageHeader from "@/components/layout/PageHeader";
 import AiSettingsForm from "@/components/settings/AiSettingsForm";
+import AiUsageCard from "@/components/settings/AiUsageCard";
 import { getTenantAiSettings } from "@/database/tenants";
 import { toAiSettingsView } from "@/lib/ai/settingsInput";
+import { getAiUsageView } from "@/lib/ai/usage";
 import { rootUrl } from "@/lib/domain";
 import { requireSettingsContext, SETTINGS_SIDEBAR } from "../context";
 
@@ -29,7 +31,10 @@ async function AiSettingsContent({
 }) {
   const { slug } = await params;
   const { user, tenantId, canEdit } = await requireSettingsContext(slug);
-  const ai = await getTenantAiSettings(tenantId);
+  const [ai, usage] = await Promise.all([
+    getTenantAiSettings(tenantId),
+    getAiUsageView(tenantId),
+  ]);
   if (!ai) redirect(rootUrl("/workspaces"));
 
   return (
@@ -42,6 +47,7 @@ async function AiSettingsContent({
         defaultModelLabel="Plattformens standard"
         noKeyHint="Plattformens nyckel"
       />
+      <AiUsageCard usage={usage} />
     </WorkspaceShell>
   );
 }

@@ -6,7 +6,7 @@ import { postRewriteSchema } from "@/validators/campaignValidator";
 import { getPostForRewrite } from "@/database/campaigns";
 import { getAppSettings } from "@/database/settings";
 import { isRetryableAiError, rewritePost } from "@/lib/ai/campaignAi";
-import { resolveAiConfig } from "@/lib/ai/config";
+import { resolveAiConfigWithinQuota } from "@/lib/ai/usage";
 import { enforceAiLimit } from "@/lib/rateLimit";
 import { AppError, notFound } from "@/utils/error";
 import { handleRouteError } from "@/utils/handleRouteError";
@@ -27,7 +27,7 @@ export async function POST(
     const [post, { promptKeywords }, aiConfig] = await Promise.all([
       getPostForRewrite(tenantId, postId),
       getAppSettings(),
-      resolveAiConfig(tenantId),
+      resolveAiConfigWithinQuota(tenantId),
     ]);
     if (!post) throw notFound("Inlägget hittades inte");
 

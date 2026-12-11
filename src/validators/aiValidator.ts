@@ -30,3 +30,14 @@ export const aiTestSchema = aiSettingsSchema.pick({
   model: true,
   apiKey: true,
 });
+
+export interface AiUsageView {
+  periodStart: string;
+  periodEnd: string;
+  limit: number | null;
+  hasCustomAiKey: boolean;
+  platformTokens: number;
+  ownKeyTokens: number;
+  textTokens: number;
+  imageTokens: number;
+}

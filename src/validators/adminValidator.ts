@@ -91,3 +91,14 @@ export interface PublishingSettingsView {
   meta: PublishingAppView;
   threads: PublishingAppView;
 }
+
+export const MAX_AI_TOKEN_LIMIT = 1_000_000_000;
+
+export const aiTokenLimitSchema = z.object({
+  limit: z
+    .number({ error: "Ange ett antal tokens" })
+    .int("Ange ett heltal")
+    .min(0, "Gränsen kan inte vara negativ")
+    .max(MAX_AI_TOKEN_LIMIT, "Gränsen är för hög")
+    .nullable(),
+});

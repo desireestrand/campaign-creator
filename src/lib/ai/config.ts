@@ -6,6 +6,7 @@ import { DEFAULT_TEXT_MODELS, type AiProviderId } from "./models";
 
 export interface AiConfig {
   provider: AiProviderId;
+  tenantId: string | null;
   apiKey: string | undefined;
   imageApiKey: string | undefined;
   textModels: string[];
@@ -32,6 +33,7 @@ export async function resolveAiConfig(tenantId: string): Promise<AiConfig> {
   const savedKey = tenantKey ?? platformKey;
   return {
     provider: "GEMINI",
+    tenantId,
     apiKey: savedKey ?? ENV_TEXT_KEY,
     imageApiKey: savedKey ?? ENV_IMAGE_KEY,
     textModels: withFallbacks(tenant?.aiModel ?? platform.aiModel),
@@ -59,6 +61,7 @@ export async function resolvePlatformTestConfig(
   const platformKey = decryptSecret(platform.aiApiKeyEncrypted);
   const base: AiConfig = {
     provider: "GEMINI",
+    tenantId: null,
     apiKey: platformKey ?? ENV_TEXT_KEY,
     imageApiKey: platformKey ?? ENV_IMAGE_KEY,
     textModels: withFallbacks(platform.aiModel),
