@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import BrandReviewWizard, {
   type ApprovedBrandProfile,
@@ -27,6 +27,13 @@ export default function OnboardingWizard({
   const router = useRouter();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const errorRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (error) {
+      errorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [error]);
 
   async function handleApprove(approved: ApprovedBrandProfile) {
     setSaving(true);
@@ -69,7 +76,9 @@ export default function OnboardingWizard({
 
   return (
     <div className="space-y-4 text-xs">
-      <ErrorMessage message={error} />
+      <div ref={errorRef}>
+        <ErrorMessage message={error} />
+      </div>
       <BrandReviewWizard
         name={name}
         initialDraft={{

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
+  CalendarDays,
   LayoutGrid,
   Megaphone,
   Settings,
@@ -17,6 +18,7 @@ import { stripWorkspacePrefix } from "@/lib/domain";
 const ICONS: Record<string, LucideIcon> = {
   megaphone: Megaphone,
   barChart: BarChart3,
+  calendar: CalendarDays,
   profile: Store,
   users: Users,
   workspaces: LayoutGrid,

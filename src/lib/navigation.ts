@@ -22,6 +22,7 @@ export const SETTINGS_NAV: SectionNavItem[] = [
 export const WORKSPACE_NAV_ITEMS: NavItem[] = [
   { href: CAMPAIGNS_PATH, label: "Kampanjer", icon: "megaphone" },
   { href: PERFORMANCE_PATH, label: "Resultat", icon: "barChart" },
+  { href: "/calendar", label: "Kalender", icon: "calendar" },
   {
     href: "/profile",
     label: "Varumärkesprofil",

@@ -78,8 +78,8 @@ export const BRAND_DESCRIPTION_MAX = 5000;
 
 const handleSchema = z
   .string()
-  .trim()
-  .transform(cleanHandle)
+  .optional()
+  .transform((v) => cleanHandle((v ?? "").trim()))
   .pipe(
     z
       .string()
